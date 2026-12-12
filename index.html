@@ -57,88 +57,88 @@ nav button[aria-current="page"]{background:var(--blue);color:#fff}
 /* ---------- generic ---------- */
 section.panel{display:none;padding:26px 0 10px}
 section.panel.active{display:block}
-h2.sec{font-size:clamp(1.5rem,3.4vw,2.1rem);letter-spacing:-.025em;margin:6px 0 6px;font-weight:800}
-p.lede{color:var(--muted);margin:0 0 20px;max-width:68ch}
-.card{background:linear-gradient(180deg,var(--card),var(--card2));border:1px solid var(--line);
-  border-radius:var(--radius);box-shadow:var(--shadow);padding:22px}
-.card h3{margin:0 0 8px;font-size:1.12rem;letter-spacing:-.01em}
-.muted{color:var(--muted)} .small{font-size:.9rem}
-.btn{background:var(--blue);border:0;color:#fff;font-weight:800;border-radius:999px;padding:11px 22px;min-height:44px}
-.btn:hover{background:var(--blue-bright)}
-.btn.orange{background:var(--orange)} .btn.orange:hover{background:var(--orange2)}
-.btn.ghost{background:rgba(27,155,216,.14);color:#cfeeff;border:1px solid rgba(61,185,242,.4)}
-.btn.ghost:hover{background:rgba(27,155,216,.28)}
-.pillrow{display:flex;flex-wrap:wrap;gap:8px}
-.pill{background:rgba(255,255,255,.06);border:1px solid var(--line);color:var(--muted);
-  border-radius:999px;padding:9px 16px;font-weight:700;min-height:42px}
-.pill:hover{color:#fff;border-color:rgba(61,185,242,.55)}
-.pill[aria-pressed="true"]{background:var(--blue);border-color:var(--blue);color:#fff}
-.pill.venue[aria-pressed="true"]{background:var(--blue)}
-.label{font-weight:800;font-size:.9rem;color:#cfe9f7;margin:0 0 10px}
-.chip{display:inline-block;background:rgba(27,155,216,.16);border:1px solid rgba(61,185,242,.35);
-  color:#cfeeff;border-radius:999px;padding:4px 12px;font-size:.85rem;font-weight:700;margin:0 6px 6px 0}
-.grid{display:grid;gap:18px}
-footer{color:var(--muted2);font-size:.9rem;padding:34px 0 44px;border-top:1px solid var(--line);margin-top:36px}
-footer p{max-width:76ch;margin:0 0 8px}
+  section.panel.active{display:block}
+  h2.sec{font-size:clamp(1.5rem,3.4vw,2.1rem);letter-spacing:-.025em;margin:6px 0 6px;font-weight:800}
+  p.lede{color:var(--muted);margin:0 0 20px;max-width:68ch}
+  .card{background:linear-gradient(180deg,var(--card),var(--card2));border:1px solid var(--line);
+    border-radius:var(--radius);box-shadow:var(--shadow);padding:22px}
+  .card h3{margin:0 0 8px;font-size:1.12rem;letter-spacing:-.01em}
+  .muted{color:var(--muted)} .small{font-size:.9rem}
+  .btn{background:var(--blue);border:0;color:#fff;font-weight:800;border-radius:999px;padding:11px 22px;min-height:44px}
+  .btn:hover{background:var(--blue-bright)}
+  .btn.orange{background:var(--orange)} .btn.orange:hover{background:var(--orange2)}
+  .btn.ghost{background:rgba(27,155,216,.14);color:#cfeeff;border:1px solid rgba(61,185,242,.4)}
+  .btn.ghost:hover{background:rgba(27,155,216,.28)}
+  .pillrow{display:flex;flex-wrap:wrap;gap:8px}
+  .pill{background:rgba(255,255,255,.06);border:1px solid var(--line);color:var(--muted);
+    border-radius:999px;padding:9px 16px;font-weight:700;min-height:42px}
+  .pill:hover{color:#fff;border-color:rgba(61,185,242,.55)}
+  .pill[aria-pressed="true"]{background:var(--blue);border-color:var(--blue);color:#fff}
+  .pill.venue[aria-pressed="true"]{background:var(--blue)}
+  .label{font-weight:800;font-size:.9rem;color:#cfe9f7;margin:0 0 10px}
+  .chip{display:inline-block;background:rgba(27,155,216,.16);border:1px solid rgba(61,185,242,.35);
+    color:#cfeeff;border-radius:999px;padding:4px 12px;font-size:.85rem;font-weight:700;margin:0 6px 6px 0}
+  .grid{display:grid;gap:18px}
+  footer{color:var(--muted2);font-size:.9rem;padding:34px 0 44px;border-top:1px solid var(--line);margin-top:36px}
+  footer p{max-width:76ch;margin:0 0 8px}
 
-/* ---------- today ---------- */
-.stats-strip{margin-top:-6px;background:linear-gradient(90deg,var(--blue-deep),var(--blue));
-  border-radius:var(--radius);padding:18px 22px;box-shadow:var(--shadow)}
-.stats-strip h3{margin:0 0 12px;font-size:1.05rem}
-.stats-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:16px}
-.stat .k{font-size:.82rem;font-weight:700;color:#cdeffb;text-transform:none}
-.stat .v{font-size:1.45rem;font-weight:800;letter-spacing:-.02em;line-height:1.2}
-.stat .d{font-size:.88rem;color:#dff4ff}
-@media(max-width:760px){.stats-grid{grid-template-columns:1fr 1fr}}
-.today-grid{display:grid;grid-template-columns:1.15fr .85fr;gap:18px;margin-top:18px}
-@media(max-width:900px){.today-grid{grid-template-columns:1fr}}
-.score-flex{display:flex;gap:22px;align-items:center;flex-wrap:wrap}
-.ring{position:relative;width:156px;height:156px;flex:0 0 auto}
-.ring svg{transform:rotate(-90deg)}
-.ring .num{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center}
-.ring .num b{font-size:2.6rem;line-height:1;letter-spacing:-.03em}
-.ring .num span{color:var(--muted);font-size:.82rem;font-weight:700}
-.verdict{flex:1 1 260px;min-width:min(260px,100%)}
-.verdict h3{font-size:1.5rem;margin:0 0 6px;letter-spacing:-.02em}
-.kv{display:grid;grid-template-columns:auto 1fr;gap:6px 16px;margin-top:14px;font-size:.98rem}
-.kv dt{font-weight:800;color:#cfe9f7}.kv dd{margin:0;color:#e8f5fc}
-.compare{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:14px}
-@media(max-width:560px){.compare{grid-template-columns:1fr}}
-.compare button{text-align:left;background:rgba(255,255,255,.05);border:1px solid var(--line);
-  border-radius:16px;padding:16px;color:#fff}
-.compare button[aria-pressed="true"]{border-color:var(--blue-bright);background:rgba(27,155,216,.18)}
-.compare .cv{font-size:1.7rem;font-weight:800}
-.tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-top:16px}
-@media(max-width:900px){.tiles{grid-template-columns:1fr 1fr}}
-@media(max-width:440px){.tiles{grid-template-columns:1fr}}
-.tile{background:rgba(255,255,255,.045);border:1px solid var(--line);border-radius:16px;padding:16px}
-.tile .k{font-weight:800;color:#cfe9f7;font-size:.9rem}
-.tile .v{font-size:1.5rem;font-weight:800;margin:2px 0}
-.tile p{margin:0;color:var(--muted);font-size:.93rem}
-.timeline-wrap{overflow:hidden}
-.timeline-wrap svg{width:100%;height:auto;display:block}
-.legend{display:flex;flex-wrap:wrap;gap:8px 18px;color:var(--muted);font-size:.88rem;margin-top:10px}
-.legend i{display:inline-block;width:14px;height:4px;border-radius:2px;vertical-align:middle;margin-right:6px}
+  /* ---------- today ---------- */
+  .stats-strip{margin-top:-6px;background:linear-gradient(90deg,var(--blue-deep),var(--blue));
+    border-radius:var(--radius);padding:18px 22px;box-shadow:var(--shadow)}
+  .stats-strip h3{margin:0 0 12px;font-size:1.05rem}
+  .stats-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:16px}
+  .stat .k{font-size:.82rem;font-weight:700;color:#cdeffb;text-transform:none}
+  .stat .v{font-size:1.45rem;font-weight:800;letter-spacing:-.02em;line-height:1.2}
+  .stat .d{font-size:.88rem;color:#dff4ff}
+  @media(max-width:760px){.stats-grid{grid-template-columns:1fr 1fr}}
+  .today-grid{display:grid;grid-template-columns:1.15fr .85fr;gap:18px;margin-top:18px}
+  @media(max-width:900px){.today-grid{grid-template-columns:1fr}}
+  .score-flex{display:flex;gap:22px;align-items:center;flex-wrap:wrap}
+  .ring{position:relative;width:156px;height:156px;flex:0 0 auto}
+  .ring svg{transform:rotate(-90deg)}
+  .ring .num{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center}
+  .ring .num b{font-size:2.6rem;line-height:1;letter-spacing:-.03em}
+  .ring .num span{color:var(--muted);font-size:.82rem;font-weight:700}
+  .verdict{flex:1 1 260px;min-width:min(260px,100%)}
+  .verdict h3{font-size:1.5rem;margin:0 0 6px;letter-spacing:-.02em}
+  .kv{display:grid;grid-template-columns:auto 1fr;gap:6px 16px;margin-top:14px;font-size:.98rem}
+  .kv dt{font-weight:800;color:#cfe9f7}.kv dd{margin:0;color:#e8f5fc}
+  .compare{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:14px}
+  @media(max-width:560px){.compare{grid-template-columns:1fr}}
+  .compare button{text-align:left;background:rgba(255,255,255,.05);border:1px solid var(--line);
+    border-radius:16px;padding:16px;color:#fff}
+  .compare button[aria-pressed="true"]{border-color:var(--blue-bright);background:rgba(27,155,216,.18)}
+  .compare .cv{font-size:1.7rem;font-weight:800}
+  .tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-top:16px}
+  @media(max-width:900px){.tiles{grid-template-columns:1fr 1fr}}
+  @media(max-width:440px){.tiles{grid-template-columns:1fr}}
+  .tile{background:rgba(255,255,255,.045);border:1px solid var(--line);border-radius:16px;padding:16px}
+  .tile .k{font-weight:800;color:#cfe9f7;font-size:.9rem}
+  .tile .v{font-size:1.5rem;font-weight:800;margin:2px 0}
+  .tile p{margin:0;color:var(--muted);font-size:.93rem}
+  .timeline-wrap{overflow:hidden}
+  .timeline-wrap svg{width:100%;height:auto;display:block}
+  .legend{display:flex;flex-wrap:wrap;gap:8px 18px;color:var(--muted);font-size:.88rem;margin-top:10px}
+  .legend i{display:inline-block;width:14px;height:4px;border-radius:2px;vertical-align:middle;margin-right:6px}
 
-/* ---------- forms ---------- */
-.field{margin-bottom:14px}
-.field label{display:block;font-weight:800;font-size:.92rem;color:#cfe9f7;margin-bottom:6px}
-.field input,.field select,.field textarea{width:100%;background:#0a2031;border:1px solid var(--line);
-  border-radius:12px;padding:11px 14px;color:#fff}
-.field textarea{min-height:74px;resize:vertical}
-.two{display:grid;grid-template-columns:1fr 1fr;gap:14px}
-@media(max-width:560px){.two{grid-template-columns:1fr 1fr}}
-.seg{display:inline-flex;background:#0a2031;border:1px solid var(--line);border-radius:999px;padding:4px;gap:4px;flex-wrap:wrap}
-.seg button{background:none;border:0;color:var(--muted);font-weight:800;border-radius:999px;padding:9px 18px;min-height:42px}
-.seg button[aria-pressed="true"]{background:var(--orange);color:#fff}
-.seg.blue button[aria-pressed="true"]{background:var(--blue)}
-.bigresult{font-size:clamp(2rem,6vw,3.2rem);font-weight:800;letter-spacing:-.03em;line-height:1.1}
-.remembered{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
-.remembered .chip{display:inline-flex;align-items:center;gap:8px;padding-right:6px}
-.remembered .chip button{background:rgba(255,255,255,.14);border:0;color:#fff;border-radius:999px;
-  width:28px;height:28px;min-height:28px;line-height:1;font-weight:800;padding:0}
-.remembered .chip .use{background:none;width:auto;height:auto;min-height:32px;color:#cfeeff;padding:2px 2px}
-
+  /* ---------- forms ---------- */
+  .field{margin-bottom:14px}
+  .field label{display:block;font-weight:800;font-size:.92rem;color:#cfe9f7;margin-bottom:6px}
+  .field input,.field select,.field textarea{width:100%;background:#0a2031;border:1px solid var(--line);
+    border-radius:12px;padding:11px 14px;color:#fff}
+  .field textarea{min-height:74px;resize:vertical}
+  .two{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+  @media(max-width:560px){.two{grid-template-columns:1fr 1fr}}
+  .seg{display:inline-flex;background:#0a2031;border:1px solid var(--line);border-radius:999px;padding:4px;gap:4px;flex-wrap:wrap}
+  .seg button{background:none;border:0;color:var(--muted);font-weight:800;border-radius:999px;padding:9px 18px;min-height:42px}
+  .seg button[aria-pressed="true"]{background:var(--orange);color:#fff}
+  .seg.blue button[aria-pressed="true"]{background:var(--blue)}
+  .bigresult{font-size:clamp(2rem,6vw,3.2rem);font-weight:800;letter-spacing:-.03em;line-height:1.1}
+  .remembered{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+  .remembered .chip{display:inline-flex;align-items:center;gap:8px;padding-right:6px}
+  .remembered .chip button{background:rgba(255,255,255,.14);border:0;color:#fff;border-radius:999px;
+    width:28px;height:28px;min-height:28px;line-height:1;font-weight:800;padding:0}
+  .remembered .chip .use{background:none;width:auto;height:auto;min-height:32px;color:#cfeeff;padding:2px 2px}
 /* ---------- species ---------- */
 .species-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}
 @media(max-width:980px){.species-grid{grid-template-columns:repeat(2,1fr)}}
@@ -658,82 +658,177 @@ var state = {
 };
 var MONTHS = ["January","February","March","April","May","June","July","August","September","October","November","December"];
 
-function $(id){ return document.getElementById(id); }
-function esc(s){ return String(s==null?"":s).replace(/[&<>"']/g,function(c){
-  return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]; }); }
-function venueById(id){ return HUB_DATA.venues.filter(function(v){return v.id===id;})[0] || HUB_DATA.venues[0]; }
-function targetById(id){ return HUB_DATA.targets.filter(function(t){return t.id===id;})[0] || HUB_DATA.targets[0]; }
+// Return the page element associated with an HTML id.
+function $(id) {
+  return document.getElementById(id);
+}
+
+// Escape text before inserting it into HTML templates.
+function esc(value) {
+  return String(value == null ? "" : value).replace(/[&<>"']/g, function (character) {
+    return {
+      "&": "&amp;",
+      "<": "&lt;",
+      ">": "&gt;",
+      '"': "&quot;",
+      "'": "&#39;"
+    }[character];
+  });
+}
+
+// Find a saved venue, falling back to the first available venue.
+function venueById(id) {
+  return HUB_DATA.venues.filter(function (venue) {
+    return venue.id === id;
+  })[0] || HUB_DATA.venues[0];
+}
+
+// Find a target species, falling back to the general coarse-fishing target.
+function targetById(id) {
+  return HUB_DATA.targets.filter(function (target) {
+    return target.id === id;
+  })[0] || HUB_DATA.targets[0];
+}
+
 var toastTimer = null;
-function toast(msg){ var t=$("toast"); t.textContent=msg; t.classList.add("show");
-  clearTimeout(toastTimer); toastTimer=setTimeout(function(){t.classList.remove("show");},3200); }
+
+// Show a temporary status message and replace any message already on screen.
+function toast(message) {
+  var toastElement = $("toast");
+  toastElement.textContent = message;
+  toastElement.classList.add("show");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(function () {
+    toastElement.classList.remove("show");
+  }, 3200);
+}
 
 /* ---------------- navigation ---------------- */
-function showSection(name){
-  ["today","weigh","species","guide","log"].forEach(function(n){
-    $("panel-"+n).classList.toggle("active", n===name);
+// Switch the visible page panel and keep navigation state in sync.
+function showSection(name) {
+  ["today", "weigh", "species", "guide", "log"].forEach(function (sectionName) {
+    $("panel-" + sectionName).classList.toggle("active", sectionName === name);
   });
-  document.querySelectorAll("[data-nav]").forEach(function(b){
-    if(b.getAttribute("data-nav")===name){ b.setAttribute("aria-current","page"); }
-    else { b.removeAttribute("aria-current"); }
+  document.querySelectorAll("[data-nav]").forEach(function (button) {
+    if (button.getAttribute("data-nav") === name) {
+      button.setAttribute("aria-current", "page");
+    } else {
+      button.removeAttribute("aria-current");
+    }
   });
-  $("hero").style.display = (name==="today") ? "" : "none";
-  window.scrollTo(0,0);
+  $("hero").style.display = name === "today" ? "" : "none";
+  window.scrollTo(0, 0);
 }
-document.querySelectorAll("[data-nav]").forEach(function(b){
-  b.addEventListener("click",function(){ showSection(b.getAttribute("data-nav")); });
+
+// Connect navigation buttons to their matching content panels.
+document.querySelectorAll("[data-nav]").forEach(function (button) {
+  button.addEventListener("click", function () {
+    showSection(button.getAttribute("data-nav"));
+  });
 });
-document.querySelectorAll("[data-goto]").forEach(function(b){
-  b.addEventListener("click",function(){ showSection(b.getAttribute("data-goto")); });
+
+// Connect hero calls to action to the requested content panels.
+document.querySelectorAll("[data-goto]").forEach(function (button) {
+  button.addEventListener("click", function () {
+    showSection(button.getAttribute("data-goto"));
+  });
 });
 
 /* ---------------- scoring ----------------
    Water temperature against each species' own optimum is the biggest
    driver; pressure, wind, rain and cloud adjust around it. No breakdown
    is shown — just the score and what to do about it. */
-function scoreFor(venue, target){
-  var wt = venue.waterTempC, lo = target.optimum[0], hi = target.optimum[1];
+function scoreFor(venue, target) {
+  var waterTemperature = venue.waterTempC;
+  var lowerOptimum = target.optimum[0];
+  var upperOptimum = target.optimum[1];
   var tempScore;
-  if(wt >= lo && wt <= hi){ tempScore = 90; }
-  else {
-    var gap = wt < lo ? (lo - wt) : (wt - hi);
+  if (waterTemperature >= lowerOptimum && waterTemperature <= upperOptimum) {
+    tempScore = 90;
+  } else {
+    var gap = waterTemperature < lowerOptimum
+      ? lowerOptimum - waterTemperature
+      : waterTemperature - upperOptimum;
     tempScore = Math.max(5, 90 - gap * 8.5);
   }
-  var s = tempScore * 0.66;
-  s += venue.pressureTrend.indexOf("falling") >= 0 ? 9 : 4;           /* falling pressure fishes best */
-  s += venue.windMph <= 8 ? 8 : venue.windMph <= 13 ? 6 : venue.windMph <= 18 ? 3 : 1;
-  s += venue.rainChance <= 20 ? 6 : venue.rainChance <= 50 ? 4 : 1;
-  s += venue.cloudPct >= 50 ? 6 : 3;                                   /* overcast beats bright */
-  if(venue.waterTrend.indexOf("Falling") === 0){ s -= 4; }             /* cooling water slows feeding */
-  return Math.max(4, Math.min(97, Math.round(s)));
-}
-function verdictFor(score, target, venue){
-  var fish = target.id === "general" ? "the fish" : target.name.toLowerCase();
-  if(score >= 75) return {title:"Yes — get out there",
-    text:"Conditions line up well for "+fish+" at "+venue.name+". Water temperature is in the feeding zone and the day looks settled enough to fish properly."};
-  if(score >= 58) return {title:"Worth going",
-    text:"A fair day for "+fish+" at "+venue.name+". Not perfect, but with the right swim and a careful approach you should get chances."};
-  if(score >= 42) return {title:"Go, but fish clever",
-    text:"Tough going for "+fish+" at "+venue.name+" — cold water means short feeding spells. Pick the best window, fish fine, feed next to nothing, and a bite or two is a result."};
-  if(score >= 28) return {title:"Hard work today",
-    text:"Expect very little from "+fish+" at "+venue.name+" in this water temperature. A short session in the best window is the sensible play — or switch target above to something that feeds in the cold."};
-  return {title:"Probably stay home",
-    text:"Conditions are against "+fish+" at "+venue.name+" today. If you go, treat it as fresh air and a flask, and keep expectations low."};
-}
-function bestWindow(venue, target){
-  var hours = venue.hours;
-  if(target.window === "dawn"){
-    return {from:7.75, to:9.75, label:"First light, about 7:45am – 9:45am"};
+  var score = tempScore * 0.66;
+  score += venue.pressureTrend.indexOf("falling") >= 0 ? 9 : 4;
+  score += venue.windMph <= 8 ? 8 : venue.windMph <= 13 ? 6 : venue.windMph <= 18 ? 3 : 1;
+  score += venue.rainChance <= 20 ? 6 : venue.rainChance <= 50 ? 4 : 1;
+  score += venue.cloudPct >= 50 ? 6 : 3;
+  if (venue.waterTrend.indexOf("Falling") === 0) {
+    score -= 4;
   }
-  if(target.window === "dusk"){
-    return {from:14.25, to:16.25, label:"Into dusk, about 2:15pm – 4:15pm"};
+  return Math.max(4, Math.min(97, Math.round(score)));
+}
+// Convert a numeric fishing score into the matching advice for the day.
+function verdictFor(score, target, venue) {
+  var fish = target.id === "general" ? "the fish" : target.name.toLowerCase();
+  if (score >= 75) {
+    return {
+      title: "Yes — get out there",
+      text: "Conditions line up well for " + fish + " at " + venue.name + ". Water temperature is in the feeding zone and the day looks settled enough to fish properly."
+    };
+  }
+  if (score >= 58) {
+    return {
+      title: "Worth going",
+      text: "A fair day for " + fish + " at " + venue.name + ". Not perfect, but with the right swim and a careful approach you should get chances."
+    };
+  }
+  if (score >= 42) {
+    return {
+      title: "Go, but fish clever",
+      text: "Tough going for " + fish + " at " + venue.name + " — cold water means short feeding spells. Pick the best window, fish fine, feed next to nothing, and a bite or two is a result."
+    };
+  }
+  if (score >= 28) {
+    return {
+      title: "Hard work today",
+      text: "Expect very little from " + fish + " at " + venue.name + " in this water temperature. A short session in the best window is the sensible play — or switch target above to something that feeds in the cold."
+    };
+  }
+  return {
+    title: "Probably stay home",
+    text: "Conditions are against " + fish + " at " + venue.name + " today. If you go, treat it as fresh air and a flask, and keep expectations low."
+  };
+}
+// Select a species-specific dawn/dusk window or the warmest daytime hours.
+function bestWindow(venue, target) {
+  var hours = venue.hours;
+  if (target.window === "dawn") {
+    return { from: 7.75, to: 9.75, label: "First light, about 7:45am – 9:45am" };
+  }
+  if (target.window === "dusk") {
+    return { from: 14.25, to: 16.25, label: "Into dusk, about 2:15pm – 4:15pm" };
   }
   var best = hours[0];
-  hours.forEach(function(x){ if(x.h>=8 && x.h<=16 && x.temp>best.temp){ best=x; } });
-  var from = Math.max(8, best.h - 1), to = Math.min(16.5, best.h + 1);
-  function fmt(h){ var hh=Math.floor(h), mm=Math.round((h-hh)*60);
-    if(mm===60){hh++;mm=0;} var ap = hh>=12 ? "pm" : "am"; var d = hh>12 ? hh-12 : hh;
-    return d + (mm? ":"+("0"+mm).slice(-2) : "") + ap; }
-  return {from:from, to:to, label:fmt(from)+" – "+fmt(to)+", the warmest part of the day"};
+  hours.forEach(function (hour) {
+    if (hour.h >= 8 && hour.h <= 16 && hour.temp > best.temp) {
+      best = hour;
+    }
+  });
+  var from = Math.max(8, best.h - 1);
+  var to = Math.min(16.5, best.h + 1);
+
+  // Format a decimal hour as a compact 12-hour clock time.
+  function formatHour(hour) {
+    var hoursPart = Math.floor(hour);
+    var minutesPart = Math.round((hour - hoursPart) * 60);
+    if (minutesPart === 60) {
+      hoursPart++;
+      minutesPart = 0;
+    }
+    var period = hoursPart >= 12 ? "pm" : "am";
+    var displayHour = hoursPart > 12 ? hoursPart - 12 : hoursPart;
+    return displayHour + (minutesPart ? ":" + ("0" + minutesPart).slice(-2) : "") + period;
+  }
+
+  return {
+    from: from,
+    to: to,
+    label: formatHour(from) + " – " + formatHour(to) + ", the warmest part of the day"
+  };
 }
 
 /* ---------------- today rendering ---------------- */
