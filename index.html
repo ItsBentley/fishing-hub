@@ -22,13 +22,16 @@ main{max-width:1200px;margin:auto;padding:20px}.section{display:none}.section.ac
 .tabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}.tabs button{background:#16364d;color:#fff;border:1px solid #315d78;border-radius:999px;padding:10px 14px;min-height:44px}.tabs button.active{background:#2b8bc9;font-weight:800}
 .field{margin:12px 0}.field label{display:block;font-weight:700;margin-bottom:5px}.result{font-size:34px;font-weight:900}.notice{border-left:5px solid #f4511e;background:#16364d;padding:14px;border-radius:12px}.tableWrap{overflow-x:auto}table{border-collapse:collapse;width:100%;min-width:620px}th,td{border-bottom:1px solid #315d78;padding:10px;text-align:left;vertical-align:top}.bar{height:18px;border-radius:999px;overflow:hidden;display:flex;background:#0b1c29}.bar i{display:block}
 footer{max-width:1200px;margin:auto;padding:10px 20px 40px;color:#a7bfce}.sr{position:absolute;left:-9999px}
+.burger{display:none;flex:0 0 auto;width:44px;height:44px;border:1px solid #2b8bc9;background:#16364d;border-radius:12px;padding:11px 10px;flex-direction:column;justify-content:center;gap:5px}.burger span{display:block;height:3px;border-radius:2px;background:#fff;transition:transform .2s,opacity .2s}.burger[aria-expanded="true"] span:nth-child(1){transform:translateY(8px) rotate(45deg)}.burger[aria-expanded="true"] span:nth-child(2){opacity:0}.burger[aria-expanded="true"] span:nth-child(3){transform:translateY(-8px) rotate(-45deg)}
 @media(max-width:700px){.brand{display:none}nav{margin-left:0}nav button{padding:9px 8px}.stripInner{grid-template-columns:repeat(2,1fr);padding:12px 16px}main{padding:14px}.card{padding:16px}.calendar{gap:4px}.day{font-size:12px;padding:8px 2px}.heroText{padding-top:78px}}
+@media(max-width:640px){.topbar{overflow:visible;gap:8px;padding:8px 10px}.brand{display:block;font-size:17px;flex:0 1 auto;min-width:0}.burger{display:flex}nav{display:none;position:absolute;top:calc(100% + 8px);left:10px;right:10px;margin:0;flex-direction:column;gap:4px;background:#122a3c;border:1px solid #2b8bc9;border-radius:18px;padding:10px;box-shadow:0 20px 50px #0009;z-index:55}nav.open{display:flex}nav button{display:block;width:100%;text-align:left;border-radius:12px;padding:14px 16px;min-height:52px;font-size:17px}.venueWrap{margin-left:auto;min-width:0}.venueBtn{max-width:38vw;overflow:hidden;text-overflow:ellipsis;padding:10px 12px}}
 </style></head><body>
 <header class="topbar"><div class="brand">Bankside<span>.</span></div>
-<nav aria-label="Main sections">
+<nav id="mainNav" aria-label="Main sections">
 <button data-section="today" class="active">Today</button><button data-section="weigh">Weigh</button><button data-section="species">Species</button><button data-section="guide">Guide</button><button data-section="clubs">Clubs</button><button data-section="log">Log</button>
 </nav>
 <div class="venueWrap"><button class="venueBtn" id="venueBtn" aria-haspopup="true">Primrose ▾</button></div>
+<button class="burger" id="burgerBtn" type="button" aria-label="Open menu" aria-expanded="false" aria-controls="mainNav"><span></span><span></span><span></span></button>
 </header>
 <div class="venueMenu" id="venueMenu" hidden>
 <h3 style="margin-top:0">Choose venue</h3><div class="row" id="venueButtons"></div>
@@ -193,10 +196,15 @@ function allCatches(){return [...(DATA.catches||[]).map(c=>({...c,shared:true}))
 function renderLog(){const catches=allCatches();const pbs={};catches.forEach(c=>{if(!pbs[c.species]||+c.weight_lb>+pbs[c.species].weight_lb)pbs[c.species]=c});
 $("#logStats").innerHTML=catches.length?`<div class="grid"><div class="tile"><small class="muted">Catches shown</small><br><strong>${catches.length}</strong><p>${(DATA.catches||[]).length} shared in data.json · ${localCatches.length} on this device</p></div>${Object.entries(pbs).map(([s,c])=>`<div class="tile"><small class="muted">${esc(s)} personal best shown</small><br><strong>${c.weight_lb} lb</strong><p>${esc(c.angler||"")} · ${esc(c.venue||"")} · ${esc(c.date||"")}</p></div>`).join("")}</div>`:`<div class="tile"><strong>No catches in the shared log yet.</strong><p class="muted">When catches are added to data.json, everyone opening this site will see them here.</p></div>`;
 $("#catchList").innerHTML=catches.map(c=>`<div class="tile" style="margin-bottom:10px"><strong>${esc(c.species)} — ${esc(c.weight_lb)} lb</strong> <span class="pill">${c.shared?"Shared in data.json":"This device only"}</span><p>${esc(c.angler||"Unknown angler")} · ${esc(c.venue||"Venue not recorded")} · ${esc(c.date||"Date not recorded")}<br>${esc(c.method||"")} ${c.bait?"· "+esc(c.bait):""}</p></div>`).join("")}
-function showSection(id){$$(".section").forEach(s=>s.classList.toggle("active",s.id===id));$$("nav button").forEach(b=>b.classList.toggle("active",b.dataset.section===id));window.scrollTo({top:0,behavior:"smooth"})}
-$$("nav button").forEach(b=>b.onclick=()=>showSection(b.dataset.section));
+function showSection(id){$$(".section").forEach(s=>s.classList.toggle("active",s.id===id));$$("nav button").forEach(b=>{const on=b.dataset.section===id;b.classList.toggle("active",on);if(on)b.setAttribute("aria-current","page");else b.removeAttribute("aria-current")});window.scrollTo({top:0,behavior:"smooth"})}
+function closeMenu(){$("#mainNav").classList.remove("open");$("#burgerBtn").setAttribute("aria-expanded","false");$("#burgerBtn").setAttribute("aria-label","Open menu")}
+$$("nav button").forEach(b=>b.onclick=()=>{closeMenu();showSection(b.dataset.section)});
+$("#burgerBtn").onclick=e=>{e.stopPropagation();const open=$("#mainNav").classList.toggle("open");$("#burgerBtn").setAttribute("aria-expanded",String(open));$("#burgerBtn").setAttribute("aria-label",open?"Close menu":"Open menu");if(open)$("#venueMenu").hidden=true};
+document.addEventListener("click",e=>{if(!e.target.closest("#mainNav")&&!e.target.closest("#burgerBtn"))closeMenu()});
+document.addEventListener("keydown",e=>{if(e.key==="Escape"&&$("#mainNav").classList.contains("open")){closeMenu();$("#burgerBtn").focus()}});
+window.addEventListener("resize",()=>{if(window.innerWidth>640)closeMenu()});
 $$("[data-guide]").forEach(b=>b.onclick=()=>renderGuide(b.dataset.guide));$$("[data-club]").forEach(b=>b.onclick=()=>renderClubs(b.dataset.club));
-$("#venueBtn").onclick=e=>{e.stopPropagation();$("#venueMenu").hidden=!$("#venueMenu").hidden};document.addEventListener("click",e=>{if(!e.target.closest(".venueMenu"))$("#venueMenu").hidden=true});
+$("#venueBtn").onclick=e=>{e.stopPropagation();closeMenu();$("#venueMenu").hidden=!$("#venueMenu").hidden};document.addEventListener("click",e=>{if(!e.target.closest(".venueMenu"))$("#venueMenu").hidden=true});
 $("#fishPicker").onclick=()=>{renderFishSheet();$("#fishModal").classList.add("open")};$("#closeFish").onclick=()=>$("#fishModal").classList.remove("open");$("#fishModal").onclick=e=>{if(e.target.id==="fishModal")e.target.classList.remove("open")};
 ["grossLb","grossOz","slingSelect"].forEach(id=>$("#"+id).addEventListener("input",updateWeigh));
 $("#logWeighed").onclick=()=>{const {net}=weighedFish();if(net>0)$("#catchWeight").value=round1(net);$("#catchVenue").value=venue.name;$("#catchDate").value=new Date().toISOString().slice(0,10);showSection("log")};
