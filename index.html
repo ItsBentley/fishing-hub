@@ -180,6 +180,7 @@ nav button.active{background:#f4511e}.pinIcon{display:inline-flex;vertical-align
 <h2 class="sectionHead">The detail</h2>
 <div class="card">
 <div id="timeline"></div>
+<p class="notice" id="hourReadout" aria-live="polite">Tap an hour on the graph for its temperature, rain chance, wind and gusts.</p>
 <p class="muted small legend"><span class="sw" style="background:#2b8bc9"></span>Temperature curve &nbsp;<span class="sw" style="background:#2b8bc9;opacity:.55"></span>Rain chance &nbsp;<span class="sw" style="background:#f4c542"></span>Wind arrows (mph) &nbsp;<span class="sw" style="background:#f4511e"></span>Gusts lane &nbsp;<span class="sw" style="background:#2b8bc9;opacity:.3"></span>Best window &nbsp;<span class="sw dash"></span>Sunrise / sunset</p>
 <div class="tiles" id="tiles"></div>
 <p id="sunMoon"></p>
@@ -254,7 +255,7 @@ nav button.active{background:#f4511e}.pinIcon{display:inline-flex;vertical-align
 <div class="logFormGrid"><div><label for="clubPostcode">Postcode or town</label>
 <input id="clubPostcode" placeholder="Postcode or town" autocomplete="off"></div>
 <div style="align-self:end"><button class="btn orange" id="clubSearchBtn" style="width:100%">Search clubs</button></div></div>
-<p class="muted small" id="clubSearchMsg">Distances are from the home area until you search. Your last search is remembered on this device.</p>
+<p class="muted small" id="clubSearchMsg">Distances are from Home (Loughton area) until you search. Your last search is remembered on this device.</p>
 <label>Show clubs within</label>
 <div class="tabs" id="clubRadius" role="group" aria-label="Clubs distance"></div></div>
 <div class="tabs" id="clubTabs"></div>
@@ -389,7 +390,12 @@ function seasonFactor(month,spKey){
  if(cold.includes(spKey))return [92,90,85,72,60,52,48,55,75,92,98,95][month-1];
  return [62,65,75,88,96,100,98,95,96,90,78,68][month-1]}
 function pressureFactor(change){return clamp(78-change*4,10,100)}
-function calibrate(raw,gate){return clamp(Math.round(100*Math.pow(clamp(raw,0,100)/100,1.85)*(gate||1)),0,100)}
+const RAW_PERFECT={general:.884,carp:.888,roach:.889,bream:.886,perch:.885,pike:.889,tench:.852,chub:.886,barbel:.880,zander:.872};
+function calibrate(raw,gate,spKey){const r=clamp(raw,0,100)/100,cap=RAW_PERFECT[spKey]||.884;let s;
+ if(r<=.80){s=100*logistic(5.2*(r-.73))}
+ else{const t=clamp((r-.80)/(cap-.80),0,1),L=logistic(5.2*.07),y0=100*L,m0=520*L*(1-L)*(cap-.80);
+  s=(2*t**3-3*t**2+1)*y0+(t**3-2*t**2+t)*m0+(-2*t**3+3*t**2)*100}
+ return clamp(Math.round(s*(gate||1)),3,100)}
 function scoreDay(w,dayIndex,spKey){
  const idx=TODAY_IDX+dayIndex,date=w.daily.time[idx],h=hoursFor(w,date);
  const wt=waterTempAt(w,idx),wt3=waterTempAt(w,idx-3);
@@ -412,7 +418,7 @@ function scoreDay(w,dayIndex,spKey){
  if(spKey==="tench"&&wt<10){gate*=.70;gates.push("tench cold gate ×0.70")}
  if(wt>26&&wind<5){gate*=.78;gates.push("hot, calm oxygen-risk gate ×0.78")}
  if(gust>=40){gate*=.78;gates.push("safety / fishability gate ×0.78")}
- const score=calibrate(raw,gate);
+ const score=calibrate(raw,gate,spKey);
  let best={score:-1e9,start:8};
  for(let i=0;i<h.length-1;i++){const x=h.slice(i,i+2);
   const s=x.reduce((a,y)=>a+peakFactor(y.temp,10,22,16)*.45+(y.day?25:8)-y.rain*12-Math.max(0,y.wind-19),0)/x.length;
@@ -577,9 +583,11 @@ function renderTimeline(d){
   `<text x="${X(hr)}" y="${H-10}" fill="#a7bfce" font-size="${fs}" text-anchor="middle">${String(hr).padStart(2,"0")}:00</text>`).join("");
  const bestX=X(d.bestStart),bestW=2*(x1-x0)/23;
  $("#timeline").innerHTML=`<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;background:#0b1c29;border-radius:16px" role="img"
-  aria-label="Hourly timeline: temperature curve, rain chance bars, wind arrows in mph, gust lane, sunrise and sunset, best window highlighted">
+  aria-label="Hourly timeline: temperature, rain chance, wind arrows in mph, plain-word gust lane, sunrise and sunset, BEST window highlighted. Tap an hour for its readout.">
   <rect x="${bestX}" y="${yT-10}" width="${bestW}" height="${yB-yT+20}" fill="#2b8bc9" opacity=".25"/>
-  <text x="${clamp(bestX, x0, x1-150)}" y="${yT-16}" fill="#7db9e2" font-size="${fsB}" font-weight="bold">Best ${String(d.bestStart).padStart(2,"0")}:00–${String(d.bestEnd).padStart(2,"0")}:00</text>
+  <g><rect x="${clamp(bestX,x0,x1-56)}" y="${yT-38}" width="52" height="22" rx="11" fill="#f4511e"/>
+  <text x="${clamp(bestX,x0,x1-56)+26}" y="${yT-23}" fill="#fff" font-size="12" font-weight="900" text-anchor="middle">BEST</text></g>
+  <text x="${clamp(bestX+58, x0+58, x1-92)}" y="${yT-23}" fill="#7db9e2" font-size="${fsB}" font-weight="bold">${String(d.bestStart).padStart(2,"0")}:00–${String(d.bestEnd).padStart(2,"0")}:00</text>
   ${rainBars}<polyline points="${pts}" fill="none" stroke="#7db9e2" stroke-width="${mobile?3.5:4}" stroke-linejoin="round"/>
   <text x="${x0}" y="20" fill="#fff" font-size="${fsB}" font-weight="bold">Air temperature ${min}–${max}°C</text>
   <text x="${x0}" y="${mobile?yB+22:yB+16}" fill="#7db9e2" font-size="${fs}">Blue bars = rain chance</text>
@@ -589,7 +597,14 @@ function renderTimeline(d){
   <text x="${clamp(sunX(d.sunset)-104,x0,x1-104)}" y="${yT+14}" fill="#f4c542" font-size="${fs}" font-weight="bold">Sunset ${timeLabel(d.sunset)}</text>
   <text x="${x0}" y="${mobile?222:196}" fill="#a7bfce" font-size="${fs}" font-weight="bold">Wind (mph)</text>${arrows}
   <text x="${x0}" y="${mobile?292:252}" fill="#a7bfce" font-size="${fs}" font-weight="bold">Gusts up to ${Math.round(d.gust)} mph</text>${gustBars}
-  ${hourLabels}</svg>`;
+  ${hourLabels}
+  ${h.map((x,i)=>`<rect data-hour="${i}" x="${X(i)-(x1-x0)/46}" y="0" width="${(x1-x0)/23}" height="${H}" fill="transparent" style="cursor:pointer"><title>${String(x.hour).padStart(2,"0")}:00</title></rect>`).join("")}
+  </svg>`;
+ $$("#timeline [data-hour]").forEach(r=>r.onclick=()=>{const x=h[+r.dataset.hour];if(!x)return;
+  const inBest=x.hour>=d.bestStart&&x.hour<d.bestEnd;
+  $("#hourReadout").innerHTML=`<strong>${String(x.hour).padStart(2,"0")}:00${inBest?" · BEST window":""}</strong> — `+
+  `${Math.round(x.temp)}°C air · rain chance ${Math.round(x.prob)}% (${(+x.rain).toFixed(1)} mm) · `+
+  `wind ${Math.round(x.wind)} mph from the ${compass(x.dir)} · gusts ${Math.round(x.gust)} mph · cloud ${Math.round(x.cloud)}%`;});
 }
 async function renderComparison(){
  const venues=allVenues().slice(0,6),rows=[];
@@ -740,8 +755,9 @@ function renderGuide(tab){
  factor (it already drives the water estimate). Each either has no demonstrated mechanism, tested null,
  or duplicates a factor already scored.</p>
  <h3>Calibration and uncertainty</h3>
- <p>The score is calibrated so genuinely perfect conditions reach <strong>100</strong> for every species, good days
- reach the 60s and 70s, a typical day sits near the middle, and cold-water carp and tench score honestly low.
+ <p>The score is calibrated so genuinely perfect conditions reach <strong>100</strong> for every species (the simulator's
+ Perfect conditions preset shows it), good days reach the 60s and 70s, a typical day sits near the middle
+ (median about 54, most days roughly 33–67), and cold-water carp and tench score honestly low.
  Weights are evidence-graded starting points, not fitted catch-rate numbers. The biggest error is the
  water-temperature estimate itself, about ±2–3°C, which is why the estimate is always labelled.
  Venue, peg, swim choice and the angler likely matter more than weather. A low score means hard going,
@@ -771,7 +787,7 @@ function renderGuide(tab){
   if(wt<4&&!["pike","roach","chub","general"].includes(k)){gate*=.82;gn.push("cold-water ×0.82")}
   if(k==="tench"&&wt<10){gate*=.7;gn.push("tench cold ×0.70")}
   if(wt>26&&wind<5){gate*=.78;gn.push("oxygen risk ×0.78")}
-  $("#simOut").textContent=calibrate(raw,gate);
+  $("#simOut").textContent=calibrate(raw,gate,k);
   $("#simNote").textContent=gn.length?"Gate applied: "+gn.join(", "):"No gate applied"};
  ["simSpecies","simTemp","simWind","simCloud","simTrend","simRain","simMonth","simPressure"]
   .forEach(id=>$("#"+id).addEventListener("input",sim));
@@ -805,12 +821,12 @@ function renderClubs(tab){
  $("#clubCards").innerHTML=list.map(c=>`<article class="clubCard">
   <h3>${esc(c.name)}</h3>
   <p><span class="badge ${tab==="members_only"?"":tab==="members_day_tickets"?"blue":"grey"}">${esc(c.access)}</span>
-  ${c._dist!=null?`<span class="muted"> · about ${c._dist.toFixed(1)} miles from ${clubOrigin?esc(clubOrigin.label):"home"}</span>`:""}</p>
+  ${c._dist!=null?`<span class="muted"> · about ${c._dist.toFixed(1)} miles from ${clubOrigin?esc(clubOrigin.label):"Home (Loughton area)"}</span>`:""}</p>
   <dl><dt>Waters</dt><dd>${esc(c.waters)}</dd><dt>Species</dt><dd>${esc(c.species)}</dd>
   <dt>Cost</dt><dd>${esc(c.cost)}</dd><dt>Joining</dt><dd>${esc(c.joining)}</dd></dl>
   ${c.url?`<p><a href="${esc(c.url)}" target="_blank" rel="noopener">Club site ↗</a></p>`:
   '<p class="muted small">Club site link not verified — search the club name before travelling.</p>'}
-  </article>`).join("")||`<p class="muted">No waters in this group within ${clubRadius} miles of ${clubOrigin?esc(clubOrigin.label):"home"}. Try a wider distance above — 40 miles covers more of Essex, London and Hertfordshire.</p>`;
+  </article>`).join("")||`<p class="muted">No waters in this group within ${clubRadius} miles of ${clubOrigin?esc(clubOrigin.label):"Home (Loughton area)"}. Try a wider distance above — 40 miles covers more of Essex, London and Hertfordshire.</p>`;
 }
 function allSlings(){return[...(DATA.slings||DATA.nets||[]).map(s=>({...s,shared:true})),
  ...localSlings.map(s=>({...s,shared:false}))]}
@@ -1038,10 +1054,9 @@ $("#clubSearchBtn").onclick=async()=>{
    lat=d.results[0].latitude;lon=d.results[0].longitude;label=d.results[0].name;
   }
   clubOrigin={label,latitude:lat,longitude:lon};save("banksideClubOrigin",clubOrigin);
-  msg.textContent="Distances from "+label+", closest first in each tab. This list covers the Essex / London border area, so a far postcode means large distances.";
+  msg.textContent="Distances from "+label+", closest first in each tab. This list covers the wider Essex, London and Hertfordshire area, so a far postcode means large distances.";
   renderClubs(clubTab);
  }catch(e){msg.textContent="Could not find that postcode or town. Check it and try again — distances unchanged."}};
-if(clubOrigin){$("#clubPostcode").value=clubOrigin.label;
- $("#clubSearchMsg").textContent="Distances from "+clubOrigin.label+" (remembered on this device), closest first in each tab."}
+if(clubOrigin){$("#clubSearchMsg").textContent="Distances from "+clubOrigin.label+" (remembered on this device), closest first in each tab."}
 loadData().then(loadWeather);
 </script></body></html>
