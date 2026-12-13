@@ -1,1 +1,229 @@
-{"catches":[],"clubs":{"basis":"Distances are approximate from the Loughton / home area. This is a checked snapshot, not live availability. Confirm access, prices and joining rules with the club before travelling or paying.","checked":"2026-12-13","day_ticket_only":[{"access":"Day ticket / permit only where fishing is permitted","cost":"Not published — check current permit rules","distance_miles":1.0,"joining":"Check the City of London Epping Forest fishing rules and buy the correct permit before fishing.","name":"Epping Forest ponds","species":"Roach, perch, carp and other coarse fish where fishing is allowed","url":"","waters":"Forest ponds"},{"access":"Day ticket only — confirm booking rules","cost":"Not published — check with the fishery","distance_miles":null,"joining":"Check the fishery page for prices, booking and rules.","name":"A12 Lakes","species":"Carp and other stillwater coarse fish","url":"","waters":"Commercial stillwaters"}],"members_day_tickets":[{"access":"Members with day-ticket arrangements to confirm","cost":"£90 was published when checked; confirm what it covers","distance_miles":1.0,"joining":"Check the fishery or club page for current membership and day-ticket rules.","name":"Elm Park","species":"Stillwater coarse fish","url":"","waters":"Local stillwater"},{"access":"Members and day tickets — confirm before travelling","cost":"Not published — check with the fishery","distance_miles":1.8,"joining":"Check the fishery page for ticket and booking details.","name":"Crow Green","species":"Stillwater coarse fish","url":"","waters":"Local stillwaters"},{"access":"Members and day tickets — confirm before travelling","cost":"Not published — check with the fishery","distance_miles":null,"joining":"Check the fishery page for ticket and booking details.","name":"Birds Green","species":"Stillwater coarse fish","url":"","waters":"Local stillwaters"},{"access":"Members and day tickets — confirm before travelling","cost":"Not published — check with the fishery","distance_miles":null,"joining":"Check the fishery page for ticket and booking details.","name":"Blasford Hill","species":"Stillwater coarse fish","url":"","waters":"Local stillwaters"}],"members_only":[{"access":"Members only","cost":"£68 season to 31 March 2027 was published when checked","distance_miles":null,"joining":"Join through the London Anglers Association, then follow the water rules in the membership book.","name":"London Anglers Association — Primrose","species":"Carp, roach, bream, perch, tench and other stillwater coarse fish","url":"","waters":"Primrose"},{"access":"Members only","cost":"£68 season to 31 March 2027 was published when checked","distance_miles":4.4,"joining":"Join through the London Anglers Association, then follow the water rules in the membership book.","name":"London Anglers Association — Stollies","species":"Carp and other stillwater coarse fish","url":"","waters":"Stollies"},{"access":"Members only — confirm current arrangements","cost":"Not published — check with the club","distance_miles":3.3,"joining":"Check the club or fishery page for membership and waiting-list details.","name":"Picks Cottage / Redbridge Lakes area","species":"Stillwater coarse fish","url":"","waters":"Local stillwaters"},{"access":"Members only — confirm current arrangements","cost":"Not published — check with the club","distance_miles":null,"joining":"Contact the club for membership details.","name":"Ongar area club water","species":"Stillwater coarse fish","url":"","waters":"Local stillwater"},{"access":"Members only; availability was restricted when checked","cost":"Not published — check with the club","distance_miles":null,"joining":"Contact the club before assuming membership is open.","name":"Billericay area club water","species":"Stillwater coarse fish","url":"","waters":"Local stillwater"},{"access":"Members only; adult 2026–27 membership was reported sold out when checked","cost":"Not published here — check with the club","distance_miles":null,"joining":"Check the association site for the next membership window.","name":"Chelmsford Angling Association","species":"Stillwater coarse fish","url":"","waters":"Association stillwaters"}]},"nets":[{"name":"Aaron","weight_lb":1.5},{"name":"Arthur","weight_lb":1.375}],"note":"Shared Bankside Planner data. Anyone opening the site can see this file. Update venues, nets and shared catches here; local catches added in a browser stay on that device until exported and added here.","slings":[{"name":"Aaron","weight_lb":1.5},{"name":"Arthur","weight_lb":1.375}],"updated":"2026-12-13","venues":[{"latitude":51.65715,"longitude":0.28001,"name":"Primrose","notes":"London Anglers Association water"},{"latitude":51.6692,"longitude":0.15735,"name":"Stollies","notes":"London Anglers Association water; fished for carp"}]}
+{
+  "updated": "2026-12-13",
+  "note": "Shared Bankside Planner data. Anyone opening the site can see this file. Update venues, slings, clubs and shared catches here; local catches added in a browser stay on that device until exported and added here.",
+  "venues": [
+    {
+      "name": "Primrose",
+      "latitude": 51.65715,
+      "longitude": 0.28001,
+      "notes": "London Anglers Association water"
+    },
+    {
+      "name": "Stollies",
+      "latitude": 51.6692,
+      "longitude": 0.15735,
+      "notes": "London Anglers Association water; fished for carp"
+    }
+  ],
+  "slings": [
+    {
+      "name": "Aaron",
+      "weight_lb": 1.5
+    },
+    {
+      "name": "Arthur",
+      "weight_lb": 1.375
+    }
+  ],
+  "nets": [
+    {
+      "name": "Aaron",
+      "weight_lb": 1.5
+    },
+    {
+      "name": "Arthur",
+      "weight_lb": 1.375
+    }
+  ],
+  "catches": [],
+  "clubs": {
+    "checked": "2026-12-13",
+    "basis": "Distances are approximate from the home area. Members-only waters first, then members' waters with day tickets, then day-ticket-only places. This is a checked snapshot, not live availability.",
+    "members_only": [
+      {
+        "name": "London Anglers Association",
+        "distance_miles": 3.0,
+        "access": "Members only",
+        "waters": "Primrose Lake, Stollies Lake, Garnish Lake",
+        "species": "Carp, bream, roach, rudd, tench, crucian carp, F1 carp",
+        "cost": "£68 season membership to 31 March 2027",
+        "joining": "Join or renew through the association website, carry membership and a valid rod licence, and check match bookings and water rules before travelling.",
+        "url": "https://londonanglers.co.uk/membership/"
+      },
+      {
+        "name": "Redbridge Lakes",
+        "distance_miles": 3.3,
+        "access": "Members only",
+        "waters": "Redbridge Lakes",
+        "species": "Carp, roach, chub, rudd, bream, perch",
+        "cost": "£30 enrolment plus £7.50 monthly membership; members' fishing £10 per day",
+        "joining": "Become a member before visiting, obtain the access key and membership details, then pay the fishing fee and follow site rules.",
+        "url": "https://www.redbridgelakes.co.uk/questions-and-answers"
+      },
+      {
+        "name": "Picks Cottage Fishery",
+        "distance_miles": 3.3,
+        "access": "Members only",
+        "waters": "Match Lake, Doughnut Lake, Barrow Lake",
+        "species": "Carp and mixed coarse fish",
+        "cost": "Not published — check with the club",
+        "joining": "Join as a member through the fishery, book and pay for each session in advance through the members area, and use the gate code supplied before the session.",
+        "url": "https://www.pickscottagefishery.co.uk/pages/members-rules"
+      },
+      {
+        "name": "Fishers Green Consortium",
+        "distance_miles": 6.0,
+        "access": "Members only",
+        "waters": "Hooks Marsh, Seventy Acre Lake, Old River Lea, Lee Flood Relief Channel",
+        "species": "Carp, tench, bream, roach, perch, chub, barbel, pike",
+        "cost": "Not published — check with the club",
+        "joining": "Join one of the consortium member clubs, obtain the Fishers Green card or ticket through that club, and check water-specific seasons, night rules and guest arrangements.",
+        "url": "https://www.fishersgreen.co.uk"
+      },
+      {
+        "name": "North Met Pit (Lee Valley Fisheries)",
+        "distance_miles": 6.5,
+        "access": "Members only",
+        "waters": "North Met Pit",
+        "species": "Carp",
+        "cost": "Not published — check with the club",
+        "joining": "Contact Lee Valley Fisheries about season-permit availability, price and any waiting list, then obtain the permit and access details before fishing.",
+        "url": ""
+      },
+      {
+        "name": "Ongar & District Angling Society",
+        "distance_miles": 8.0,
+        "access": "Members only",
+        "waters": "Langford Bridge, Old Moreton Lake, Bomb Hole, River Roding",
+        "species": "Mixed coarse fish",
+        "cost": "Not published — check with the club",
+        "joining": "Contact the society about membership availability, confirm current waters, fees and guest rules, and join before fishing club waters.",
+        "url": "https://ongardistrictangling.co.uk/ongar-langford-bridge-car-access-update-important/"
+      },
+      {
+        "name": "Birds Green Fishing Lakes",
+        "distance_miles": 9.0,
+        "access": "Members only",
+        "waters": "Top Lake, Bottom Lake, Bridge Lake",
+        "species": "Carp, tench, roach, rudd, perch",
+        "cost": "£30 annual membership; day fishing listed at £10 for two rods or £15 for three rods",
+        "joining": "Contact the fishery to join, confirm whether a day ticket can be bought without prior membership, and arrange night fishing in advance if required.",
+        "url": "https://www.birdsgreenfishinglakes.co.uk/"
+      },
+      {
+        "name": "Elm Park Hornchurch & District Angling Society",
+        "distance_miles": 11.0,
+        "access": "Members only",
+        "waters": "Doddinghurst lakes, Coxtie Green / Mores Lane Fishery, River Stour at Bures and Henny",
+        "species": "Carp, perch, roach, rudd, bream",
+        "cost": "£90 full membership",
+        "joining": "Complete the online membership application, pay online or by bank transfer, obtain any required fishery key and follow club rules.",
+        "url": "https://www.elmparkfishing.co.uk/join-online-half-price"
+      }
+    ],
+    "members_day_tickets": [
+      {
+        "name": "Holyfield Carp Lakes",
+        "distance_miles": 5.5,
+        "access": "Members + day tickets",
+        "waters": "Top Lake, Bottom Lake, Match Lake",
+        "species": "Carp, tench, bream, roach, rudd, perch",
+        "cost": "Not published — check with the club",
+        "joining": "Contact the fishery to pre-book a day ticket or ask about season or half-season membership, confirm lake restrictions and night-fishing eligibility, and book before travelling.",
+        "url": ""
+      },
+      {
+        "name": "Fairlop Waters",
+        "distance_miles": 6.0,
+        "access": "Members + day tickets",
+        "waters": "East Lake, Sailing Lake",
+        "species": "Carp, tench, bream, roach, perch, pike",
+        "cost": "Not published — check with the club",
+        "joining": "Check the current operator and ticket arrangements, buy a day, winter or season permit as applicable, and confirm which lake the permit covers.",
+        "url": ""
+      },
+      {
+        "name": "Walthamstow Fishery",
+        "distance_miles": 6.2,
+        "access": "Members + day tickets",
+        "waters": "Walthamstow reservoirs, Lockwood Reservoir",
+        "species": "Carp, bream, chub, roach, rudd, tench, perch, pike",
+        "cost": "Not published — check with the club",
+        "joining": "Buy a day ticket at the ranger's lodge or ask about a season permit, confirm current price, open reservoirs and night-fishing dates, and carry a valid rod licence.",
+        "url": "https://www.thameswater.co.uk/about-us/community/days-out/walthamstow-fishery"
+      },
+      {
+        "name": "Kings Weir Fishery",
+        "distance_miles": 6.3,
+        "access": "Members + day tickets",
+        "waters": "Weir Pool, Members Section",
+        "species": "Barbel, chub, bream, roach, dace, perch, pike",
+        "cost": "£18 day ticket for the Weir Pool; members-section cost not published — check with the club",
+        "joining": "Book a Weir Pool day by phone and pay in advance, ask the fishery about members-section access, and observe river close-season and fishery rules.",
+        "url": "https://www.kingsweir.co.uk/blank-page"
+      },
+      {
+        "name": "Hadley Angling and Preservation Society — Jack's Lake",
+        "distance_miles": 9.4,
+        "access": "Members + day tickets",
+        "waters": "Jack's Lake",
+        "species": "Carp, bream, roach, tench, chub, pike, rudd",
+        "cost": "£8 day ticket per rod; membership price not published — check with the club",
+        "joining": "For a day ticket, fish the non-members end and pay the bailiff in cash. Contact the club about full membership; night fishing is for full members only.",
+        "url": "https://haps.org.uk/haps-constitution/"
+      }
+    ],
+    "day_ticket_only": [
+      {
+        "name": "Epping Forest ponds",
+        "distance_miles": 1.3,
+        "access": "Day ticket only",
+        "waters": "Connaught Water, Highams Park Lake, Hollow Ponds, Wake Valley Pond",
+        "species": "Carp, tench, roach, rudd, bream, perch, pike, crucian carp",
+        "cost": "Not published — check current permit rules",
+        "joining": "Check the pond is a designated fishing water, obey signs, and do not fish during the close season or at night. Confirm current arrangements with the City of London Epping Forest office.",
+        "url": ""
+      },
+      {
+        "name": "Southend Farm Lakes",
+        "distance_miles": 2.7,
+        "access": "Day ticket only",
+        "waters": "Damsel Dillon's, Kingfisher",
+        "species": "Carp, tench, bream, roach",
+        "cost": "£12 day ticket for one rod; £15 for two rods",
+        "joining": "Contact the fishery to confirm ticket purchase arrangements, buy a day ticket, and follow barbless-hook and catch-and-release rules.",
+        "url": "https://www.southendfarmlakes.co.uk/prices"
+      },
+      {
+        "name": "Lake John Fishery",
+        "distance_miles": 4.5,
+        "access": "Day ticket only",
+        "waters": "Top Lake, Bottom Lake",
+        "species": "Carp, tench, bream, roach, rudd, perch",
+        "cost": "Not published — check with the club",
+        "joining": "Contact the fishery for current day-ticket price and availability, confirm whether the Bottom Lake has reopened, and book or buy a ticket as directed.",
+        "url": ""
+      },
+      {
+        "name": "Brook Farm Fishery",
+        "distance_miles": 6.4,
+        "access": "Day ticket only",
+        "waters": "Brook Farm Lake",
+        "species": "Carp, crucian carp, tench, roach, rudd, bream, perch",
+        "cost": "£10 day ticket for one rod; £15 for two rods; £20 for three rods",
+        "joining": "Check current opening and ticket arrangements, buy a day ticket, and arrange any night session in advance if offered.",
+        "url": ""
+      },
+      {
+        "name": "Crow Green Fishery",
+        "distance_miles": 10.0,
+        "access": "Day ticket only",
+        "waters": "Car Park Lake, Main Lake, Lily Lake",
+        "species": "Carp, catfish, bream, roach, rudd, perch, grass carp, koi carp",
+        "cost": "Car Park Lake £10 per 12 hours for one rod, £15 for two rods, £20 for three rods; Main Lake £40 minimum 24-hour booking",
+        "joining": "Use the Car Park Lake for ordinary day-ticket fishing, pre-book the Main Lake or Lily Lake, and arrive within the fishery's stated gate hours.",
+        "url": "https://crowgreen-fishery.co.uk"
+      }
+    ]
+  }
+}
