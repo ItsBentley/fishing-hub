@@ -114,6 +114,49 @@ input[type=range]{padding:0}
 nav{display:none;position:absolute;top:calc(100% + 8px);left:10px;right:10px;flex-direction:column;gap:4px;background:#122a3c;border:1px solid #2b8bc9;border-radius:18px;padding:10px;box-shadow:0 20px 50px #0009;z-index:65}
 nav.open{display:flex}nav button{display:block;width:100%;text-align:left;border-radius:12px;padding:14px 16px;min-height:52px;font-size:17px}
 nav button.active{background:#f4511e}.pinIcon{display:inline-flex;vertical-align:-3px}.pinIcon svg{width:16px;height:16px}.venueBtn{max-width:38vw;padding:10px 12px}}
+
+/* Mobile parity/overflow pass */
+html,body{overflow-x:hidden;max-width:100%}
+img,svg,video,canvas{max-width:100%}
+.card,.clubCard,.speciesCard,.tile,.venueRow,.catchRow,.wherePanel,.sheet,.venueMenu{min-width:0;overflow-wrap:break-word}
+.venueRow>span{min-width:0}.badge{white-space:normal;text-align:center}
+.fishPicker>span{min-width:0}.fishPicker .sub{display:block;overflow-wrap:break-word}
+.grid,.grid2,.tiles,.speciesGrid,.logFormGrid{grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr))}
+.grid2{grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr))}
+.tiles{grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr))}
+.speciesGrid{grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr))}
+.logFormGrid{grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr))}
+#timeline,#waterChart{max-width:100%;overflow:hidden}
+#timeline svg,#waterChart svg{display:block;width:100%;height:auto}
+.legend{line-height:1.9}
+.clubCard dl{grid-template-columns:minmax(64px,auto) minmax(0,1fr)}
+.clubCard dd,.clubCard a{overflow-wrap:anywhere}
+.tabs button{max-width:100%;white-space:normal}
+input,select,textarea{max-width:100%;min-width:0}
+code{overflow-wrap:anywhere}
+@media(max-width:640px){
+ .shell{padding-left:14px;padding-right:14px}
+ .card{padding:16px 14px}
+ .sectionHead{font-size:32px}
+ .stats{gap:10px}.stat{gap:7px}.stat .icon svg{width:19px;height:19px}
+ .stat strong{font-size:19px}.stat small{font-size:13px}.stat .sub{font-size:12px}
+ .calendar{gap:3px}.day{padding:8px 1px;border-radius:13px}.day .dow{font-size:10px;letter-spacing:0}.day b{font-size:17px}
+ .fishPicker{gap:10px;padding:10px 12px}.fishPicker .thumb{width:62px;height:42px}.fishPicker strong{font-size:19px}
+ .venueRow{gap:10px;padding:12px}.scoreCircle{width:50px;height:50px;font-size:19px}
+ .resultPanel{padding:16px 10px}.resultPanel .big{font-size:34px;overflow-wrap:break-word}
+ .tabs{gap:6px}.tabs button{padding:9px 12px;font-size:15px}
+ /* Science tables become stacked cards that fit the phone */
+ .tableWrap{overflow:visible}
+ .tableWrap table{min-width:0;width:100%}
+ .tableWrap thead{display:none}
+ .tableWrap table,.tableWrap tbody,.tableWrap tr,.tableWrap td{display:block;width:100%}
+ .tableWrap tr{background:#16364d;border:1px solid #315d78;border-radius:14px;padding:10px 12px;margin:0 0 10px}
+ .tableWrap td{border-bottom:1px solid #1e435c;padding:7px 0;overflow-wrap:break-word}
+ .tableWrap td:last-child{border-bottom:0}
+ .tableWrap td::before{content:attr(data-label);display:block;color:#a7bfce;font-size:12px;font-weight:900;text-transform:uppercase;letter-spacing:.05em;margin-bottom:2px}
+ .tableWrap td:first-child::before{display:none}
+ .tableWrap td:first-child{font-size:17px;padding-top:2px}
+}
 </style></head><body>
 <header class="topbar"><div class="shell topInner">
 <button class="burger" id="burgerBtn" type="button" aria-label="Open menu" aria-expanded="false" aria-controls="mainNav"><span></span><span></span><span></span></button>
@@ -563,43 +606,59 @@ function renderAdvisor(d){
 }
 function renderTimeline(d){
  const h=d.hours,mobile=innerWidth<640;
- const W=mobile?390:760,H=mobile?430:320,x0=mobile?34:44,x1=W-(mobile?14:24);
- const yT=mobile?44:36,yB=mobile?190:180,fs=mobile?13:12,fsB=mobile?14:13;
+ /* Render inside the card at any phone width: viewBox is narrower than the
+    smallest phone card, labels are anchored inside the bounds, and every
+    lane has its own reserved row so text can never overlap. */
+ const W=mobile?340:760,H=mobile?452:340;
+ const x0=mobile?26:44,x1=W-(mobile?26:24);
+ const fs=mobile?12.5:12,fsB=mobile?13.5:13;
+ const yT=mobile?64:52,yB=mobile?196:188;
  const temps=h.map(x=>x.temp),min=Math.floor(Math.min(...temps)-1),max=Math.ceil(Math.max(...temps)+1);
  const X=i=>x0+i*(x1-x0)/23,Y=t=>yB-((t-min)/Math.max(1,max-min))*(yB-yT);
- const pts=h.map((x,i)=>`${X(i)},${Y(x.temp)}`).join(" ");
- const bw=mobile?9:14;
- const rainBars=h.map((x,i)=>{const bh=clamp(x.prob,0,100)/100*(mobile?64:52);
-  return`<rect x="${X(i)-bw/2}" y="${yB-bh}" width="${bw}" height="${bh}" rx="3" fill="#2b8bc9" opacity=".65"/>`}).join("");
- const windY=mobile?238:208,windTxtY=mobile?262:228;
+ const pts=h.map((x,i)=>`${X(i).toFixed(1)},${Y(x.temp).toFixed(1)}`).join(" ");
+ const bw=mobile?8:14;
+ const rainBars=h.map((x,i)=>{const bh=clamp(x.prob,0,100)/100*(mobile?58:52);
+  return`<rect x="${(X(i)-bw/2).toFixed(1)}" y="${(yB-bh).toFixed(1)}" width="${bw}" height="${bh.toFixed(1)}" rx="3" fill="#2b8bc9" opacity=".65"/>`}).join("");
+ const windHeadY=mobile?252:232,windY=mobile?276:254,windTxtY=mobile?300:276;
  const arrows=h.filter((_,i)=>i%3===0).map(x=>{const i=x.hour,rot=((x.dir+180)%360);
-  return`<g transform="translate(${X(i)},${windY}) rotate(${rot})"><path d="M0,-10 L6,7 L0,3 L-6,7Z" fill="#f4c542"/></g>
-  <text x="${X(i)}" y="${windTxtY}" fill="#fff" font-size="${fs}" font-weight="bold" text-anchor="middle">${Math.round(x.wind)}</text>`}).join("");
- const gustMax=Math.max(...h.map(x=>x.gust),1),gustBase=mobile?348:278,gustH=mobile?44:32;
+  return`<g transform="translate(${X(i).toFixed(1)},${windY}) rotate(${rot})"><path d="M0,-10 L6,7 L0,3 L-6,7Z" fill="#f4c542"/></g>
+  <text x="${X(i).toFixed(1)}" y="${windTxtY}" fill="#fff" font-size="${fs}" font-weight="bold" text-anchor="middle">${Math.round(x.wind)}</text>`}).join("");
+ const gustMax=Math.max(...h.map(x=>x.gust),1);
+ const gustHeadY=mobile?330:300,gustBase=mobile?392:318,gustH=mobile?42:30;
  const gustBars=h.map((x,i)=>{const bh=x.gust/gustMax*gustH;
-  return`<rect x="${X(i)-bw/2}" y="${gustBase-bh}" width="${bw}" height="${bh}" rx="3" fill="#f4511e" opacity=".85"/>`}).join("");
+  return`<rect x="${(X(i)-bw/2).toFixed(1)}" y="${(gustBase-bh).toFixed(1)}" width="${bw}" height="${bh.toFixed(1)}" rx="3" fill="#f4511e" opacity=".85"/>`}).join("");
  const sunX=iso=>{const t=iso?+iso.slice(11,13)+(+iso.slice(14,16))/60:7;return x0+t*(x1-x0)/24};
- const hourLabels=(mobile?[0,6,12,18,23]:[0,3,6,9,12,15,18,21,23]).map(hr=>
-  `<text x="${X(hr)}" y="${H-10}" fill="#a7bfce" font-size="${fs}" text-anchor="middle">${String(hr).padStart(2,"0")}:00</text>`).join("");
+ const riseX=sunX(d.sunrise),setX=sunX(d.sunset);
+ /* Sun labels: time only, centred on the line and clamped inside the
+    viewBox, staggered rows so they cannot collide in short winter days.
+    Full 'Sunrise/Sunset' wording sits in the line under the graph. */
+ const sunLabel=(x,iso,y)=>`<text x="${clamp(x,34,W-34).toFixed(1)}" y="${y}" fill="#f4c542" font-size="${fs}" font-weight="bold" text-anchor="middle">${timeLabel(iso)}</text>`;
+ const hourLabels=(mobile?[0,6,12,18,23]:[0,3,6,9,12,15,18,21,23]).map(hr=>{
+  const anchor=hr===0?"start":hr===23?"end":"middle";
+  const x=hr===0?4:hr===23?W-4:X(hr);
+  return`<text x="${x.toFixed(1)}" y="${H-12}" fill="#a7bfce" font-size="${fs}" text-anchor="${anchor}">${String(hr).padStart(2,"0")}:00</text>`}).join("");
  const bestX=X(d.bestStart),bestW=2*(x1-x0)/23;
+ const chipX=clamp(bestX-2,4,W-56);
+ const bestTxtX=clamp(bestX+bestW/2,58,W-58);
  $("#timeline").innerHTML=`<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;background:#0b1c29;border-radius:16px" role="img"
-  aria-label="Hourly timeline: temperature, rain chance, wind arrows in mph, plain-word gust lane, sunrise and sunset, BEST window highlighted. Tap an hour for its readout.">
-  <rect x="${bestX}" y="${yT-10}" width="${bestW}" height="${yB-yT+20}" fill="#2b8bc9" opacity=".25"/>
-  <g><rect x="${clamp(bestX,x0,x1-56)}" y="${yT-38}" width="52" height="22" rx="11" fill="#f4511e"/>
-  <text x="${clamp(bestX,x0,x1-56)+26}" y="${yT-23}" fill="#fff" font-size="12" font-weight="900" text-anchor="middle">BEST</text></g>
-  <text x="${clamp(bestX+58, x0+58, x1-92)}" y="${yT-23}" fill="#7db9e2" font-size="${fsB}" font-weight="bold">${String(d.bestStart).padStart(2,"0")}:00–${String(d.bestEnd).padStart(2,"0")}:00</text>
+  aria-label="Hourly timeline: temperature, rain chance, wind arrows in mph, plain-word gust lane, sunrise ${timeLabel(d.sunrise)}, sunset ${timeLabel(d.sunset)}, BEST window ${String(d.bestStart).padStart(2,"0")}:00 to ${String(d.bestEnd).padStart(2,"0")}:00. Tap an hour for its readout.">
+  <rect x="${bestX.toFixed(1)}" y="${yT-8}" width="${bestW.toFixed(1)}" height="${yB-yT+16}" fill="#2b8bc9" opacity=".25"/>
+  <text x="10" y="22" fill="#fff" font-size="${fsB}" font-weight="bold">Air temperature ${min}–${max}°C</text>
+  <g><rect x="${chipX.toFixed(1)}" y="30" width="52" height="22" rx="11" fill="#f4511e"/>
+  <text x="${(chipX+26).toFixed(1)}" y="45" fill="#fff" font-size="12" font-weight="900" text-anchor="middle">BEST</text></g>
+  <text x="${W-10}" y="22" fill="#7db9e2" font-size="${fsB}" font-weight="bold" text-anchor="end">Best ${String(d.bestStart).padStart(2,"0")}:00–${String(d.bestEnd).padStart(2,"0")}:00</text>
   ${rainBars}<polyline points="${pts}" fill="none" stroke="#7db9e2" stroke-width="${mobile?3.5:4}" stroke-linejoin="round"/>
-  <text x="${x0}" y="20" fill="#fff" font-size="${fsB}" font-weight="bold">Air temperature ${min}–${max}°C</text>
-  <text x="${x0}" y="${mobile?yB+22:yB+16}" fill="#7db9e2" font-size="${fs}">Blue bars = rain chance</text>
-  <line x1="${sunX(d.sunrise)}" y1="${yT-10}" x2="${sunX(d.sunrise)}" y2="${yB}" stroke="#f4c542" stroke-dasharray="5 5" stroke-width="2"/>
-  <line x1="${sunX(d.sunset)}" y1="${yT-10}" x2="${sunX(d.sunset)}" y2="${yB}" stroke="#f4c542" stroke-dasharray="5 5" stroke-width="2"/>
-  <text x="${clamp(sunX(d.sunrise)+3,x0,x1-110)}" y="${yT+14}" fill="#f4c542" font-size="${fs}" font-weight="bold">Sunrise ${timeLabel(d.sunrise)}</text>
-  <text x="${clamp(sunX(d.sunset)-104,x0,x1-104)}" y="${yT+14}" fill="#f4c542" font-size="${fs}" font-weight="bold">Sunset ${timeLabel(d.sunset)}</text>
-  <text x="${x0}" y="${mobile?222:196}" fill="#a7bfce" font-size="${fs}" font-weight="bold">Wind (mph)</text>${arrows}
-  <text x="${x0}" y="${mobile?292:252}" fill="#a7bfce" font-size="${fs}" font-weight="bold">Gusts up to ${Math.round(d.gust)} mph</text>${gustBars}
+  <line x1="${riseX.toFixed(1)}" y1="${yT-8}" x2="${riseX.toFixed(1)}" y2="${yB}" stroke="#f4c542" stroke-dasharray="5 5" stroke-width="2"/>
+  <line x1="${setX.toFixed(1)}" y1="${yT-8}" x2="${setX.toFixed(1)}" y2="${yB}" stroke="#f4c542" stroke-dasharray="5 5" stroke-width="2"/>
+  ${sunLabel(riseX,d.sunrise,yT+2)}
+  ${sunLabel(setX,d.sunset,yT+20)}
+  <text x="10" y="${mobile?222:214}" fill="#7db9e2" font-size="${fs}" font-weight="bold">Blue bars = rain chance</text>
+  <text x="10" y="${windHeadY}" fill="#a7bfce" font-size="${fs}" font-weight="bold">Wind (mph)</text>${arrows}
+  <text x="10" y="${gustHeadY}" fill="#a7bfce" font-size="${fs}" font-weight="bold">Gusts up to ${Math.round(d.gust)} mph</text>${gustBars}
   ${hourLabels}
-  ${h.map((x,i)=>`<rect data-hour="${i}" x="${X(i)-(x1-x0)/46}" y="0" width="${(x1-x0)/23}" height="${H}" fill="transparent" style="cursor:pointer"><title>${String(x.hour).padStart(2,"0")}:00</title></rect>`).join("")}
-  </svg>`;
+  ${h.map((x,i)=>`<rect data-hour="${i}" x="${(X(i)-(x1-x0)/46).toFixed(1)}" y="0" width="${((x1-x0)/23).toFixed(1)}" height="${H}" fill="transparent" style="cursor:pointer"><title>${String(x.hour).padStart(2,"0")}:00</title></rect>`).join("")}
+  </svg>
+  <p class="muted small" style="margin:8px 2px 0">Sunrise ${timeLabel(d.sunrise)} · Sunset ${timeLabel(d.sunset)} — dashed lines on the graph.</p>`;
  $$("#timeline [data-hour]").forEach(r=>r.onclick=()=>{const x=h[+r.dataset.hour];if(!x)return;
   const inBest=x.hour>=d.bestStart&&x.hour<d.bestEnd;
   $("#hourReadout").innerHTML=`<strong>${String(x.hour).padStart(2,"0")}:00${inBest?" · BEST window":""}</strong> — `+
@@ -716,7 +775,7 @@ function renderGuide(tab){
  cold-water ×0.82, tench cold ×0.70, hot-calm oxygen risk ×0.78, safety/fishability ×0.78.</p>
  <div class="tableWrap"><table><thead><tr><th>Factor</th><th>Weight</th><th>Scientific importance</th>
  <th>Predictive importance</th><th>Evidence confidence</th><th>How it is used</th></tr></thead>
- <tbody>${FACTORS.map(f=>`<tr><td><strong>${f[0]}</strong></td><td>${f[1].toFixed(1)}%</td><td>${f[2]}</td><td>${f[3]}</td><td>${f[4]}</td><td>${f[5]}</td></tr>`).join("")}</tbody></table></div></div>
+ <tbody>${FACTORS.map(f=>`<tr><td><strong>${f[0]}</strong></td><td data-label="Weight">${f[1].toFixed(1)}%</td><td data-label="Scientific importance">${f[2]}</td><td data-label="Predictive importance">${f[3]}</td><td data-label="Evidence confidence">${f[4]}</td><td data-label="How it is used">${f[5]}</td></tr>`).join("")}</tbody></table></div></div>
  <div class="card"><h3>Species temperature plateaus</h3>
  ${ORDER.filter(k=>k!=="general").map(k=>{const s=SPECIES[k];
   return`<p><strong>${s.name}</strong> ${s.lo}–${s.hi}°C
@@ -744,10 +803,10 @@ function renderGuide(tab){
  <span id="simNote"></span></p>
  <h3>Gates — multipliers, shown separately</h3>
  <div class="tableWrap"><table><thead><tr><th>Gate</th><th>Multiplier</th><th>When it applies</th><th>Why</th></tr></thead><tbody>
- <tr><td>Cold water</td><td>×0.82</td><td>Water under 4°C for warm-water species</td><td>Feeding nearly stops; pike, roach and chub are exempt.</td></tr>
- <tr><td>Tench cold gate</td><td>×0.70</td><td>Tench below 10°C</td><td>Tench go almost dormant in cold water — the steepest gate in the model.</td></tr>
- <tr><td>Hot, calm oxygen risk</td><td>×0.78</td><td>Water over 26°C with wind under 5 mph</td><td>Hot still dawns can mean low oxygen and stressed fish.</td></tr>
- <tr><td>Safety / fishability</td><td>×0.78</td><td>Gusts 40 mph or more</td><td>Presentation and safety, kept separate from whether fish feed.</td></tr>
+ <tr><td>Cold water</td><td data-label="Multiplier">×0.82</td><td data-label="When it applies">Water under 4°C for warm-water species</td><td data-label="Why">Feeding nearly stops; pike, roach and chub are exempt.</td></tr>
+ <tr><td>Tench cold gate</td><td data-label="Multiplier">×0.70</td><td data-label="When it applies">Tench below 10°C</td><td data-label="Why">Tench go almost dormant in cold water — the steepest gate in the model.</td></tr>
+ <tr><td>Hot, calm oxygen risk</td><td data-label="Multiplier">×0.78</td><td data-label="When it applies">Water over 26°C with wind under 5 mph</td><td data-label="Why">Hot still dawns can mean low oxygen and stressed fish.</td></tr>
+ <tr><td>Safety / fishability</td><td data-label="Multiplier">×0.78</td><td data-label="When it applies">Gusts 40 mph or more</td><td data-label="Why">Presentation and safety, kept separate from whether fish feed.</td></tr>
  </tbody></table></div>
  <h3>What was dropped, and why</h3>
  <p>Absolute pressure, solunar tables, compass wind direction, humidity and UV by themselves,
@@ -903,7 +962,7 @@ function renderWaterChart(){
  const pts=[];for(let idx=TODAY_IDX-27;idx<=TODAY_IDX;idx++)
   pts.push({date:weather.daily.time[idx],wt:waterTempAt(weather,idx)});
  const min=Math.min(...pts.map(p=>p.wt))-1,max=Math.max(...pts.map(p=>p.wt))+1;
- const mobile=innerWidth<640,W=mobile?390:760,x0=mobile?30:44;
+ const mobile=innerWidth<640,W=mobile?340:760,x0=mobile?26:44;
  const X=i=>x0+i*((W-x0-16)/27),Y=t=>150-((t-min)/Math.max(1,max-min))*112;
  const line=pts.map((p,i)=>`${X(i)},${Y(p.wt)}`).join(" ");
  const marks=allCatches().map(c=>{const i=pts.findIndex(p=>p.date===c.date);
@@ -913,8 +972,8 @@ function renderWaterChart(){
   aria-label="Estimated water temperature last four weeks">
   <polyline points="${line}" fill="none" stroke="#2b8bc9" stroke-width="4" stroke-linejoin="round"/>${marks}
   <text x="${x0}" y="22" fill="#fff" font-size="${mobile?14:13}" font-weight="bold">Water temp at ${esc(venue.name)}: ${pts[27].wt.toFixed(1)}°C now</text>
-  <text x="${x0}" y="182" fill="#a7bfce" font-size="${mobile?13:11}">${dateLabel(pts[0].date)}</text>
-  <text x="${W-86}" y="182" fill="#a7bfce" font-size="${mobile?13:11}">${dateLabel(pts[27].date)}</text></svg>
+  <text x="10" y="182" fill="#a7bfce" font-size="${mobile?13:11}">${dateLabel(pts[0].date)}</text>
+  <text x="${W-10}" y="182" text-anchor="end" fill="#a7bfce" font-size="${mobile?13:11}">${dateLabel(pts[27].date)}</text></svg>
   <p class="muted small">Orange dots are logged catches in the window.</p>`;
 }
 const DEFAULT_CHECK=["Rod licence (check expiry)","Club membership / day ticket money","Rod and reel","Spare line / rigs / hooks",
