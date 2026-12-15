@@ -170,6 +170,13 @@ code{overflow-wrap:anywhere}
 .provenance summary{cursor:pointer;color:#7db9e2;font-weight:800;display:inline}
 .provenance .provDetail{display:block;margin-top:6px}
 @media(max-width:640px){.stat.decision{padding:9px 10px;margin:-9px -10px}.waterPanel{padding:12px}.gaugeLabels{font-size:11px}}
+/* Detail tiles: full-width horizontal boxes stacked, value left, explanation right */
+#tiles{display:flex;flex-direction:column;gap:12px}
+#tiles .tile{display:grid;grid-template-columns:minmax(140px,34%) minmax(0,1fr);gap:8px 18px;align-items:center;width:100%;box-sizing:border-box;border-top-color:#f4511e}
+#tiles .tileMain{min-width:0}
+#tiles .tileMain strong{margin-top:4px;line-height:1.15;overflow-wrap:break-word}
+#tiles .tile p{margin:0;color:#c8d9e4;line-height:1.45;min-width:0}
+@media(max-width:640px){#tiles .tile{grid-template-columns:minmax(104px,38%) minmax(0,1fr);gap:6px 14px;padding:14px}#tiles .tileMain strong{font-size:21px}#tiles .tile p{font-size:15px}}
 </style></head><body>
 <header class="topbar"><div class="shell topInner">
 <button class="burger" id="burgerBtn" type="button" aria-label="Open menu" aria-expanded="false" aria-controls="mainNav"><span></span><span></span><span></span></button>
@@ -590,12 +597,12 @@ function renderToday(){
  if($("#advisorSpecies").value!==planKey||!$("#advisorSpecies").dataset.touched)$("#advisorSpecies").value=planKey;
  renderAdvisor(d);
  renderTimeline(d);
- const tiles=[["Water temp",d.wt.toFixed(1)+"°C (est)",
-   `${d.wtTrend>=0?"+":""}${d.wtTrend.toFixed(1)}°C against three days earlier. ${d.wt<10?"Cold and stable beats cold and shallow.":""}`],
-  ["Rain",Math.round(d.prob)+"% chance",`${d.rain.toFixed(1)} mm expected. Light warm rain can help; cold heavy rain usually does not.`],
-  ["Wind",Math.round(d.wind)+" mph",`Gusts ${Math.round(d.gust)} mph from the ${windDir}. The ${downwind} bank is downwind.`],
-  ["Pressure",Math.round(d.pressure)+" hPa",`${d.pressureChange>=0?"+":""}${d.pressureChange.toFixed(1)} hPa through the day. Only a small frontal clue, not a magic switch.`]];
- $("#tiles").innerHTML=tiles.map(x=>`<div class="tile"><small>${x[0]}</small><strong>${x[1]}</strong><p>${esc(x[2])}</p></div>`).join("");
+ const pressureTrend=d.pressureChange<-1?"falling":d.pressureChange>1?"rising":"steady";
+ const tiles=[
+  ["2 · Rain",Math.round(d.prob)+"% chance",`${d.rain.toFixed(1)} mm expected. Light warm rain can help; cold heavy rain usually does not.`],
+  ["3 · Wind",Math.round(d.wind)+" mph "+windDir,`Gusting ${Math.round(d.gust)} mph. Fish the downwind bank — the ${downwind} shore.`],
+  ["4 · Pressure",Math.round(d.pressure)+" hPa, "+pressureTrend,`${d.pressureChange>=0?"+":""}${d.pressureChange.toFixed(1)} hPa through the day. Only a small frontal clue, not a magic switch.`]];
+ $("#tiles").innerHTML=tiles.map(x=>`<div class="tile"><div class="tileMain"><small>${x[0]}</small><strong>${esc(x[1])}</strong></div><p>${esc(x[2])}</p></div>`).join("");
  $("#sunMoon").innerHTML=`<span class="pinIcon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg></span> Sunrise <strong>${timeLabel(d.sunrise)}</strong> · Sunset <strong>${timeLabel(d.sunset)}</strong>
   &nbsp; <span class="pinIcon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z"/></svg></span> ${moonPhase(d.date)} <span class="muted">(moon scores nothing except a tiny pike term in the hub research)</span>`;
  $("#sourceText").textContent=`Public weather (Met Office UKMO via Open-Meteo) · water estimated from recent air temperature · same score weights and gates as the Muse hub.`;
