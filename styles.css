@@ -329,8 +329,7 @@ figcaption{color:var(--dim);margin-top:7px;font-size:14px}
 a{color:var(--lake-bright)}
 .help{align-self:flex-end}
 .plan-steps:before{left:103px}
-.hour-phone{display:none}
-@media(max-width:639px){.hour-desktop{display:none}.hour-phone{display:block}}
+.hour-lanes{display:block}
 .lane{margin:12px 0}.lane h4{margin:0 0 6px;font-size:13px;font-weight:800;text-transform:uppercase;letter-spacing:.08em;color:var(--dim)}
 .lane .cols{display:flex;gap:3px;align-items:flex-end}
 .lane .col{flex:1;text-align:center;min-width:0}

@@ -806,45 +806,16 @@ function planHTML(d,adv,sc){
 /* ---------- Today ---------- */
 function hourGraph(d){
   const hs=d.hours.filter(h=>h.hour>=5&&h.hour<=21);
-  const W=760,H=294,padX=30,iw=W-padX*2;
-  const x=i=>padX+iw*i/(hs.length-1);
   const temps=hs.map(h=>h.temp),tMin=Math.min(...temps),tMax=Math.max(...temps);
-  const ty=t=>168-(t-tMin)/Math.max(1,tMax-tMin)*90;
-  const pts=hs.map((h,i)=>x(i).toFixed(1)+','+ty(h.temp).toFixed(1)).join(' ');
   const bwS=+d.bestWindow.start.slice(0,2),bwE=+d.bestWindow.end.slice(0,2);
-  const bi=hs.findIndex(h=>h.hour===bwS),ei=hs.findIndex(h=>h.hour===bwE-1);
-  let g='';
-  if(bi>=0&&ei>=0)g+='<rect x="'+(x(bi)-14)+'" y="6" width="'+(x(ei)-x(bi)+28)+'" height="202" rx="10" fill="#12365c"/><text x="'+((x(bi)+x(ei))/2)+'" y="21" text-anchor="middle" font-size="11" font-weight="800" fill="#6fc0ff">BEST '+bwS+':00–'+bwE+':00</text>';
-  const sr=+d.sunrise.slice(0,2)+(+d.sunrise.slice(3))/60, ss=+d.sunset.slice(0,2)+(+d.sunset.slice(3))/60;
-  const fx=v=>padX+iw*(v-5)/16;
-  [[sr,'sunrise '+d.sunrise],[ss,'sunset '+d.sunset]].forEach(([v,lab])=>{
-    if(v>=5&&v<=21)g+='<line x1="'+fx(v)+'" y1="58" x2="'+fx(v)+'" y2="208" stroke="#ff4d7e" stroke-width="2" stroke-dasharray="5 5" opacity=".75"/><text x="'+fx(v)+'" y="266" text-anchor="middle" font-size="10" font-weight="700" fill="#ff4d7e">'+lab+'</text>';});
-  hs.forEach((h,i)=>{
-    if(i%3===0||i===hs.length-1){
-      g+='<text x="'+x(i)+'" y="38" text-anchor="middle" font-size="15" fill="#9db8d2" transform="rotate('+Math.round((h.dir+180)%360)+' '+x(i)+' 38)">↑</text>';
-      g+='<text x="'+x(i)+'" y="56" text-anchor="middle" font-size="10" font-weight="800" fill="#9db8d2">'+Math.round(h.wind)+' mph</text>';
-      g+='<text x="'+x(i)+'" y="284" text-anchor="middle" font-size="10" font-weight="700" fill="#9db8d2">'+String(h.hour).padStart(2,'0')+':00</text>';
-    }
-    const rh=(h.prob??0)/100*34;
-    g+='<rect x="'+(x(i)-10)+'" y="'+(208-rh)+'" width="20" height="'+rh+'" rx="3" fill="'+((h.prob??0)>=50?'#3a9ad6':'#6fc0ff')+'"/>';
-    const gh=clamp((h.gust??0)/50,0,1)*22;
-    g+='<rect x="'+(x(i)-6)+'" y="'+(246-gh)+'" width="12" height="'+gh+'" rx="2" fill="#ff4d7e" opacity=".85"/>';
-  });
-  g+='<rect x="'+padX+'" y="216" width="'+iw+'" height="30" rx="9" fill="#0e2a47" opacity=".55"/>';
-  g+='<text x="'+(padX+8)+'" y="228" font-size="8.5" font-weight="800" fill="#9db8d2">GUSTS</text>';
-  g+='<polyline points="'+pts+'" fill="none" stroke="#3d9bff" stroke-width="3.5" stroke-linejoin="round"/>';
-  const iMax=temps.indexOf(tMax),iMin=temps.indexOf(tMin);
-  [[iMax,tMax,-12],[iMin,tMin,20]].forEach(([i,t,dy])=>{
-    g+='<circle cx="'+x(i)+'" cy="'+ty(t)+'" r="5" fill="#fff" stroke="#3d9bff" stroke-width="2.5"/><text x="'+x(i)+'" y="'+(ty(t)+dy)+'" text-anchor="middle" font-size="11" font-weight="800" fill="#6fc0ff">'+Math.round(t)+'°</text>';});
   const lane=(title,fn)=>'<div class="lane"><h4>'+title+'</h4><div class="cols">'+hs.map(h=>{const best=h.hour>=bwS&&h.hour<bwE;return '<div class="col'+(best?' best':'')+'">'+fn(h)+'<div class="hr">'+String(h.hour).padStart(2,'0')+'</div></div>';}).join('')+'</div></div>';
-  const phone='<div class="hour-phone">'+
+  const lanes='<div class="hour-lanes">'+
     lane('Temperature °C',h=>'<div class="val">'+Math.round(h.temp)+'°</div><div class="barv" style="height:'+Math.max(4,(h.temp-tMin)/Math.max(1,tMax-tMin)*44)+'px"></div>')+
     lane('Rain chance %',h=>'<div class="val">'+(h.prob??0)+'%</div><div class="barv" style="height:'+Math.max(2,(h.prob??0)/100*40)+'px;background:#6fc0ff"></div>')+
     lane('Wind mph',h=>'<div class="val">'+Math.round(h.wind)+'</div><div class="barv" style="height:'+Math.max(2,h.wind/30*40)+'px;background:var(--dim)"></div>')+
     lane('Gusts mph',h=>'<div class="val" style="color:var(--rasp)">'+Math.round(h.gust)+'</div><div class="barv" style="height:'+Math.max(2,h.gust/50*40)+'px;background:var(--rasp)"></div>')+
     '<p class="hour-legend">Shaded columns = best window '+d.bestWindow.start+'–'+d.bestWindow.end+' · sunrise '+d.sunrise+' · sunset '+d.sunset+'</p></div>';
-  return '<div class="hour-graph"><p class="hour-legend">Temperature line · blue bars = rain chance % · arrows = wind · pink bars = gusts · dashed = sunrise/sunset</p>'+phone+
-  '<svg class="hour-desktop" viewBox="0 0 '+W+' '+H+'" style="width:100%;height:auto" role="img" aria-label="Hour by hour temperature, rain chance, wind and gusts">'+g+'</svg></div>';
+  return '<div class="hour-graph"><p class="hour-legend">Temperature line · blue bars = rain chance % · arrows = wind · pink bars = gusts · dashed = sunrise/sunset</p>'+lanes+'</div>';
 }
 function secHead(title,sub){
   const t=title.replace(/(\S+)$/,'<span class="last">$1</span>');
