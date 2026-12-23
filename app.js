@@ -1036,7 +1036,7 @@ function renderToday(){
     return '<div class="hero"><div><div class="eyebrow"><span class="sl">//</span> The answer</div>'+
     '<h1 class="headline">ADD YOUR FIRST <span class="last">VENUE</span></h1>'+
     '<p class="hero-sub">Bankside needs a water to score. Search for your lake, use your location, or add one manually — nothing is pre-filled.</p>'+
-    '<button class="act" onclick="openSheet(\'venue\')">Find a water</button></div></div>'+ticker(null,sp)+
+    '<button class="act" onclick="openSheet(\'venue\',this)">Find a water</button></div></div>'+ticker(null,sp)+
     '<div class="card">'+kicker('Examples')+'<p>Want to look around first? Try these editable examples — they only save if you add them.</p>'+
     '<button class="act blue" onclick="addExample(\'Primrose\',51.65715,0.28001)">+ Primrose (example)</button>'+
     '<button class="act blue" onclick="addExample(\'Stollies\',51.6692,0.15735)">+ Stollies (example)</button></div>';
@@ -1216,7 +1216,7 @@ window.saveWeighToLog=()=>{
   const slingW=sling?sling.weightLb:(parseFloat(weigh.slingLb)||0)+(parseFloat(weigh.slingOz)||0)/16;
   const fish=gross-slingW;
   state.section='log';render();
-  setTimeout(()=>{openCatchForm();const lb=Math.floor(fish),oz=Math.round((fish-lb)*16);
+  setTimeout(()=>{openCatchForm(null,$$('button.act').find(b=>b.textContent.includes('Log a catch')));const lb=Math.floor(fish),oz=Math.round((fish-lb)*16);
     if($('#cLb')){$('#cLb').value=lb;$('#cOz').value=oz;}},50);
 };
 
@@ -1548,7 +1548,7 @@ function renderLog(){
           'Air peak '+s.airPeak+'°C · Wind '+s.wind+' mph gusting '+s.gust+' ('+esc(s.dir)+') · Pressure '+s.pressure+' hPa<br>'+
           'Rain '+s.rainMm+' mm / '+s.rainProb+'% · Cloud '+s.cloud+'% · Sunrise '+s.sunrise+' · Sunset '+s.sunset+'<br>'+
           '<span class="sub">'+esc(s.provenance)+'</span></p>':'<p class="sub">No conditions snapshot for this catch.</p>')+
-        '<button class="act blue" onclick="event.stopPropagation();openCatchForm(\''+c.id+'\')">Edit</button>'+
+        '<button class="act blue" onclick="event.stopPropagation();openCatchForm(\''+c.id+'\',this)">Edit</button>'+
         '<button class="act" onclick="event.stopPropagation();deleteCatch(\''+c.id+'\')">Delete</button>';
       }
       return card+'</div></div>';
@@ -1565,7 +1565,7 @@ function renderLog(){
     Object.entries(byMonth).sort().map(([m,n])=>'<div class="factor"><div class="flabel">'+m+'</div><div class="track"><div class="fill" style="width:'+(n/maxM*100)+'%;background:var(--lime)"></div></div><div class="out">'+n+'</div></div>').join('')+
     '</div>';
   }
-  html+='<button class="act" onclick="openCatchForm()">+ Log a catch</button>'+
+  html+='<button class="act" onclick="openCatchForm(null,this)">+ Log a catch</button>'+
   '<div class="card">'+kicker('Backup')+'<p class="sub">Your log lives in this browser only. Export a backup file to keep it safe or move it to another phone.</p>'+
   '<button class="act blue" onclick="exportData()">Export backup</button>'+
   '<label class="act blue" style="display:inline-block;cursor:pointer">Import backup<input type="file" accept=".json" class="hidden" onchange="importData(this)"></label></div>';
@@ -1574,7 +1574,7 @@ function renderLog(){
 window.toggleCatch=id=>{state.expandedCatch=state.expandedCatch===id?null:id;render();};
 window.deleteCatch=id=>{if(!confirm('Delete this catch?'))return;state.catches=state.catches.filter(c=>c.id!==id);saveAll();render();};
 let editingCatch=null;
-window.openCatchForm=id=>{
+window.openCatchForm=(id,anchor)=>{
   editingCatch=id||null;
   const c=id?state.catches.find(x=>x.id===id):null;
   const lb=c&&c.weightLb?Math.floor(c.weightLb):'', oz=c&&c.weightLb?Math.round((c.weightLb-Math.floor(c.weightLb))*16):'';
@@ -1593,7 +1593,7 @@ window.openCatchForm=id=>{
   ['venue','method','bait'].map(f=>(state.remembered[f]||[]).length?'<p class="sub">Remembered '+f+': '+
     state.remembered[f].map(v=>esc(v)+' <a href="#" onclick="forgetValue(\''+f+'\',\''+esc(v).replace(/'/g,"\\'")+'\');return false">×</a>').join(' · ')+'</p>':'').join('')+
   '<button class="act lime" onclick="saveCatch()">'+(c?'Save changes':'Add to the log')+'</button>'+
-  '<button class="act" onclick="closeSheets()">Cancel</button>');
+  '<button class="act" onclick="closeSheets()">Cancel</button>',anchor,'catch');
 };
 window.forgetValue=(f,v)=>{state.remembered[f]=state.remembered[f].filter(x=>x!==v);saveAll();openCatchForm(editingCatch);};
 window.saveCatch=()=>{
@@ -1677,24 +1677,73 @@ function render(){
 window.goSection=s=>{state.section=s;if(s!=='species')state.speciesDetail=null;
   setDrawer(false);render();window.scrollTo(0,0);
   if(s==='clubs'&&state.foundStatus!=='loading'&&state.foundStatus!=='done')runNearbyWaters();};
-window.openSheetHTML=html=>{$('#sheetPanel').innerHTML='<div class="grab"></div>'+html;$('#sheet').classList.add('open');};
-window.closeSheets=()=>{$('#sheet').classList.remove('open');$$('.pill').forEach(p=>p.classList.remove('open'));vp=null;};
+/* Anchored dropdowns/pickers (hub behaviour): the panel opens directly
+   under its button — right-aligned for the venue pill, left-aligned for
+   day/species — clamped to the viewport, flipping above the button when
+   there is not enough room below. Never a detached bottom sheet. */
+let sheetAnchor=null,sheetKind=null;
+function sheetFallbackAnchor(){
+  return sheetKind==='venue'?$('#venuePill'):sheetKind==='species'?$('#speciesPill'):$('#dayPill');
+}
+function positionSheet(){
+  const sheet=$('#sheet'),panel=$('#sheetPanel');
+  if(!sheet.classList.contains('open'))return;
+  let a=sheetAnchor;
+  if(!a||!a.isConnected)a=sheetFallbackAnchor();
+  if(!a)return;
+  sheetAnchor=a;
+  const r=a.getBoundingClientRect(),gap=8,margin=8;
+  const vw=window.innerWidth,vh=window.innerHeight;
+  const w=panel.offsetWidth;
+  const alignRight=sheetKind==='venue'||(r.left+r.width/2>vw/2);
+  let left=alignRight?r.right-w:r.left;
+  left=Math.max(margin,Math.min(left,vw-w-margin));
+  const spaceBelow=vh-r.bottom-gap-margin,spaceAbove=r.top-gap-margin;
+  panel.style.left=Math.round(left)+'px';
+  if(spaceBelow>=300||spaceBelow>=spaceAbove){
+    panel.style.maxHeight=Math.max(180,spaceBelow)+'px';
+    panel.style.top=Math.round(r.bottom+gap)+'px';
+    panel.style.transformOrigin=(alignRight?'top right':'top left');
+  }else{
+    panel.style.maxHeight=Math.max(180,spaceAbove)+'px';
+    panel.style.top=Math.round(Math.max(margin,r.top-gap-panel.offsetHeight))+'px';
+    panel.style.transformOrigin=(alignRight?'bottom right':'bottom left');
+  }
+}
+window.openSheetHTML=(html,anchor,kind)=>{
+  const panel=$('#sheetPanel'),sheet=$('#sheet');
+  const sameKind=sheet.classList.contains('open')&&kind&&kind===sheetKind;
+  const scroll=sameKind?panel.scrollTop:0;
+  if(kind)sheetKind=kind;
+  if(anchor)sheetAnchor=anchor;
+  panel.dataset.kind=sheetKind||'sheet';
+  panel.innerHTML=html;
+  sheet.classList.add('open');
+  panel.scrollTop=scroll;
+  positionSheet();
+  requestAnimationFrame(positionSheet);
+};
+window.closeSheets=()=>{$('#sheet').classList.remove('open');sheetKind=null;sheetAnchor=null;
+  $$('.pill').forEach(p=>{p.classList.remove('open');p.setAttribute('aria-expanded','false');});vp=null;};
+window.addEventListener('resize',positionSheet);
+window.addEventListener('scroll',()=>{if(sheetKind)positionSheet();},{passive:true,capture:true});
 window.setDrawer=open=>{$('#drawer').classList.toggle('open',open);const b=$('#burger');b.classList.toggle('open',open);b.setAttribute('aria-expanded',open);};
-window.openSheet=kind=>{
+window.openSheet=(kind,anchor)=>{
+  if(anchor&&sheetKind===kind&&sheetAnchor===anchor&&$('#sheet').classList.contains('open')){closeSheets();return;}
   if(kind==='day'){
     const scores=[0,1,2,3,4,5,6].map(o=>{const dd=state.weather?dayData(o):null;return dd?scoreDay(dd,state.species,o).score:null;});
     openSheetHTML(kicker('Pick a day · '+SPECIES[state.species].name+' score')+
     [0,1,2,3,4,5,6].map(o=>{const d=dayDate(o);
       return '<button class="pickrow'+(o===state.dayOffset?' on':'')+'" onclick="pickDay('+o+')"><span>'+(o===0?'Today ':d.toLocaleDateString('en-GB',{weekday:'short'})+' ')+d.getDate()+(o===state.dayOffset?'<span class="tick"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m4 12.5 5 5L20 6.5"/></svg></span>':'')+'</span><span class="sc">'+(scores[o]??'—')+'</span></button>';}).join('')+
-    '<p class="sub">7 days only. Each day shows that day\u2019s score for the picked species.</p>');
+    '<p class="sub">7 days only. Each day shows that day\u2019s score for the picked species.</p>',anchor,'day');
   }
   if(kind==='species'){
     const scores=speciesScores();
     openSheetHTML(kicker('Target species')+
     SPECIES_KEYS.map(k=>'<button class="pickrow'+(k===state.species?' on':'')+'" onclick="pickSpecies(\''+k+'\')"><span>'+SPECIES[k].name+(k===state.species?'<span class="tick"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m4 12.5 5 5L20 6.5"/></svg></span>':'')+'</span><span class="sc">'+(scores[k]??'—')+'</span></button>').join('')+
-    '<p class="sub">General is the default, neutral misty-lake image.</p>');
+    '<p class="sub">General is the default, neutral misty-lake image.</p>',anchor,'species');
   }
-  if(kind==='venue'){ if(!vp)vpInit(); renderVenueSheet(); }
+  if(kind==='venue'){ if(!vp)vpInit(); renderVenueSheet(anchor); }
 };
 window.pickDay=o=>{state.dayOffset=o;closeSheets();state.section='today';render();window.scrollTo(0,0);};
 window.pickSpecies=k=>{state.species=k;saveAll();closeSheets();render();};
@@ -1713,7 +1762,7 @@ window.vpQuery=v=>{if(vp)vp.query=v;};
 window.vpName=v=>{if(vp)vp.name=v;};
 const vpCrosshair='<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="1.6" fill="currentColor"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>';
 const vpPinIcon='<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-7-5.5-7-11a7 7 0 0 1 14 0c0 5.5-7 11-7 11z"/><circle cx="12" cy="10" r="2.6"/></svg>';
-function renderVenueSheet(){
+function renderVenueSheet(anchor){
   if(!vp)vpInit();
   const v=venue();
   let html='<div class="vp-head"><h2>Where are you<br>fishing?</h2>'+
@@ -1757,7 +1806,7 @@ function renderVenueSheet(){
     '" oninput="vpName(this.value)" onkeydown="if(event.key===\'Enter\')saveCurrentSpot()">'+
     '<button class="act vp-use" onclick="saveCurrentSpot()">Save venue</button></div>';
   if(vp.status)html+='<p class="vp-status" role="status">'+esc(vp.status)+'</p>';
-  openSheetHTML(html);
+  openSheetHTML(html,anchor||sheetAnchor||$('#venuePill'),'venue');
   if(vp.mapOpen)drawVpMap();
 }
 function vpSetCurrentSpot(name,lat,lon){
@@ -1878,9 +1927,12 @@ document.addEventListener('DOMContentLoaded',async()=>{
   const dc=$('#drawerClose'); if(dc)dc.onclick=()=>setDrawer(false);
   document.addEventListener('keydown',e=>{if(e.key==='Escape'){setDrawer(false);closeSheets();}});
   $('#sheetScrim').onclick=closeSheets;
-  $('#dayPill').onclick=e=>{$$('.pill').forEach(p=>p.classList.remove('open'));e.currentTarget.classList.add('open');openSheet('day');};
-  $('#speciesPill').onclick=e=>{$$('.pill').forEach(p=>p.classList.remove('open'));e.currentTarget.classList.add('open');openSheet('species');};
-  $('#venuePill').onclick=e=>{$$('.pill').forEach(p=>p.classList.remove('open'));e.currentTarget.classList.add('open');openSheet('venue');};
+  const pillClick=(id,kind)=>{const el=$(id);el.setAttribute('aria-haspopup','dialog');el.setAttribute('aria-expanded','false');
+    el.onclick=e=>{const wasOpen=sheetKind===kind&&sheetAnchor===e.currentTarget&&$('#sheet').classList.contains('open');
+      $$('.pill').forEach(p=>{p.classList.remove('open');p.setAttribute('aria-expanded','false');});
+      openSheet(kind,e.currentTarget);
+      if(!wasOpen){e.currentTarget.classList.add('open');e.currentTarget.setAttribute('aria-expanded','true');}};};
+  pillClick('#dayPill','day');pillClick('#speciesPill','species');pillClick('#venuePill','venue');
   $$('.navitem').forEach(n=>n.onclick=()=>goSection(n.dataset.section));
   render();
   const v=venue(); if(v)await fetchWeather(v);
