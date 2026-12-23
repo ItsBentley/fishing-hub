@@ -817,19 +817,47 @@ async function overpassFetch(query,onRetry){
   }
   throw lastErr||new Error('map service did not answer');
 }
+/* Junk filter: a name containing "fish" is not a fishery. Fish-and-chip
+   shops, pubs, cafés, Fish Street and the like must never be labelled a
+   fishing water, whatever the search matched. */
+function isJunkWaterName(name){
+  const n=' '+String(name||'').toLowerCase().replace(/[^a-z0-9& ]+/g,' ')+' ';
+  if(/\b(fish bar|fish & chips|fish and chips|chippy|chip shop|tackle|bait shop|angling centre|angling direct|community centre|community center|village hall|memorial|rubbish|waste disposal|bus stop|station house|fishing station|fishing hut|fishing lodge|office|museum|theatre|theater|school|church|hotel|restaurant|takeaway|cafe|café|coffee|bakery|butcher|supermarket|garage|car park|playground)\b/.test(n))return true;
+  if(/\b(inn|pub|arms|tavern|bar|grill|kitchen|diner)\s*$/.test(n.trim()))return true;
+  if(/^\s*(fish|fishery|fishing)\s+(street|road|lane|passage|avenue|close|drive|walk|row|place|hill)\b/.test(n))return true;
+  if(/\b(street|road|lane|passage|avenue|close|drive|row)\s*$/.test(n.trim()))return true; // "Pea Lane Fishery" ends in Fishery, not Lane
+  if(/\b(fishing net|fish net|fish market|fishmonger)\b/.test(n))return true;
+  if(/\b(lock|wharf|moorings?|marina office)\b/.test(n)&&!/\b(fishery|fishing|angling|lake|pond)\b/.test(n))return true;
+  return false;
+}
+function genuineWaterType(category,type,name){
+  // Allowlist only: genuine fishing/water features, nothing else.
+  if(category==='leisure'&&type==='fishing')return'Fishing water';
+  if(category==='natural'&&type==='water')return'Lake / pond';
+  if(category==='water'&&['lake','pond','reservoir'].includes(type))return type.charAt(0).toUpperCase()+type.slice(1);
+  if(category==='waterway'&&['river','stream','canal'].includes(type))return type.charAt(0).toUpperCase()+type.slice(1);
+  if(category==='landuse'&&type==='aquaculture')return'Fishery';
+  if(category==='club'&&/\b(fishery|fishing|angling)\b/i.test(name||''))return'Fishing club water';
+  return null;
+}
 async function nominatimWaters(origin,radius){
   // Fast name search that answers even when Overpass is busy/blocked.
+  // Every hit is type-checked against the allowlist above: amenity
+  // (restaurant/fast_food/cafe/pub/bar/community centre), highway,
+  // building, shop, office, tourism etc. are dropped, however fishy
+  // the name sounds.
   const dLat=radius/69,dLon=radius/(69*Math.max(0.2,Math.cos(origin.lat*Math.PI/180)));
   const box=[origin.lon-dLon,origin.lat+dLat,origin.lon+dLon,origin.lat-dLat].join(',');
   const out=[];
-  for(const q of ['fishery','fishing lake']){
+  for(const q of ['fishery','fishing lake','fishing','angling']){
     try{
       const r=await fetch('https://nominatim.openstreetmap.org/search?'+new URLSearchParams({q,format:'jsonv2',limit:'40',viewbox:box,bounded:'1',countrycodes:'gb'}));
       if(!r.ok)continue;
       for(const x of await r.json()){
-        const name=(x.display_name||'').split(',')[0].trim();
-        if(!name||/office|memorial|rubbish|station|hut|lock|shop|tackle/i.test(name))continue;
-        out.push({name,lat:+x.lat,lon:+x.lon,label:'Fishery / fishing water · Access unknown — check before going',private:false});
+        const name=(x.name||(x.display_name||'').split(',')[0]||'').trim();
+        const kind=genuineWaterType(x.category,x.type,name);
+        if(!name||!kind||isJunkWaterName(name))continue;
+        out.push({name,lat:+x.lat,lon:+x.lon,label:kind+' · Access unknown — check before going',private:false});
       }
     }catch(e){}
   }
@@ -839,7 +867,7 @@ window.runNearbyWaters=async()=>{
   const origin=state.clubOrigin||{label:'Home (Loughton area)',lat:51.645,lon:0.071};
   const radius=state.clubRadius, metres=Math.round(radius*1609.34);
   state.foundStatus='loading';state.foundError=null;state.foundFor=origin.label+'|'+radius;render();
-  const cacheKey='waters.'+origin.lat.toFixed(3)+','+origin.lon.toFixed(3)+','+radius;
+  const cacheKey='waters.v2.'+origin.lat.toFixed(3)+','+origin.lon.toFixed(3)+','+radius; // v2: junk-filtered, drops pre-filter cached lists
   const cached=store.get(cacheKey,null);
   if(cached&&Date.now()-cached.at<7*24*3600e3){
     state.foundNearby=cached.rows;state.foundTruncated=cached.truncated;state.foundStatus='done';render();return;
@@ -862,10 +890,17 @@ window.runNearbyWaters=async()=>{
     for(const e of els){
       const t=e.tags||{};
       if(t.fishing==='no'||t.access==='no'||t.water==='wastewater'||t.water==='sewage')continue;
+      // Junk tags win over a fishing-sounding name: eateries, pubs, roads,
+      // buildings, shops and the like are not waters.
+      if(t.amenity||t.shop||t.highway||t.building||t.office||t.tourism||t.railway||t.public_transport||t.man_made||t.craft||t.healthcare)continue;
+      if(t.leisure&&t.leisure!=='fishing')continue;
+      if(t.landuse&&t.landuse!=='aquaculture')continue;
+      const genuine=t.leisure==='fishing'||t.sport==='fishing'||['yes','private','permissive'].includes(t.fishing)||t.natural==='water'||['river','stream','canal'].includes(t.waterway);
+      if(!genuine)continue;
       const lat=e.lat??(e.center&&e.center.lat), lon=e.lon??(e.center&&e.center.lon);
       if(lat==null||lon==null)continue;
       const name=t.name||t.operator||((t.leisure==='fishing'||t.sport==='fishing'||t.fishing)?'Unnamed fishing water':null);
-      if(!name)continue;
+      if(!name||isJunkWaterName(name))continue;
       const dist=haversine(origin.lat,origin.lon,lat,lon);
       if(dist>radius)continue;
       const nn=normName(name);
