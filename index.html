@@ -16,30 +16,38 @@
 </head>
 <body>
 <header id="topbar">
-  <button id="burger" aria-label="Menu">☰</button>
-  <button class="pill" id="dayPill">Today</button>
-  <button class="pill" id="speciesPill">General</button>
-  <button class="pill" id="venuePill">+ Add venue</button>
+  <div class="shell row">
+    <button id="burger" aria-label="Menu"><span></span><span></span><span></span></button>
+    <div class="greeting"><b>Bankside Hub</b><small>Fish smarter, blank less.</small></div>
+    <button class="pill" id="dayPill">Today</button>
+    <button class="pill" id="speciesPill">General</button>
+    <button class="pill" id="venuePill">+ Add venue</button>
+  </div>
 </header>
 <nav id="drawer" aria-label="Sections">
   <div class="scrim" id="drawerScrim"></div>
   <div class="panel">
-    <h2>BANKSIDE HUB</h2>
-    <div class="tag">Fish smarter, blank less.</div>
-    <button class="navitem" data-section="today"><span class="d"></span>Today</button>
-    <button class="navitem" data-section="weigh"><span class="d"></span>Weigh</button>
-    <button class="navitem" data-section="species"><span class="d"></span>Species</button>
-    <button class="navitem" data-section="guide"><span class="d"></span>Guide</button>
-    <button class="navitem" data-section="clubs"><span class="d"></span>Clubs</button>
-    <button class="navitem" data-section="log"><span class="d"></span>Log</button>
-    <p class="prov">One section at a time. Weather by Open-Meteo — free, no API key. Your data stays in this browser.</p>
+    <div class="drawer-head">
+      <div class="avatar">BH</div>
+      <div><b>Bankside Hub</b><small>Fish smarter, blank less.</small></div>
+      <button id="drawerClose" aria-label="Close menu">✕</button>
+    </div>
+    <div class="navlist">
+      <button class="navitem" data-section="today"><span class="d"></span>Today</button>
+      <button class="navitem" data-section="weigh"><span class="d"></span>Weigh</button>
+      <button class="navitem" data-section="species"><span class="d"></span>Species</button>
+      <button class="navitem" data-section="guide"><span class="d"></span>Guide</button>
+      <button class="navitem" data-section="clubs"><span class="d"></span>Clubs</button>
+      <button class="navitem" data-section="log"><span class="d"></span>Log</button>
+    </div>
+    <p class="drawer-foot">One section at a time. Weather by Open-Meteo — free, no API key. Your data stays in this browser.</p>
   </div>
 </nav>
 <div class="sheet" id="sheet">
   <div class="scrim" id="sheetScrim"></div>
   <div class="panel" id="sheetPanel"></div>
 </div>
-<main id="main"></main>
+<main id="main" class="shell"></main>
 <script src="app.js"></script>
 </body>
 </html>
