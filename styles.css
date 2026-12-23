@@ -260,3 +260,15 @@ h1.headline{font-size:clamp(42px,10vw,64px);text-wrap:balance}.hero-sub{font-siz
 .tl.hot .node{background:var(--rasp);border-color:var(--rasp);box-shadow:0 0 12px rgba(255,77,126,.7)}
 .ghost .xhair{vertical-align:-3px;margin-right:6px}
 .pickrow .sc{display:inline-flex;align-items:center;gap:8px}
+
+/* favourite waters: star toggles */
+.fav-chip{display:inline-flex;align-items:center;gap:6px}
+.fav-chip svg{flex:none}
+.fav-chip.on{background:var(--lime);color:#14260a;border-color:var(--lime)}
+.fav-star{flex:none;width:40px;height:40px;border-radius:50%;display:grid;place-items:center;background:rgba(255,255,255,.05);border:1px solid rgba(120,180,240,.34);color:var(--dim);padding:0;margin:0 4px}
+.fav-star.on{color:var(--lime);border-color:var(--lime);background:rgba(168,230,53,.12)}
+.venue-chip{display:inline-flex;align-items:center;gap:2px;padding-right:5px}
+.venue-chip-name{background:none;border:0;color:inherit;font:inherit;padding:0;min-height:32px}
+.venue-chip .fav-star{width:30px;height:30px;border:0;background:none;margin:0}
+.venue-chip.lime-on .fav-star{color:#14260a}
+.venue-chip.lime-on .fav-star.on{color:#14260a}

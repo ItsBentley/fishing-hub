@@ -15,7 +15,7 @@ const icon=(name,size,sw)=>'<svg width="'+size+'" height="'+size+'" viewBox="0 0
 
 'use strict';
 /* Bankside Hub — shareable website. Open-Meteo free weather, no API key.
-   Data (venues, catches, slings, clubs, checklist) lives in this browser's
+   Data (venues, favourites, catches, slings, checklist) lives in this browser's
    localStorage only — export/import in Log to back it up or move it. */
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -138,19 +138,20 @@ let state={
   venueId:store.get('venueId',null),
   catches:store.get('catches',[]),
   slings:store.get('slings',[]),
-  clubs:store.get('clubs',null),
+  favourites:store.get('favourites',[]),
   remembered:store.get('remembered',{venue:[],method:[],bait:[]}),
   checklist:store.get('checklist',{}),
   weather:null, weatherAt:null, weatherErr:null,
-  clubOrigin:null, clubRadius:store.get('clubRadius',25), clubGroup:'All',
-  speciesDetail:null, clubDetail:null, expandedCatch:null,
+  clubOrigin:null, clubRadius:store.get('clubRadius',25),
+  speciesDetail:null, expandedCatch:null,
   foundNearby:null, foundStatus:'idle', foundError:null, foundFor:null, foundAttempt:1
 };
 if(!SPECIES[state.species])state.species='general';
 const venue=()=>state.venues.find(v=>v.id===state.venueId)||null;
 function saveAll(){store.set('species',state.species);store.set('venues',state.venues);store.set('venueId',state.venueId);
   store.set('catches',state.catches);store.set('slings',state.slings);store.set('remembered',state.remembered);
-  store.set('checklist',state.checklist);if(state.clubs)store.set('clubs',state.clubs);
+  store.set('checklist',state.checklist);store.set('favourites',state.favourites);
+  try{localStorage.removeItem('bankside.clubs');}catch(e){}
   try{localStorage.removeItem('bankside.clubOrigin');}catch(e){}store.set('clubRadius',state.clubRadius);}
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 const fmtDate=d=>d.toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short',year:'numeric'}).replace(',','');
@@ -160,6 +161,69 @@ const lbOz=decLb=>{if(decLb==null||isNaN(decLb))return'—';const neg=decLb<0;le
 const haversine=(a,b,c,d)=>{const R=3958.8,t=x=>x*Math.PI/180;const h=Math.sin(t(c-a)/2)**2+Math.cos(t(a))*Math.cos(t(c))*Math.sin(t(d-b)/2)**2;return 2*R*Math.asin(Math.sqrt(h));};
 const compass=deg=>['north','north-east','east','south-east','south','south-west','west','north-west'][Math.round(((deg%360)+360)%360/45)%8];
 const opposite=deg=>compass(deg+180);
+
+/* ---------- favourite waters ----------
+   Nothing hard-stored: favourites are only waters the user starred —
+   a live nearby water or a saved venue. Persisted in localStorage. */
+const favNorm=n=>String(n||'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
+const favKey=(name,lat,lon)=>favNorm(name)+'@'+(lat!=null&&lon!=null?(+lat).toFixed(3)+','+(+lon).toFixed(3):'');
+const findFavourite=(name,lat,lon,venueId)=>(state.favourites||[]).find(f=>
+  (venueId&&f.venueId===venueId)||favKey(f.name,f.lat,f.lon)===favKey(name,lat,lon))||null;
+const isFavourite=(name,lat,lon,venueId)=>!!findFavourite(name,lat,lon,venueId);
+function toggleFavouriteData(d){
+  const existing=findFavourite(d.name,d.lat,d.lon,d.venueId);
+  if(existing){state.favourites=state.favourites.filter(f=>f.id!==existing.id);}
+  else{
+    const v=d.venueId?state.venues.find(x=>x.id===d.venueId)
+      :state.venues.find(x=>favKey(x.name,x.lat,x.lon)===favKey(d.name,d.lat,d.lon));
+    state.favourites.push({id:uid(),name:d.name,lat:d.lat!=null?+d.lat:null,lon:d.lon!=null?+d.lon:null,
+      label:d.label||'',venueId:v?v.id:null});
+  }
+  saveAll();
+  return !existing;
+}
+const starSvg=(on,size)=>'<svg width="'+(size||16)+'" height="'+(size||16)+'" viewBox="0 0 24 24" fill="'+(on?'currentColor':'none')+'" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3.5 2.6 5.3 5.9.9-4.3 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8L3.5 9.7l5.9-.9z"/></svg>';
+const favChip=(on,onclick,name)=>'<button class="chip fav-chip'+(on?' on':'')+'" aria-pressed="'+on+'" aria-label="'+(on?'Remove ':'Favourite ')+esc(name)+(on?' from favourites':'')+'" onclick="'+onclick+'">'+starSvg(on,15)+(on?'Favourited':'Favourite')+'</button>';
+const favStarBtn=(on,onclick,name)=>'<button class="fav-star'+(on?' on':'')+'" aria-pressed="'+on+'" aria-label="'+(on?'Remove ':'Favourite ')+esc(name)+(on?' from favourites':'')+'" title="'+(on?'Favourited':'Favourite')+'" onclick="'+onclick+'">'+starSvg(on,19)+'</button>';
+window.toggleFavouriteById=id=>{const f=state.favourites.find(x=>x.id===id);if(!f)return;
+  toggleFavouriteData(f);render();};
+window.toggleFoundFavourite=i=>{const w=state.foundNearby&&state.foundNearby[i];if(!w)return;
+  toggleFavouriteData({name:w.name,lat:w.lat,lon:w.lon,label:w.label||''});render();};
+window.toggleVenueFavourite=(id,where)=>{const v=state.venues.find(x=>x.id===id);if(!v)return;
+  toggleFavouriteData({name:v.name,lat:v.lat,lon:v.lon,label:'Saved venue',venueId:v.id});
+  if(where==='sheet')openSheet('venue');render();};
+window.toggleVenueResultFavourite=i=>{const r=window._venueResults&&window._venueResults[i];if(!r)return;
+  toggleFavouriteData({name:r.name,lat:r.lat,lon:r.lon,label:r.label||''});searchVenueRefresh();};
+function addVenueDedupe(name,lat,lon){
+  let v=state.venues.find(x=>favKey(x.name,x.lat,x.lon)===favKey(name,lat,lon));
+  if(!v){v={id:uid(),name,lat:+lat,lon:+lon};state.venues.push(v);}
+  state.venueId=v.id;
+  const f=findFavourite(name,lat,lon,null);if(f)f.venueId=v.id;
+  return v;
+}
+window.addFavouriteVenue=id=>{const f=state.favourites.find(x=>x.id===id);if(!f||f.lat==null)return;
+  const v=addVenueDedupe(f.name,f.lat,f.lon);state.section='today';saveAll();fetchWeather(v).then(render);render();};
+/* Migration: earlier versions seeded a hard-stored club catalogue into
+   localStorage. Drop those seeded entries; anything the user added
+   themselves (no catalogue-only fields) is kept, as a favourite.
+   Venues, catches and everything else are untouched. */
+function migrateLegacyClubs(legacy){
+  if(!Array.isArray(legacy))return;
+  const seeded=c=>c&&(c.distanceMilesFromLoughtonAreaSnapshot!=null||c.detail||c.cost||c.joining||c.url||c.species);
+  legacy.filter(c=>c&&c.name&&!seeded(c)).forEach(c=>{
+    if(!findFavourite(c.name,c.latitude,c.longitude,null))
+      state.favourites.push({id:uid(),name:c.name,lat:c.latitude!=null?+c.latitude:null,
+        lon:c.longitude!=null?+c.longitude:null,label:c.waters||'',venueId:null});
+  });
+}
+(function(){
+  if(!Array.isArray(state.favourites))state.favourites=[];
+  const seen=new Set();
+  state.favourites=state.favourites.filter(f=>f&&f.name&&!seen.has(favKey(f.name,f.lat,f.lon))&&seen.add(favKey(f.name,f.lat,f.lon)));
+  const legacy=store.get('clubs',null);
+  if(legacy!=null){migrateLegacyClubs(legacy);saveAll();}
+})();
+
 
 /* ---------- weather (Open-Meteo, free, no key) ---------- */
 async function fetchWeather(v,force){
@@ -539,7 +603,7 @@ function renderToday(){
     hourGraph(d)+'</div>';
   if(state.venues.length>1){
     html+='<div class="card">'+kicker('Your venues · '+sp.name)+'<p>Tap a venue to switch — scores use each venue’s own weather when selected.</p>'+
-    state.venues.map(x=>'<button class="chip '+(x.id===v.id?'lime-on':'')+'" onclick="selectVenue(\''+x.id+'\')">'+esc(x.name)+(x.id===v.id?' · '+sc.score:'')+'</button>').join(' ')+'</div>';
+    state.venues.map(x=>'<span class="chip venue-chip'+(x.id===v.id?' lime-on':'')+'"><button class="venue-chip-name" onclick="selectVenue(\''+x.id+'\')">'+esc(x.name)+(x.id===v.id?' · '+sc.score:'')+'</button>'+favStarBtn(isFavourite(x.name,x.lat,x.lon,x.id),"toggleVenueFavourite('"+x.id+"','today')",x.name)+'</span>').join(' ')+'</div>';
   }
   /* 8 checklist, hidden by default like hub */
   html+='<div class="sec-head"><h2>Tackle <span class="last">checklist</span></h2><button class="ghost" onclick="toggleChecklist()">'+(state.showChecklist?'Hide checklist':'Show checklist')+'</button></div>';
@@ -670,8 +734,8 @@ function renderGuide(){
   card('7 days only','The hub only scores the next 7 days. Beyond that the forecast is too uncertain to put a number on, and a fluky good score could have you planning around weather that never arrives.')+
   card('Depth zones','Shallows warm first and fish well on bright, warm days. The drop-off is the safe middle ground. Deep water changes temperature slowest, so it is where fish sit out cold snaps.')+
   card('Best window','The best two hours by light, wind, rain and temperature — usually dawn, dusk, or the warmest part of a cold day. Put your best effort there.')+
-  card('Finding waters','Clubs lists members-only lakes first, then members\u2019 lakes that allow day tickets, then day-ticket-only waters. Search by postcode or town; distances recompute from where you search. The trusted catalogue covers Loughton/Essex/Herts/NE London; live OpenStreetMap waters (unverified) are searched anywhere you look.')+
-  card('Your data','Venues, catches, slings, clubs and checklist are stored in this browser only — nothing is uploaded. Export a backup from Log to move to another phone or keep a copy. Clearing browser data wipes it.')+
+  card('Finding waters','Clubs searches live OpenStreetMap waters (unverified) anywhere you look — search by postcode or town and pick a radius; distances recompute from where you search. Nothing is hard-stored: star a water, or a saved venue, to keep it in Favourites at the top of Clubs. Check access and permission before going.')+
+  card('Your data','Venues, favourites, catches, slings and checklist are stored in this browser only — nothing is uploaded. Export a backup from Log to move to another phone or keep a copy. Clearing browser data wipes it.')+
   card('Fish care','Wet hands and mat, support the fish horizontally, keep it low over the mat, unhook quickly and return it promptly. Rest barbel and pike in the net before release.')+
   card('Honest science','Weights are evidence-graded priors, not a fitted catch model. Pressure and solunar effects are weak. The water-temperature estimate is the main uncertainty. Weather: Open-Meteo (free, no API key), modelled — not direct Met Office, and no severe-weather warnings.')+
   '<div class="card">'+kicker('Colour key')+
@@ -680,54 +744,36 @@ function renderGuide(){
   '<span class="swatch" style="background:var(--lime)"></span> Lime — verdict / positive / helping</p></div>';
 }
 
-/* ---------- Clubs ---------- */
-async function loadClubs(){
-  if(state.clubs)return;
-  try{const r=await fetch('assets/clubs.json');const j=await r.json();
-    state.clubs=(j.clubs||j).map(c=>({id:uid(),...c}));state.clubsChecked=j.snapshotChecked||'2026-12-13';saveAll();
-  }catch(e){state.clubs=[];}
-}
-const CLUB_GROUPS=['Members only','Members + day ticket','Day-ticket only'];
-function clubGroup(c){
-  const g=(c.group||c.detail||'').toLowerCase();
-  if(g.includes('day')&&g.includes('member')&&!g.includes('only'))return'Members + day ticket';
-  if(g.includes('day'))return'Day-ticket only';
-  return'Members only';
-}
+/* ---------- Clubs & waters ----------
+   Live nearby waters search plus the user's own Favourites.
+   No hard-stored catalogue: the only waters kept are ones starred. */
 function renderClubs(){
-  if(state.clubDetail)return renderClubDetail(state.clubDetail);
   const origin=state.clubOrigin||{label:'Home (Loughton area)',lat:51.645,lon:0.071};
-  const clubs=(state.clubs||[]).map(c=>({...c,group:clubGroup(c),
-    dist:(c.latitude!=null)?haversine(origin.lat,origin.lon,c.latitude,c.longitude):(c.distanceMilesFromLoughtonAreaSnapshot??99)}))
-    .filter(c=>c.dist<=state.clubRadius)
-    .sort((a,b)=>a.dist-b.dist);
-  let html=secHead('Clubs & waters','Members-only first')+
+  let html=secHead('Clubs & waters','Favourites first')+
+  kicker('Favourites');
+  if(state.favourites.length){
+    html+=state.favourites.map(f=>{
+      const dist=(f.lat!=null&&f.lon!=null)?haversine(origin.lat,origin.lon,f.lat,f.lon):null;
+      const asVenue=state.venues.some(x=>f.venueId===x.id||favKey(x.name,x.lat,x.lon)===favKey(f.name,f.lat,f.lon));
+      return '<div class="clubrow"><span><b>'+esc(f.name)+'</b><br><span class="sub">'+esc(f.label||(asVenue?'Saved venue':''))+'</span><br><span class="found-actions">'+
+        favChip(true,"toggleFavouriteById('"+f.id+"')",f.name)+
+        (f.lat!=null?'<button class="chip" onclick="addFavouriteVenue(\''+f.id+'\')">'+(asVenue?'Use as venue':'+ Add as venue')+'</button>':'')+
+        '</span></span>'+(dist!=null?'<span class="mi">'+dist.toFixed(1)+' mi</span>':'')+'</div>';
+    }).join('');
+  }else{
+    html+='<div class="card"><p>No favourites yet — star a water below, or a saved venue in the venue picker, and it will stay here.</p></div>';
+  }
+  html+='<div id="foundWaters">'+kicker('Nearby waters — unverified')+'</div>'+
   '<div class="searchrow"><input id="clubSearch" placeholder="Search postcode or town…" onkeydown="if(event.key===\'Enter\')searchClubs()"><button class="act blue" onclick="searchClubs()">Search</button></div>'+
   '<div class="chips">'+[5,10,15,25,40].map(r=>'<button class="chip'+(state.clubRadius===r?' lime-on':'')+'" onclick="setClubRadius('+r+')">'+r+' mi'+(state.clubRadius===r?'<span class="tick"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m4 12.5 5 5L20 6.5"/></svg></span>':'')+'</button>').join('')+'</div>'+
-  '<p class="sub">From: '+esc(origin.label)+' — search box starts empty. Trusted catalogue covers Loughton/Essex/Herts/NE London, snapshot checked '+(state.clubsChecked||'2026-12-13')+' — verify prices and rules before travelling. Live waters below are searched anywhere.</p>'+
-  '<div class="chips">'+['All',...CLUB_GROUPS].map(g=>'<button class="chip'+(state.clubGroup===g?' on':'')+'" onclick="state.clubGroup=\''+g+'\';render()">'+g+'</button>').join('')+'</div>';
-  let any=false;
-  CLUB_GROUPS.forEach(g=>{
-    if(state.clubGroup!=='All'&&state.clubGroup!==g)return;
-    const rows=clubs.filter(c=>c.group===g); if(!rows.length)return; any=true;
-    html+=kicker(g==='Members only'?'Members-only lakes':g);
-    html+=rows.map(c=>'<button class="clubrow" onclick="state.clubDetail=\''+c.id+'\';render()"><span><b>'+esc(c.name)+'</b><br><span class="sub">'+esc(c.waters||'')+'</span></span><span class="mi">'+c.dist.toFixed(1)+' mi</span></button>').join('');
-  });
-  if(!any){
-    const all=(state.clubs||[]).filter(c=>c.latitude!=null).map(c=>({name:c.name,dist:haversine(origin.lat,origin.lon,c.latitude,c.longitude)})).sort((a,b)=>a.dist-b.dist);
-    const near=all[0];
-    html+='<div class="card">'+kicker('Trusted catalogue')+'<p>No catalogue clubs within '+state.clubRadius+' miles of '+esc(origin.label)+'. The trusted catalogue only covers Loughton/Essex/Herts/NE London'+(near?' — nearest listed club is '+esc(near.name)+', about '+Math.round(near.dist)+' miles away':'')+'.</p>'+
-      (near&&near.dist<=40&&state.clubRadius<40?'<button class="act" onclick="setClubRadius(40)">Widen to 40 miles</button>':'')+'</div>';
-  }
-  html+='<div id="foundWaters">'+kicker('Found nearby waters — unverified')+'</div>';
-  html+='<p class="sub">Live from OpenStreetMap around '+esc(origin.label)+' ('+state.clubRadius+' miles). These are waters, not checked clubs — no membership, price or rules info. Check access and permission before going. © OpenStreetMap contributors (ODbL).</p>';
+  '<p class="sub">From: '+esc(origin.label)+' — search box starts empty. Live from OpenStreetMap ('+state.clubRadius+' miles): waters, not checked clubs — no membership, price or rules info. Check access and permission before going. © OpenStreetMap contributors (ODbL).</p>';
   if(state.foundStatus==='loading'){
     html+='<div class="card"><p>Searching OpenStreetMap waters near '+esc(origin.label)+'… usually a few seconds.'+(state.foundAttempt>1?' The map service was busy, retrying…':'')+'</p></div>';
   }else if(state.foundStatus==='error'){
-    html+='<div class="card err"><p>Could not load nearby waters — '+esc(state.foundError||'the map service did not answer')+'. The trusted catalogue above is unaffected.</p><button class="act blue" onclick="runNearbyWaters()">Retry nearby waters</button></div>';
+    html+='<div class="card err"><p>Could not load nearby waters — '+esc(state.foundError||'the map service did not answer')+'. Your favourites above are unaffected.</p><button class="act blue" onclick="runNearbyWaters()">Retry nearby waters</button></div>';
   }else if(state.foundStatus==='done'){
     if(state.foundNearby&&state.foundNearby.length){
-      html+=state.foundNearby.map((p,i)=>'<div class="clubrow"><span><b>'+esc(p.name)+'</b><br><span class="sub">'+esc(p.label||'')+'</span><br><span class="found-actions"><button class="chip" onclick="addFoundVenue('+i+')">+ Add as venue</button> <button class="chip" onclick="saveFoundClub('+i+')">Save as club</button></span></span><span class="mi">'+p.dist.toFixed(1)+' mi</span></div>').join('');
+      html+=state.foundNearby.map((w,i)=>'<div class="clubrow"><span><b>'+esc(w.name)+'</b><br><span class="sub">'+esc(w.label||'')+'</span><br><span class="found-actions"><button class="chip" onclick="addFoundVenue('+i+')">+ Add as venue</button> '+favChip(isFavourite(w.name,w.lat,w.lon,null),'toggleFoundFavourite('+i+')',w.name)+'</span></span><span class="mi">'+w.dist.toFixed(1)+' mi</span></div>').join('');
       if(state.foundTruncated)html+='<p class="sub">Showing the nearest '+state.foundNearby.length+' waters — narrow the radius for a shorter list.</p>';
     }else{
       html+='<div class="card"><p>No OpenStreetMap waters found within '+state.clubRadius+' miles of '+esc(origin.label)+'. Map tagging is patchy, so waters can exist without showing here.</p></div>';
@@ -735,39 +781,16 @@ function renderClubs(){
   }else{
     html+='<div class="card"><p>Search a postcode or town above and live waters near there will load here.</p><button class="act blue" onclick="runNearbyWaters()">Search waters near '+esc(origin.label)+'</button></div>';
   }
-  html+='<div class="card">'+kicker('Add a club')+
-  '<label>Name</label><input id="newClubName"><label>Waters</label><input id="newClubWaters">'+
-  '<label>Group</label><select id="newClubGroup">'+CLUB_GROUPS.map(g=>'<option>'+g+'</option>').join('')+'</select>'+
-  '<button class="act blue" onclick="addClub()">+ Add club</button></div>';
   return html;
 }
-function renderClubDetail(id){
-  const c=(state.clubs||[]).find(x=>x.id===id); if(!c){state.clubDetail=null;return renderClubs();}
-  const origin=state.clubOrigin||{label:'Home (Loughton area)',lat:51.645,lon:0.071};
-  const dist=c.latitude!=null?haversine(origin.lat,origin.lon,c.latitude,c.longitude):c.distanceMilesFromLoughtonAreaSnapshot;
-  const card=(t,b)=>b?'<div class="card">'+kicker(t)+'<p>'+esc(b)+'</p></div>':'';
-  return kicker('Club detail')+'<h1 class="headline">'+esc(c.name.toUpperCase()).replace(/(\S+)$/,'<span class="last">$1</span>')+'</h1>'+
-  card('Waters',(c.waters||'')+(c.species?' · '+c.species:''))+
-  card('Membership',(clubGroup(c))+(c.cost?' · '+c.cost:'')+(c.joining?' — '+c.joining:''))+
-  card('Distance',(dist!=null?dist.toFixed(1)+' miles from '+origin.label+', closest first':''))+
-  '<div class="card">'+kicker('Actions')+
-  (c.latitude!=null?'<button class="act lime" onclick="addClubVenue(\''+c.id+'\')">+ Add water as venue</button>':'')+
-  (c.url?'<a class="act blue" style="display:inline-block;text-decoration:none" href="'+esc(c.url)+'" target="_blank" rel="noopener">Open club site</a>':'')+
-  '<button class="act" onclick="deleteClub(\''+c.id+'\')">Delete club</button></div>'+
-  '<p class="prov">Catalogue snapshot checked '+(state.clubsChecked||'2026-12-13')+' — verify before travelling.</p>'+
-  '<button class="act blue" onclick="state.clubDetail=null;render()">← All clubs</button>';
-}
-window.addClubVenue=id=>{const c=state.clubs.find(x=>x.id===id);if(!c)return;
-  const v={id:uid(),name:c.name,lat:c.latitude,lon:c.longitude};state.venues.push(v);state.venueId=v.id;state.section='today';saveAll();fetchWeather(v).then(render);render();};
-window.deleteClub=id=>{if(!confirm('Delete this club?'))return;state.clubs=state.clubs.filter(c=>c.id!==id);state.clubDetail=null;saveAll();render();};
-window.addClub=()=>{const name=$('#newClubName').value.trim();if(!name)return alert('Give the club a name.');
-  const o=state.clubOrigin||{lat:51.645,lon:0.071};
-  state.clubs.push({id:uid(),name,waters:$('#newClubWaters').value.trim(),group:$('#newClubGroup').value,latitude:o.lat,longitude:o.lon});
-  saveAll();render();};
 async function geocode(q){
   q=q.trim(); if(!q)return null;
   if(/^[A-Za-z]{1,2}\d[A-Za-z\d]?\s*\d[A-Za-z]{2}$/.test(q)){
     const r=await fetch('https://api.postcodes.io/postcodes/'+encodeURIComponent(q.replace(/\s+/g,'')));
+    if(r.ok){const j=await r.json();if(j.result)return{label:q.toUpperCase(),lat:j.result.latitude,lon:j.result.longitude};}
+  }
+  if(/^[A-Za-z]{1,2}\d[A-Za-z\d]?$/.test(q)){ // partial postcode / outcode, e.g. AB10
+    const r=await fetch('https://api.postcodes.io/outcodes/'+encodeURIComponent(q.toUpperCase()));
     if(r.ok){const j=await r.json();if(j.result)return{label:q.toUpperCase(),lat:j.result.latitude,lon:j.result.longitude};}
   }
   const parts=q.split(',').map(x=>x.trim()).filter(Boolean);
@@ -867,7 +890,7 @@ window.runNearbyWaters=async()=>{
   const origin=state.clubOrigin||{label:'Home (Loughton area)',lat:51.645,lon:0.071};
   const radius=state.clubRadius, metres=Math.round(radius*1609.34);
   state.foundStatus='loading';state.foundError=null;state.foundFor=origin.label+'|'+radius;render();
-  const cacheKey='waters.v2.'+origin.lat.toFixed(3)+','+origin.lon.toFixed(3)+','+radius; // v2: junk-filtered, drops pre-filter cached lists
+  const cacheKey='waters.v3.'+origin.lat.toFixed(3)+','+origin.lon.toFixed(3)+','+radius; // v3: junk-filtered, no catalogue filter
   const cached=store.get(cacheKey,null);
   if(cached&&Date.now()-cached.at<7*24*3600e3){
     state.foundNearby=cached.rows;state.foundTruncated=cached.truncated;state.foundStatus='done';render();return;
@@ -885,7 +908,6 @@ window.runNearbyWaters=async()=>{
     const els=ov.els||[],overpassErr=ov.err||null;
     if(overpassErr&&!named.length)throw overpassErr;
     if(state.foundFor!==origin.label+'|'+radius)return; // superseded by a newer search
-    const catalogue=(state.clubs||[]).filter(c=>c.latitude!=null);
     const byName=new Map();
     for(const e of els){
       const t=e.tags||{};
@@ -904,12 +926,6 @@ window.runNearbyWaters=async()=>{
       const dist=haversine(origin.lat,origin.lon,lat,lon);
       if(dist>radius)continue;
       const nn=normName(name);
-      const inCatalogue=catalogue.some(c=>{
-        const cn=normName(c.name), wn=normName(c.waters);
-        if(nn&&(cn.includes(nn)||nn.includes(cn)||(wn&&wn.includes(nn))))return true;
-        return haversine(lat,lon,c.latitude,c.longitude)<0.15;
-      });
-      if(inCatalogue)continue;
       let type='Water';
       if(t.leisure==='fishing'||t.sport==='fishing')type='Fishing water';
       else if(t.natural==='water')type=t.water?('Water · '+t.water):'Lake / pond';
@@ -927,7 +943,6 @@ window.runNearbyWaters=async()=>{
       const dist=haversine(origin.lat,origin.lon,n.lat,n.lon);
       if(dist>radius)continue;
       const nn=normName(n.name);
-      if(catalogue.some(c=>normName(c.name).includes(nn)||nn.includes(normName(c.name))))continue;
       if(!byName.has(nn))byName.set(nn,{...n,dist});
     }
     const rows=[...byName.values()].sort((a,b)=>a.dist-b.dist);
@@ -950,11 +965,9 @@ window.searchClubs=async()=>{
   await runNearbyWaters();
   const el=document.getElementById('foundWaters');if(el)el.scrollIntoView({behavior:'smooth',block:'start'});
 };
-window.addFoundVenue=i=>{const p=state.foundNearby[i];if(!p)return;const v={id:uid(),name:p.name,lat:p.lat,lon:p.lon};
-  state.venues.push(v);state.venueId=v.id;state.section='today';saveAll();fetchWeather(v).then(render);render();};
-window.saveFoundClub=i=>{const p=state.foundNearby[i];if(!p)return;
-  state.clubs.push({id:uid(),name:p.name,waters:p.label+' — unverified OpenStreetMap water, check access/rules',group:p.private?'Members only':'Day-ticket only',latitude:p.lat,longitude:p.lon});
-  saveAll();render();};
+window.addFoundVenue=i=>{const p=state.foundNearby[i];if(!p)return;
+  const v=addVenueDedupe(p.name,p.lat,p.lon);
+  state.section='today';saveAll();fetchWeather(v).then(render);render();};
 
 /* ---------- Log ---------- */
 function catchImage(species){
@@ -1070,7 +1083,7 @@ window.saveCatch=()=>{
 window.exportData=()=>{
   const blob=new Blob([JSON.stringify({app:'bankside-hub',version:1,exportedAt:new Date().toISOString(),
     venues:state.venues,catches:state.catches,slings:state.slings,remembered:state.remembered,
-    checklist:state.checklist,clubs:state.clubs,species:state.species},null,2)],{type:'application/json'});
+    checklist:state.checklist,favourites:state.favourites,species:state.species},null,2)],{type:'application/json'});
   const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='bankside-backup.json';a.click();
 };
 window.importData=input=>{
@@ -1080,7 +1093,9 @@ window.importData=input=>{
     if(!confirm('Replace this browser\u2019s Bankside data with the backup?'))return;
     state.venues=j.venues||[];state.catches=j.catches||[];state.slings=j.slings||[];
     state.remembered=j.remembered||{venue:[],method:[],bait:[]};state.checklist=j.checklist||{};
-    if(j.clubs)state.clubs=j.clubs; state.venueId=state.venues[0]?state.venues[0].id:null;
+    state.favourites=Array.isArray(j.favourites)?j.favourites:[];
+    if(j.clubs)migrateLegacyClubs(j.clubs); // old backups: seeded catalogue dropped, user-added kept as favourites
+    state.venueId=state.venues[0]?state.venues[0].id:null;
     saveAll();const v=venue();if(v)fetchWeather(v).then(render);render();
   }catch(e){alert('That file is not a Bankside backup.');}});
 };
@@ -1100,7 +1115,7 @@ function render(){
   main.innerHTML={today:renderToday,weigh:renderWeigh,species:renderSpecies,guide:renderGuide,clubs:renderClubs,log:renderLog}[state.section]();
   $$('.navitem').forEach(n=>{const on=n.dataset.section===state.section;n.classList.toggle('on',on);const h=n.querySelector('.here');if(on&&!h)n.insertAdjacentHTML('beforeend','<span class="here">You are here</span>');if(!on&&h)h.remove();});
 }
-window.goSection=s=>{state.section=s;if(s!=='species')state.speciesDetail=null;if(s!=='clubs')state.clubDetail=null;
+window.goSection=s=>{state.section=s;if(s!=='species')state.speciesDetail=null;
   setDrawer(false);render();window.scrollTo(0,0);
   if(s==='clubs'&&state.foundStatus!=='loading'&&state.foundStatus!=='done')runNearbyWaters();};
 window.openSheetHTML=html=>{$('#sheetPanel').innerHTML='<div class="grab"></div>'+html;$('#sheet').classList.add('open');};
@@ -1123,6 +1138,7 @@ window.openSheet=kind=>{
   if(kind==='venue'){
     openSheetHTML(kicker('Venues')+
     (state.venues.length?state.venues.map(v=>'<div class="pickrow'+(v.id===state.venueId?' on':'')+'"><button class="pickrow" style="padding:0" onclick="selectVenue(\''+v.id+'\')"><span>'+esc(v.name)+(v.id===state.venueId?'<span class="tick"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m4 12.5 5 5L20 6.5"/></svg></span> <small style="color:var(--lime)">selected</small>':'')+'</span></button>'+
+      favStarBtn(isFavourite(v.name,v.lat,v.lon,v.id),"toggleVenueFavourite('"+v.id+"','sheet')",v.name)+
       '<button class="chip" onclick="renameVenue(\''+v.id+'\')">Rename</button><button class="chip" onclick="deleteVenue(\''+v.id+'\')">Delete</button></div>').join('')
       :'<p class="sub">No venues yet — clean start. Find your water below.</p>')+
     '<label>Find a water — lake name, postcode or town</label><input id="venueSearch" placeholder="e.g. Primrose, Loughton, or a postcode">'+
@@ -1138,9 +1154,11 @@ window.openSheet=kind=>{
 window.pickDay=o=>{state.dayOffset=o;closeSheets();state.section='today';render();window.scrollTo(0,0);};
 window.pickSpecies=k=>{state.species=k;saveAll();closeSheets();render();};
 window.renameVenue=id=>{const v=state.venues.find(x=>x.id===id);const name=prompt('Rename venue',v.name);
-  if(name&&name.trim()){v.name=name.trim();saveAll();openSheet('venue');render();}};
+  if(name&&name.trim()){const f=findFavourite(v.name,v.lat,v.lon,v.id);v.name=name.trim();
+    if(f){f.name=v.name;f.venueId=v.id;}saveAll();openSheet('venue');render();}};
 window.deleteVenue=id=>{if(!confirm('Delete this venue? Catches keep their venue name.'))return;
   state.venues=state.venues.filter(v=>v.id!==id);
+  state.favourites.forEach(f=>{if(f.venueId===id)f.venueId=null;}); // favourite water stays starred
   if(state.venueId===id)state.venueId=state.venues[0]?state.venues[0].id:null;
   saveAll();const v=venue();if(v)fetchWeather(v).then(render);openSheet('venue');render();};
 window.searchVenue=async()=>{
@@ -1151,12 +1169,18 @@ window.searchVenue=async()=>{
   const results=g.all&&g.all.length?g.all:[g];
   window._venueResults=results.map(r=>({name:r.name||g.label,lat:r.latitude??r.lat,lon:r.longitude??r.lon,
     label:[r.admin2,r.admin1].filter(Boolean).join(', ')}));
-  $('#venueResults').innerHTML=window._venueResults.map((r,i)=>
-    '<button class="pickrow" onclick="addFoundVenuePlace('+i+')"><span>'+esc(r.name)+' <small>'+esc(r.label||'')+'</small></span><span class="sc">+ Add</span></button>').join('');
+  searchVenueRefresh();
+};
+window.searchVenueRefresh=()=>{
+  const el=$('#venueResults');if(!el||!window._venueResults)return;
+  el.innerHTML=window._venueResults.map((r,i)=>
+    '<div class="pickrow"><button class="pickrow" style="padding:0" onclick="addFoundVenuePlace('+i+')"><span>'+esc(r.name)+' <small>'+esc(r.label||'')+'</small></span></button>'+
+    favStarBtn(isFavourite(r.name,r.lat,r.lon,null),'toggleVenueResultFavourite('+i+')',r.name)+
+    '<span class="sc">+ Add</span></div>').join('');
 };
 window.addFoundVenuePlace=i=>{const r=window._venueResults[i];
   const name=prompt('Venue name',r.name);if(!name)return;
-  const v={id:uid(),name:name.trim(),lat:r.lat,lon:r.lon};state.venues.push(v);state.venueId=v.id;
+  const v=addVenueDedupe(name.trim(),r.lat,r.lon);
   saveAll();closeSheets();fetchWeather(v).then(render);render();};
 window.nearMe=()=>{
   if(!navigator.geolocation)return alert('Location is not available in this browser.');
@@ -1184,7 +1208,6 @@ document.addEventListener('DOMContentLoaded',async()=>{
   $('#venuePill').onclick=e=>{$$('.pill').forEach(p=>p.classList.remove('open'));e.currentTarget.classList.add('open');openSheet('venue');};
   $$('.navitem').forEach(n=>n.onclick=()=>goSection(n.dataset.section));
   render();
-  await loadClubs();
   const v=venue(); if(v)await fetchWeather(v);
   render();
 });
