@@ -145,7 +145,7 @@ let state={
   favourites:store.get('favourites',[]),
   remembered:store.get('remembered',{venue:[],method:[],bait:[]}),
   checklist:store.get('checklist',{}),
-  weather:null, weatherAt:null, weatherErr:null,
+  weather:null, weatherAt:null, weatherErr:null, weatherRefreshing:false, weatherRefreshErr:null,
   clubOrigin:null, clubRadius:store.get('clubRadius',25),
   speciesDetail:null, expandedCatch:null,
   foundNearby:null, foundStatus:'idle', foundError:null, foundFor:null, foundAttempt:1
@@ -233,17 +233,20 @@ function migrateLegacyClubs(legacy){
 async function fetchWeather(v,force){
   const key='wx2.'+v.lat.toFixed(3)+','+v.lon.toFixed(3);
   const cached=store.get(key,null);
-  if(cached&&!force&&Date.now()-cached.at<3600e3){state.weather=cached.data;state.weatherAt=cached.at;state.weatherErr=null;return;}
+  if(cached&&!force&&Date.now()-cached.at<3600e3){state.weather=cached.data;state.weatherAt=cached.at;state.weatherErr=null;return true;}
   const url='https://api.open-meteo.com/v1/forecast?latitude='+v.lat+'&longitude='+v.lon+
     '&hourly=temperature_2m,apparent_temperature,precipitation,precipitation_probability,cloud_cover,wind_speed_10m,wind_gusts_10m,wind_direction_10m,pressure_msl,weather_code'+
     '&daily=sunrise,sunset,weather_code&timezone=Europe%2FLondon&past_days=40&forecast_days=7&wind_speed_unit=mph';
+  const ctl=('AbortController' in window)?new AbortController():null;
+  const timer=ctl?setTimeout(()=>ctl.abort(),15000):null;
+  const opts={cache:'no-store'}; if(ctl)opts.signal=ctl.signal; // forced refresh bypasses local + HTTP cache
   try{
-    const r=await fetch(url); if(!r.ok)throw new Error('HTTP '+r.status);
+    const r=await fetch(url,opts); if(!r.ok)throw new Error('HTTP '+r.status);
     const data=await r.json();
     // hub cloud figure is the UKMO ensemble mean cloud (same as hub); fall back to deterministic if unavailable
     try{
       const er=await fetch('https://ensemble-api.open-meteo.com/v1/ensemble?latitude='+v.lat+'&longitude='+v.lon+
-        '&hourly=cloud_cover&models=ukmo_global_ensemble_20km&timezone=Europe%2FLondon&forecast_days=7');
+        '&hourly=cloud_cover&models=ukmo_global_ensemble_20km&timezone=Europe%2FLondon&forecast_days=7',opts);
       if(er.ok){const e=await er.json(),keys=Object.keys(e.hourly||{}).filter(k=>k.startsWith('cloud_cover'));
         if(keys.length){data.ensCloud={};
           e.hourly.time.forEach((t,i)=>{const d=t.slice(0,10);
@@ -251,10 +254,12 @@ async function fetchWeather(v,force){
     }catch(e2){}
     state.weather=data;state.weatherAt=Date.now();state.weatherErr=null;
     store.set(key,{at:state.weatherAt,data});
+    return true;
   }catch(e){
     if(cached){state.weather=cached.data;state.weatherAt=cached.at;state.weatherErr='Live weather unreachable — showing last fetched forecast.';}
     else{state.weather=null;state.weatherErr='Weather could not be fetched. Check your connection and tap Refresh.';}
-  }
+    return false;
+  }finally{ if(timer)clearTimeout(timer); }
 }
 function dayData(off,speciesKey){
   speciesKey=SPECIES[speciesKey]?speciesKey:state.species;
@@ -682,37 +687,37 @@ function renderToday(){
   const peakPct=clamp((d.tempMax+5)/35*100,0,100);
   const pTrend=d.pressureDelta<=-2?'falling':d.pressureDelta>=2?'rising':'steady';
   html+='<div class="equal-cards">';
-  html+='<div class="card window-card">'+kicker('Best window')+'<div class="window-time">'+d.bestWindow.start+' – '+d.bestWindow.end+'</div><p>'+esc(d.bestWindowNote)+'</p><div class="gauge"><div class="bar"><div class="fill" style="left:'+(+d.bestWindow.start.slice(0,2)/24*100)+'%;width:'+(2/24*100)+'%;background:var(--rasp)"></div></div><div class="scale"><span>Dawn '+d.sunrise+'</span><span>Best '+d.bestWindow.start+'–'+d.bestWindow.end+'</span><span>Dusk '+d.sunset+'</span></div></div></div>';
-  html+='<div class="card">'+kicker('Water temperature · last 4 weeks')+'<div class="big">'+d.water.toFixed(1)+'<span class="unit"> °C est</span></div>'+
+  html+='<div class="card window-card"><div class="card-head">'+kicker('Best window')+'</div>'+'<div class="window-time">'+d.bestWindow.start+' – '+d.bestWindow.end+'</div><p>'+esc(d.bestWindowNote)+'</p><div class="gauge"><div class="bar"><div class="fill" style="left:'+(+d.bestWindow.start.slice(0,2)/24*100)+'%;width:'+(2/24*100)+'%;background:var(--rasp)"></div></div><div class="scale"><span>Dawn '+d.sunrise+'</span><span>Best '+d.bestWindow.start+'–'+d.bestWindow.end+'</span><span>Dusk '+d.sunset+'</span></div></div></div>';
+  html+='<div class="card"><div class="card-head">'+kicker('Water temperature · last 4 weeks')+'</div>'+'<div class="big">'+d.water.toFixed(1)+'<span class="unit"> °C est</span></div>'+
     '<p>'+(trendWord[0].toUpperCase()+trendWord.slice(1))+' · '+(d.waterTrend>0?'+':'')+d.waterTrend.toFixed(1)+'°C vs 3 days ago'+(d.waterTrend<=-0.5?' — cooling water slows the fish down':'')+'</p>'+
     '<p>'+(below>0?below.toFixed(1)+'°C below the '+sp.name.toLowerCase()+' plateau ('+plo+'–'+phi+'°C) — expect slower feeding.':d.water>phi?'Above the '+sp.name.toLowerCase()+' plateau ('+plo+'–'+phi+'°C) — fish early and late.':'Inside the '+sp.name.toLowerCase()+' plateau ('+plo+'–'+phi+'°C) — feeding water.')+'</p>'+
     '<div class="gauge"><div class="bar"><div class="fill" style="left:'+(plo/30*100)+'%;width:'+((phi-plo)/30*100)+'%;background:var(--lime)"></div><div class="mark" style="left:'+(d.water/30*100)+'%"></div></div>'+
     '<div class="scale"><span>0°C</span><span class="mid">'+plo+'–'+phi+'°C plateau</span><span>30°C</span></div>'+
     '<svg viewBox="0 0 300 76" style="width:100%;height:96px;display:block;margin-top:10px"><polyline points="'+pts+'" fill="none" stroke="#3d9bff" stroke-width="2.5" stroke-linejoin="round"/></svg>'+
     '<div class="scale"><span>'+fmtDate(hist[0].date).replace(/ \d{4}$/,'')+'</span><span>last 28 days · ranged '+hMin.toFixed(1)+'–'+hMax.toFixed(1)+'°C</span><span>'+fmtDate(hist[hist.length-1].date).replace(/ \d{4}$/,'')+'</span></div></div></div>';
-  html+='<div class="card">'+kicker('Sunrise · Sunset')+'<div class="big">'+d.sunrise+' <span class="unit">→</span> <span style="color:var(--lime)">'+d.sunset+'</span></div>'+
+  html+='<div class="card"><div class="card-head">'+kicker('Sunrise · Sunset')+'</div>'+'<div class="big">'+d.sunrise+' <span class="unit">→</span> <span style="color:var(--lime)">'+d.sunset+'</span></div>'+
     '<p>Dawn and dusk are prime times. Moon: '+m.name+', '+m.illum+'% lit.</p><div class="gauge"><div class="bar"><div class="fill" style="left:'+((+d.sunrise.slice(0,2)+ +d.sunrise.slice(3)/60)/24*100)+'%;width:'+(((+d.sunset.slice(0,2)+ +d.sunset.slice(3)/60)-(+d.sunrise.slice(0,2)+ +d.sunrise.slice(3)/60))/24*100)+'%;background:linear-gradient(90deg,var(--blue),var(--lime))"></div></div><div class="scale"><span>Sunrise '+d.sunrise+'</span><span>Daylight</span><span>Sunset '+d.sunset+'</span></div></div></div>';
-  html+='<div class="card">'+kicker('Air temperature')+'<div class="big">'+Math.round(d.tempMin)+'° <span class="unit">→</span> <span style="color:var(--rasp)">'+Math.round(d.tempMax)+'°</span></div>'+
+  html+='<div class="card"><div class="card-head">'+kicker('Air temperature')+'</div>'+'<div class="big">'+Math.round(d.tempMin)+'° <span class="unit">→</span> <span style="color:var(--rasp)">'+Math.round(d.tempMax)+'°</span></div>'+
     '<p>'+esc(CODE_WORDS[d.code]||'—')+(d.feels!=null?' · feels like '+Math.round(d.feels)+'° now':'')+' · about '+Math.round(d.cloudMean)+'% cloud</p>'+
     '<div class="gauge"><div class="bar"><div class="fill" style="width:100%;background:linear-gradient(90deg,var(--blue),var(--rasp))"></div><div class="mark" style="left:'+peakPct+'%"></div></div>'+
     '<div class="scale"><span>-5°</span><span>'+Math.round(d.tempMax)+'° peak</span><span>30°</span></div></div></div>';
   html+='</div><div class="equal-cards">';
-  html+='<div class="card">'+helpPill(sc.subs.wind)+kicker('Wind · '+compass(d.dir))+
+  html+='<div class="card"><div class="card-head">'+kicker('Wind · '+compass(d.dir))+helpPill(sc.subs.wind)+'</div>'+
     '<div class="big"><span class="blue">'+Math.round(d.windMean)+'</span><span class="unit"> mph → </span>gusting '+Math.round(d.gustMax)+'</div>'+
     '<p>Session average (07:00–18:00) from the '+compass(d.dir)+(d.current?'; right now '+Math.round(d.current.wind)+' mph, gusting '+Math.round(d.current.gust)+' mph':'')+'. Fish the downwind bank — the '+opposite(d.dir)+' shore, where the wind pushes the food.</p>'+
     '<div class="gauge"><div class="bar"><div class="fill" style="width:'+clamp(d.windMean/40*100,0,100)+'%;background:linear-gradient(90deg,var(--blue),var(--lime))"></div><div class="mark" style="left:'+clamp(d.gustMax/40*100,0,100)+'%"></div></div>'+
     '<div class="scale"><span>0 mph</span><span>gusting '+Math.round(d.gustMax)+' mph</span><span>40 mph</span></div></div></div>';
-  html+='<div class="card">'+helpPill(sc.subs.rain)+kicker('Rain')+
+  html+='<div class="card"><div class="card-head">'+kicker('Rain')+helpPill(sc.subs.rain)+'</div>'+
     '<div class="big"><span style="color:var(--rasp)">'+d.rainMm+'</span><span class="unit"> mm → </span>'+d.rainProb+'%<span class="unit"> chance</span></div>'+
     '<p>'+(d.rainMm<0.5?'Dry all day — no rain to speak of. No colour going in, so keep loose feed minimal.':d.rainMm<4?'Light rain — a bit of colour and ripple can help; feed little and often.':'Proper rain — coloured water can switch fish on, but mind the banks and gusts.')+'</p>'+
     '<div class="gauge"><div class="bar"><div class="fill" style="width:'+d.rainProb+'%;background:linear-gradient(90deg,var(--blue),var(--rasp))"></div></div>'+
     '<div class="scale"><span>Dry</span><span>'+d.rainProb+'% chance</span><span>Certain</span></div></div></div>';
-  html+='<div class="card">'+helpPill(sc.subs.pressure)+kicker('Pressure')+
+  html+='<div class="card"><div class="card-head">'+kicker('Pressure')+helpPill(sc.subs.pressure)+'</div>'+
     '<div class="big blue">'+d.pressure+'<span class="unit"> hPa</span></div>'+
     '<p>'+(pTrend[0].toUpperCase()+pTrend.slice(1))+' ('+(d.pressureDelta>0?'+':'')+d.pressureDelta+' hPa through the day). '+(pTrend==='falling'?'Falling pressure often gets fish moving before a front.':pTrend==='rising'?'Rising pressure can make fish cautious — fish fine.':'Steady and settled.')+'</p>'+
     '<div class="gauge"><div class="bar"><div class="fill" style="width:'+clamp((d.pressure-960)/80*100,0,100)+'%;background:linear-gradient(90deg,var(--blue),var(--lime))"></div><div class="mark" style="left:'+((1013-960)/80*100)+'%;background:#fff"></div></div>'+
     '<div class="scale"><span>960 hPa</span><span>1013</span><span>1040 hPa</span></div></div></div>';
-  html+='<div class="card">'+kicker('Forecast')+
+  html+='<div class="card"><div class="card-head">'+kicker('Forecast')+'</div>'+
     (d.current?'<div class="big blue">'+Math.round(d.current.temp)+'°C<span class="unit"> now</span></div><p>Right now, modelled for the water and labelled as such. Wind now '+Math.round(d.current.wind)+' mph, gusting '+Math.round(d.current.gust)+' mph · pressure '+Math.round(d.current.pressure)+' hPa.</p>':'')+
     '<p>Day as a whole: air '+Math.round(d.tempMin)+'° → '+Math.round(d.tempMax)+'°, session wind average '+Math.round(d.windMean)+' mph, gusting to '+Math.round(d.gustMax)+' mph.</p><p>'+(state.dayOffset<=2?'Confident':'Fairly confident')+' — Open-Meteo model data for '+esc(v.name)+'. Honest uncertainty — never fake precision. Only 7 days are scored; beyond that the forecast is too uncertain to put a number on.</p></div>';
   html+='</div>';
@@ -722,15 +727,15 @@ function renderToday(){
     '<div class="tl"><div class="time">'+d.sunrise+'</div><div class="node" style="background:var(--lime)"></div><div class="what"><b>Dawn</b>First light — fish the margins</div></div>'+
     '<div class="tl hot"><div class="time">'+d.bestWindow.start+'–'+d.bestWindow.end+'</div><div class="node" style="background:var(--rasp)"></div><div class="what"><span class="tag">Best</span><b>Best window</b>'+esc(d.bestWindowNote)+'</div></div>'+
     '<div class="tl"><div class="time">'+d.sunset+'</div><div class="node" style="background:var(--blue)"></div><div class="what"><b>Dusk</b>Last light before dark</div></div></div>';
-  /* 5 where to fish, unboxed */
-  html+=kicker('Where to fish');
+  /* 5 where to fish, unboxed divider rows with medallions (hub order) */
+  html+='<section class="where">'+kicker('Where to fish');
   html+='<div class="where-head">Where they’ll <span class="last">be</span></div>';
   html+='<p class="lead">'+esc(adv.headline)+'</p>';
   html+=whereSpots(d,state.species).map((s,i)=>{
     const parts=s[0].split(' '),num=parts[0],title=parts.slice(1).join(' ');
-    return '<div class="spot"><div class="medal">'+icon(['wind','depth','sun','reeds'][i]||'reeds',26)+'</div><div><div class="spot-k">Spot '+num+'</div><b class="title">'+esc(title)+'</b><p>'+esc(s[1])+'</p></div><div class="num">'+num+'</div></div>';
+    return '<div class="spot spot-c'+(i%3)+'"><div class="medal">'+icon(['wind','depth','sun','reeds'][i]||'reeds',26)+'</div><div class="spot-body"><div class="spot-k">Spot '+num+'</div><b class="title">'+esc(title)+'</b><p>'+esc(s[1])+'</p></div><div class="num">'+num+'</div></div>';
   }).join('');
-  html+='<div class="depth-segs">'+['Shallows','Drop-off','Deep water'].map(z=>'<div class="'+(z===zone?'on':'')+'">'+z+(z===zone?' · today':'')+'</div>').join('')+'</div>';
+  html+='<div class="depth-segs">'+['Shallows','Drop-off','Deep water'].map(z=>'<div class="'+(z===zone?'on':'')+'">'+z+(z===zone?' · today':'')+'</div>').join('')+'</div></section>';
   /* 6 advisor */
   html+='<div class="card">'+kicker('Bait & feed advisor')+'<p class="lead">'+esc(adv.bait)+'</p><p>'+esc(adv.feed)+'</p>'+
     adv.methods.map(mt=>'<p>• '+esc(mt)+'</p>').join('')+'</div>';
@@ -776,7 +781,16 @@ window.toggleCheck=id=>{const it=checklistFor().find(x=>x.id===id);if(it)it.done
 window.deleteCheck=id=>{const k=isoDay(dayDate(state.dayOffset));state.checklist[k]=checklistFor().filter(x=>x.id!==id);saveAll();render();};
 window.addCheck=()=>{const v=$('#newCheck').value.trim();if(!v)return;checklistFor().push({id:uid(),text:v,done:false});saveAll();render();};
 window.resetCheck=()=>{delete state.checklist[isoDay(dayDate(state.dayOffset))];saveAll();render();};
-window.refreshWeather=async()=>{const v=venue();if(v)await fetchWeather(v,true);render();};
+window.refreshWeather=async()=>{
+  if(state.weatherRefreshing)return;
+  const v=venue();
+  if(!v){state.weatherRefreshErr='Add a venue first';state.weatherErr='Add a venue first, then tap Refresh.';render();return;}
+  state.weatherRefreshing=true;state.weatherRefreshErr=null;renderTop(); // loading state on the pill straight away
+  const ok=await fetchWeather(v,true); // force: bypasses the 1-hour local cache
+  state.weatherRefreshing=false;
+  if(!ok)state.weatherRefreshErr='Refresh failed — tap to retry';
+  render(); // scores, day strip, hourly and best window all recompute from the fresh data
+};
 window.addExample=(name,lat,lon)=>{const v={id:uid(),name,lat,lon};state.venues.push(v);state.venueId=v.id;saveAll();fetchWeather(v).then(render);render();};
 window.selectVenue=id=>{state.venueId=id;saveAll();const v=venue();if(v)fetchWeather(v).then(render);closeSheets();render();};
 
@@ -1243,8 +1257,32 @@ window.importData=input=>{
 
 /* ---------- shell: drawer, sheets, top bar ---------- */
 const SECTIONS=[['today','Today'],['weigh','Weigh'],['species','Species'],['guide','Guide'],['clubs','Clubs'],['log','Log']];
+const refreshIcon='<svg class="refresh-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>';
+function renderRefreshPill(){
+  const b=$('#refreshPill'); if(!b)return;
+  const time=state.weatherAt?new Date(state.weatherAt).toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'}):null;
+  b.classList.toggle('is-refreshing',!!state.weatherRefreshing);
+  b.classList.toggle('is-error',!!state.weatherRefreshErr&&!state.weatherRefreshing);
+  b.classList.toggle('has-time',!!time&&!state.weatherRefreshing&&!state.weatherRefreshErr);
+  b.disabled=!!state.weatherRefreshing;
+  b.setAttribute('aria-busy',state.weatherRefreshing?'true':'false');
+  if(state.weatherRefreshing){
+    b.innerHTML=refreshIcon+'<span class="refresh-label">Refreshing…</span>';
+    b.setAttribute('aria-label','Refreshing weather');b.title='Refreshing weather…';
+  }else if(state.weatherRefreshErr){
+    b.innerHTML=refreshIcon+'<span class="refresh-label">Retry</span>';
+    b.setAttribute('aria-label',state.weatherRefreshErr);b.title=state.weatherRefreshErr;
+  }else if(time){
+    b.innerHTML=refreshIcon+'<span class="refresh-label">'+time+'</span>';
+    b.setAttribute('aria-label','Refresh weather, last updated '+time);b.title='Weather updated '+time+' — tap to refresh';
+  }else{
+    b.innerHTML=refreshIcon+'<span class="refresh-label">Refresh</span>';
+    b.setAttribute('aria-label','Refresh weather');b.title='Refresh weather';
+  }
+}
 function renderTop(){
   const d=dayDate(state.dayOffset);
+  renderRefreshPill();
   $('#dayPill').innerHTML=(state.dayOffset===0?'Today '+d.getDate():d.toLocaleDateString('en-GB',{weekday:'short'})+' '+d.getDate())+'<svg class="chev" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>';
   $('#speciesPill').innerHTML=esc(SPECIES[state.species].name)+'<svg class="chev" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>';
   const v=venue();
@@ -1345,6 +1383,7 @@ document.addEventListener('DOMContentLoaded',async()=>{
   document.addEventListener('keydown',e=>{if(e.key==='Escape'){setDrawer(false);closeSheets();}});
   $('#sheetScrim').onclick=closeSheets;
   $('#dayPill').onclick=e=>{$$('.pill').forEach(p=>p.classList.remove('open'));e.currentTarget.classList.add('open');openSheet('day');};
+  $('#refreshPill').onclick=()=>refreshWeather();
   $('#speciesPill').onclick=e=>{$$('.pill').forEach(p=>p.classList.remove('open'));e.currentTarget.classList.add('open');openSheet('species');};
   $('#venuePill').onclick=e=>{$$('.pill').forEach(p=>p.classList.remove('open'));e.currentTarget.classList.add('open');openSheet('venue');};
   $$('.navitem').forEach(n=>n.onclick=()=>goSection(n.dataset.section));
