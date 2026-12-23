@@ -256,7 +256,8 @@ async function fetchWeather(v,force){
     else{state.weather=null;state.weatherErr='Weather could not be fetched. Check your connection and tap Refresh.';}
   }
 }
-function dayData(off){
+function dayData(off,speciesKey){
+  speciesKey=SPECIES[speciesKey]?speciesKey:state.species;
   const w=state.weather; if(!w)return null;
   const date=isoDay(dayDate(off)), H=w.hourly, idx=[];
   H.time.forEach((t,i)=>{if(t.startsWith(date))idx.push(i);});
@@ -309,37 +310,18 @@ function dayData(off){
   const rainMm=+hours.reduce((a,h)=>a+(h.precip||0),0).toFixed(1);
   const rainProb=Math.max(0,...hours.map(h=>h.prob??0));
   const code=di>=0?w.daily.weather_code[di]:null;
-  // best window: best 2h block 05:00-21:00 by light/wind/rain/temp proximity
-  let best=null;
-  for(let s=8;s<=14;s++){
-    const pair=hours.filter(h=>h.hour===s||h.hour===s+1); if(pair.length<2)continue;
-    const t=mean(pair.map(h=>h.temp)), wi=mean(pair.map(h=>h.wind)), cl=mean(pair.map(h=>h.cloud));
-    const pr=Math.max(...pair.map(h=>h.prob??0));
-    const dawnDusk=Math.min(Math.abs(s+1-8),Math.abs(s+1-15));
-    let sc=0;
-    sc+=anchor(t,[[0,.1],[7,.45],[12,.75],[18,1],[24,.85],[30,.5]])*3;
-    sc+=anchor(wi,[[0,.7],[6,1],[12,.85],[20,.45],[30,.15]])*2;
-    sc+=anchor(cl,[[0,.55],[50,.9],[90,1],[100,.9]])*1.5;
-    sc+=anchor(pr,[[0,1],[40,.8],[80,.4],[100,.2]]);
-    sc+=anchor(dawnDusk,[[0,1],[3,.6],[7,.3]]);
-    if(!best||sc>best.sc)best={sc,start:s};
-  }
-  const bw=best?{start:String(best.start).padStart(2,'0')+':00',end:String(best.start+2).padStart(2,'0')+':00'}:{start:'08:00',end:'10:00'};
-  const bwHours=hours.filter(h=>h.hour>=best.start&&h.hour<best.start+2);
-  const bwNote=(()=>{
-    const dry=Math.max(...bwHours.map(h=>h.prob??0))<30;
-    const lightWind=mean(bwHours.map(h=>h.wind))<=10;
-    const when=best.start<10?'The morning':best.start<13?'Late morning':best.start<16?'The afternoon':'The evening';
-    const bits=[]; if(dry)bits.push('dry'); if(lightWind)bits.push('the lightest wind');
-    if(best.start>=12&&best.start<=15)bits.push('the warmest part of the day');
-    return when+(bits.length?': '+bits.join(', '):'')+'.';
-  })();
   const nowH=new Date().getHours();
   const current=off===0?(hours.find(h=>h.hour===nowH)||hours[hours.length-1]):null;
-  return{date,hours,dayHours,sunrise,sunset,water,waterTrend:+trendDelta.toFixed(1),trendDelta,sharpCooling,stability,antecedentRain,
+  const day={date,hours,dayHours,sunrise,sunset,water,waterTrend:+trendDelta.toFixed(1),trendDelta,sharpCooling,stability,antecedentRain,
     history,tempMax:Math.max(...temps),tempMin:Math.min(...temps),windMean,gustMax,dir:((dirMean%360)+360)%360,
-    pressure,pressureDelta,cloudMean,rainMm,rainProb,code,bestWindow:bw,bestWindowNote:bwNote,current,
+    pressure,pressureDelta,cloudMean,rainMm,rainProb,code,current,
     feels:current?current.feels:null};
+  // Best window = the two highest-scoring consecutive hours (06:00–20:00
+  // tiles, picked species, full hourly formula); earliest pair wins ties.
+  const bw=bestWindowFor(day,speciesKey,off);
+  day.bestWindow=bw;
+  day.bestWindowNote=bw.note;
+  return day;
 }
 const CODE_WORDS={0:'Clear',1:'Mainly clear',2:'Partly cloudy',3:'Overcast',45:'Fog',48:'Fog',51:'Drizzle',53:'Drizzle',55:'Drizzle',56:'Freezing drizzle',57:'Freezing drizzle',61:'Light rain',63:'Rain',65:'Heavy rain',66:'Freezing rain',67:'Freezing rain',71:'Light snow',73:'Snow',75:'Heavy snow',77:'Snow grains',80:'Showers',81:'Showers',82:'Heavy showers',85:'Snow showers',86:'Snow showers',95:'Thunderstorm',96:'Thunderstorm with hail',99:'Thunderstorm with hail'};
 function moon(date){
@@ -601,14 +583,35 @@ function dayStrip(){
   }).join('');
   return '<section class="strip-card" aria-label="Next 7 days scores"><div class="day-strip">'+tiles+'</div></section>';
 }
-function hourScore(d,h){
+function hourScore(d,h,speciesKey,off){
   // Same score engine on this hour's conditions; water stays the day estimate.
   const hd={water:d.water,waterTrend:d.waterTrend,trendDelta:d.trendDelta,sharpCooling:d.sharpCooling,
     stability:d.stability,antecedentRain:d.antecedentRain,sunrise:d.sunrise,sunset:d.sunset,
     cloudMean:h.cloud??d.cloudMean,
     windMean:h.wind??d.windMean,gustMax:h.gust??d.gustMax,tempMax:h.temp??d.tempMax,tempMin:h.temp??d.tempMin,
     rainMm:h.precip??0,rainProb:h.prob??0,pressureDelta:d.pressureDelta};
-  return scoreDay(hd,state.species,state.dayOffset).score;
+  return scoreDay(hd,SPECIES[speciesKey]?speciesKey:state.species,off==null?state.dayOffset:off).score;
+}
+function bestWindowFor(d,speciesKey,off){
+  // Aaron's rule: best window is when you're most likely to catch — the
+  // consecutive 2-hour block among the 06:00–20:00 tiles with the highest
+  // average hourly tile score for the picked species; earliest wins ties.
+  speciesKey=SPECIES[speciesKey]?speciesKey:state.species;
+  const tiles=d.hours.filter(h=>h.hour>=6&&h.hour<=20).sort((a,b)=>a.hour-b.hour)
+    .map(h=>({hour:h.hour,score:hourScore(d,h,speciesKey,off)}));
+  let best=null;
+  for(let i=0;i+1<tiles.length;i++){
+    if(tiles[i+1].hour!==tiles[i].hour+1)continue;
+    const avg=(tiles[i].score+tiles[i+1].score)/2;
+    if(!best||avg>best.avg)best={startHour:tiles[i].hour,avg};
+  }
+  if(!best)best={startHour:8,avg:null};
+  const pad=n=>String(n).padStart(2,'0')+':00';
+  return{start:pad(best.startHour),end:pad(best.startHour+2),startHour:best.startHour,
+    endHour:best.startHour+2,avgScore:best.avg,
+    note:'The two highest-scoring consecutive hours for '+SPECIES[speciesKey].name+
+      (best.avg!=null?' (average score '+Math.round(best.avg)+')':'')+
+      ' — when you are most likely to catch. Put your best effort there.'};
 }
 function hourlyRow(d){
   const bwS=+d.bestWindow.start.slice(0,2),bwE=+d.bestWindow.end.slice(0,2);
@@ -874,7 +877,7 @@ function renderGuide(){
   card('Further ahead, rougher','Forecast uncertainty shrinks the score toward 50 rather than penalising it — the further ahead, the more shrink, so day six is honestly rougher than today.')+
   card('7 days only','The hub only scores the next 7 days. Beyond that the forecast is too uncertain to put a number on, and a fluky good score could have you planning around weather that never arrives.')+
   card('Depth zones','Shallows warm first and fish well on bright, warm days. The drop-off is the safe middle ground. Deep water changes temperature slowest, so it is where fish sit out cold snaps.')+
-  card('Best window','The best two hours by light, wind, rain and temperature — usually dawn, dusk, or the warmest part of a cold day. Put your best effort there.')+
+  card('Best window','The two highest-scoring consecutive hours between 06:00 and 20:00 for the fish you have picked — each hour is scored with the full formula, and the best window is simply when you are most likely to catch. Put your best effort there.')+
   card('Finding waters','Clubs searches live OpenStreetMap waters (unverified) anywhere you look — search by postcode or town and pick a radius; distances recompute from where you search. Nothing is hard-stored: star a water, or a saved venue, to keep it in Favourites at the top of Clubs. Check access and permission before going.')+
   card('Your data','Venues, favourites, catches, slings and checklist are stored in this browser only — nothing is uploaded. Export a backup from Log to move to another phone or keep a copy. Clearing browser data wipes it.')+
   card('Fish care','Wet hands and mat, support the fish horizontally, keep it low over the mat, unhook quickly and return it promptly. Rest barbel and pike in the net before release.')+
@@ -1122,8 +1125,8 @@ function snapshotFor(dateStr,venueName,species){
   const v=venue(); if(!v||!state.weather||venueName!==v.name)return null;
   const off=Math.round((new Date(dateStr+'T12:00:00')-dayDate(0))/864e5);
   if(off<-6||off>6)return null;
-  const d=dayData(off); if(!d)return null;
   const key=SPECIES[species]?species:'general';
+  const d=dayData(off,key); if(!d)return null;
   const sc=scoreDay(d,key,0);
   return{score:sc.score,water:d.water,trend:d.waterTrend,bestWindow:d.bestWindow.start+' – '+d.bestWindow.end,
     airPeak:Math.round(d.tempMax),wind:Math.round(d.windMean),gust:Math.round(d.gustMax),dir:compass(d.dir),
