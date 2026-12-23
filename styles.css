@@ -380,7 +380,7 @@ h1.headline{font-size:clamp(42px,10vw,64px);text-wrap:balance}.hero-sub{font-siz
   .day-strip{grid-template-columns:repeat(4,1fr)}
   .hourly-row{grid-template-columns:repeat(5,1fr)}
 }
-/* The plan + Where to fish — hub parity: 4-row timeline, 4 spot cards */
+/* The plan + Where to fish — hub parity: 4-row timeline, full-width spot rows */
 .plan-steps:before{left:102px}
 .tl{border-bottom:1px solid rgba(255,255,255,.07)}
 .tl:last-child{border-bottom:0}
@@ -393,13 +393,28 @@ h1.headline{font-size:clamp(42px,10vw,64px);text-wrap:balance}.hero-sub{font-siz
 .tl.hot{background:linear-gradient(90deg,rgba(255,77,126,.14),transparent 68%)}
 .tl.hot .node{background:var(--rasp);border-color:var(--rasp);box-shadow:0 0 14px rgba(255,77,126,.7),0 0 0 4px rgba(5,15,28,.9)}
 .tl .what b{margin-bottom:2px}
-.spot-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:14px}
-.spot{display:block;padding:20px;position:relative;overflow:hidden;margin:0}
-.spot-top{display:flex;align-items:center;gap:14px}
+/* Where to fish — hub: full-width stacked divider rows, no cards/grid */
+.spot-list{margin-top:8px}
+.spot{display:flex;flex-direction:column;gap:12px;background:none;border:0;border-bottom:1px solid rgba(120,180,240,.22);border-radius:0;box-shadow:none;padding:24px 2px 22px;margin:0;overflow:visible}
+.spot-top{display:flex;align-items:center;gap:12px}
 .spot-head{flex:1;min-width:0}
-.spot .num{font-size:44px;flex:none}
-.spot .fig{margin-top:14px}
-.spot p{margin-top:6px}
-.where-science{font-size:13.5px;color:var(--dim);margin:12px 0 0}
-.where-science a{color:var(--lake-bright)}
-@media(max-width:720px){.spot-grid{grid-template-columns:1fr}.spot{padding:18px}.spot .num{font-size:38px}}
+.spot .medal{width:52px;height:52px;flex:none;border-radius:50%;display:grid;place-items:center;color:#fff;border:1px solid rgba(255,77,126,.45);background:radial-gradient(circle,rgba(255,77,126,.32),rgba(11,34,57,.4) 72%)}
+.spot-c1 .medal,.spot-c3 .medal{border-color:rgba(120,180,240,.35);background:radial-gradient(circle,rgba(61,155,255,.3),rgba(11,34,57,.4) 72%)}
+.spot-c2 .medal{border-color:rgba(166,227,77,.45);background:radial-gradient(circle,rgba(166,227,77,.28),rgba(11,34,57,.4) 72%)}
+.spot .spot-k{font-family:'Barlow Condensed';font-weight:700;font-size:11px;letter-spacing:.2em;text-transform:uppercase;color:var(--lake-bright);line-height:1.2}
+.spot b.title{font-family:'Barlow Condensed';font-style:italic;font-weight:800;font-size:36px;letter-spacing:.03em;line-height:1;text-transform:uppercase;color:#fff;display:block}
+.spot .num{font-family:'Barlow Condensed';font-style:italic;font-weight:800;font-size:52px;line-height:1;color:transparent;-webkit-text-stroke:2px var(--rasp);flex:none}
+.spot-c1 .num{-webkit-text-stroke-color:var(--blue)}
+.spot-c2 .num{-webkit-text-stroke-color:var(--lime)}
+.spot-c3 .num{-webkit-text-stroke-color:var(--rasp)}
+.spot .fig{font-family:'Barlow Condensed';font-weight:700;font-size:16px;letter-spacing:.08em;text-transform:none;color:var(--rasp);line-height:1.5;margin:0}
+.spot .depth-segs{margin:0}
+.spot .depth-segs div{border-color:rgba(120,180,240,.28);letter-spacing:.04em;line-height:1.1;white-space:nowrap}
+.spot .depth-segs div.on{box-shadow:0 8px 22px rgba(255,77,126,.35)}
+.spot-suggestion{font-size:19px;font-weight:600;line-height:1.5;color:#fff;margin:0}
+.fact-label{font-family:'Barlow Condensed';font-weight:700;font-size:14px;letter-spacing:.24em;text-transform:uppercase;color:var(--dim);display:flex;align-items:center;gap:10px;margin:0}
+.fact-label:before{content:"";width:18px;height:2px;background:var(--rasp);flex:none}
+.spot-why{font-size:14px;line-height:1.58;color:var(--dim);margin:6px 0 0}
+.action-link{display:inline-flex;align-items:center;min-height:44px;margin-top:16px;padding:8px 0;background:none;border:0;color:var(--lake-bright);font-family:Barlow;font-size:15px;font-weight:700;cursor:pointer;text-align:left}
+.action-link:hover{color:#fff;text-decoration:underline}
+@media(max-width:640px){.spot{padding:20px 0 18px}.spot .medal{width:46px;height:46px}.spot b.title{font-size:30px}.spot .num{font-size:42px}.spot-suggestion{font-size:17.5px}}

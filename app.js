@@ -302,6 +302,7 @@ function dayData(off,speciesKey){
   const history=[]; for(let k=-27;k<=0;k++){const wv=waterFor(k);if(wv!=null)history.push({date:dayDate(k),water:wv});}
   const session=hours.filter(h=>h.hour>=6&&h.hour<20);
   const windMean=mean(session.map(h=>h.wind).filter(x=>x!=null));
+  const windMax=Math.max(0,...session.map(h=>h.wind??0));
   const gustMax=Math.max(...hours.map(h=>h.gust??0));
   const dirs=session.map(h=>h.dir).filter(x=>x!=null);
   const dirMean=dirs.length?Math.atan2(mean(dirs.map(d=>Math.sin(d*Math.PI/180))),mean(dirs.map(d=>Math.cos(d*Math.PI/180))))*180/Math.PI:0;
@@ -318,7 +319,7 @@ function dayData(off,speciesKey){
   const nowH=new Date().getHours();
   const current=off===0?(hours.find(h=>h.hour===nowH)||hours[hours.length-1]):null;
   const day={date,hours,dayHours,sunrise,sunset,water,waterTrend:+trendDelta.toFixed(1),trendDelta,sharpCooling,stability,antecedentRain,
-    history,tempMax:Math.max(...temps),tempMin:Math.min(...temps),windMean,gustMax,dir:((dirMean%360)+360)%360,
+    history,tempMax:Math.max(...temps),tempMin:Math.min(...temps),windMean,windMax,gustMax,dir:((dirMean%360)+360)%360,
     pressure,pressureDelta,cloudMean,rainMm,rainProb,code,current,
     feels:current?current.feels:null};
   // Best window = the two highest-scoring consecutive hours (06:00–20:00
@@ -647,25 +648,131 @@ function targetWhy(d,spKey,sc){
   return{name,band,why:(why[lead]||why.Carp)[band]};
 }
 function whereGuide(d,spKey,sc){
-  const lead=leadSpecies(d,spKey), sp=SPECIES[lead], zone=depthZone(d,lead);
-  const trend=d.waterTrend<=-0.5?'falling':d.waterTrend>=0.5?'rising':'steady';
-  const headline=d.water<10?'Go deep and stable: the deepest water you can reach.'
-    :d.water<14?'Drop-off and features: fish the edge where depth changes.'
-    :d.water<21?'Margins, drop-off and features — fish where they patrol.'
-    :'Shallows early and late, shade and depth through the heat.';
-  const windTxt=d.windMean>=15?'Fish the most sheltered bank, close in, with a feeder or bomb. The '+opposite(d.dir)+' shore is where the food collects, but if you can\'t cast or see bites there, it won\'t fish.'
-    :d.windMean>=7?'Fish the downwind bank — the '+opposite(d.dir)+' shore, where the wind pushes the food.'
-    :'Light wind — little food drift, so features and depth matter more than bank choice.';
-  const lightTxt=d.cloudMean>=70?'Overcast light helps — fish feed with less caution — but temperature still rules the depth: put your best effort into the best window ('+d.bestWindow.start+' – '+d.bestWindow.end+'), the two highest-scoring hours.'
-    :d.cloudMean>=40?'Broken cloud — low-light spells at dawn and dusk are prime; fish the best window ('+d.bestWindow.start+' – '+d.bestWindow.end+') hard.'
-    :'Bright light makes fish wary — dawn, dusk and cover matter most; the best window is '+d.bestWindow.start+' – '+d.bestWindow.end+'.';
-  return{headline,items:[
-   {title:'Depth',icon:'depth',figure:'Water about '+d.water.toFixed(1)+'°C (est) and '+trend+' ('+(d.waterTrend>0?'+':'')+d.waterTrend.toFixed(1)+'°C on the trend)',
-    suggestion:(zone==='Deep water'?'The deepest, most stable water you can reach, away from cold shallows and cold inflows. Fish tight to any feature there and feed next to nothing.'
-      :zone==='Shallows'?'Warm shallows and margins early and late; retreat to the drop-off if the sun gets high.':'The drop-off edge — where depth changes is where fish patrol. Fish tight to the slope and any feature on it.')},
-   {title:'Wind & bank',icon:'wind',figure:compass(d.dir)[0].toUpperCase()+compass(d.dir).slice(1)+' wind up to '+Math.round(d.windMean)+' mph, gusting '+Math.round(d.gustMax)+' mph',suggestion:windTxt},
-   {title:'Sun & light',icon:'sun',figure:'About '+Math.round(d.cloudMean)+'% cloud expected · sunrise '+d.sunrise+', sunset '+d.sunset,suggestion:lightTxt},
-   {title:'Features',icon:'reeds',figure:'Fishing for '+sp.name,suggestion:sp.where+' '+sp.behaviour}
+  /* Transplanted verbatim from hub buildWhereGuide: thresholds + strings. */
+  const lead=leadSpecies(d,spKey), leadName=SPECIES[lead].name, water=d.water;
+  const cold=water<10, cool=water>=10&&water<14, warm=water>=14&&water<21, hot=water>=21;
+  const cloudFrac=(d.cloudMean??50)/100, bright=cloudFrac<0.35, overcast=cloudFrac>0.7;
+  const MPH=1.60934, sessionWind=(d.windMean??0)*MPH, gustKmh=(d.gustMax??0)*MPH, windMaxKmh=(d.windMax??d.windMean??0)*MPH;
+  const strongWind=sessionWind>=32||gustKmh>=52, usefulWind=!strongWind&&windMaxKmh>=14;
+  const windCompass=compass(d.dir), downwindBank=opposite(d.dir);
+  const bestWindowRange=d.bestWindow.start+' – '+d.bestWindow.end;
+  const delta=d.waterTrend;
+  const trendCat=delta<=-1.5?'rapid_fall':delta<=-0.5?'falling':delta>=0.5?'rising':'stable';
+  const headline=(cold&&lead==='Tench')?'Too cold for tench — the warmest sheltered margin is a long shot; roach, perch or bream in the deep water are the realistic plan.'
+    :cold?'Go deep and stable: the deepest water you can reach'+(bright?', with one look at a sun-warmed bay around midday':'')+'.'
+    :cool?'Deep base, shallow finish: start on the drop-off and follow the fish into the margins as the day warms.'
+    :(warm&&lead==='Zander')?'Deep and low: deeper holes through the day, best effort into dusk.'
+    :warm?'Fish the edge: margins, shallows and features, best at the ends of the day.'
+    :'Beat the heat: deeper, cooler or windward water at midday, margins only early and late.';
+  /* Spot 01 Depth */
+  const depthFigure='Water about '+water.toFixed(1)+'°C (est)'+(
+    trendCat==='rapid_fall'?' and falling fast ('+delta.toFixed(1)+'°C on the trend)'
+    :trendCat==='falling'?' and falling ('+delta.toFixed(1)+'°C on the trend)'
+    :trendCat==='rising'?' and rising (+'+delta.toFixed(1)+'°C on the trend)'
+    :' and steady');
+  let depthS,depthW;
+  if(lead==='Tench'&&cold){
+    depthS='If you insist on tench, the most sheltered, sun-warmed margin you can find at the warmest part of the day — but honestly this is a day to switch species.';
+    depthW='Tench switch off below about 10°C and don\'t feed properly until the mid-teens. No depth fixes that; the warmest margin is just the least-bad option.';
+  }else if(lead==='Pike'&&hot){
+    depthS='Leave the pike alone if you can. If you fish, only the coolest, deepest, shaded water at first or last light.';
+    depthW='Warm water holds less oxygen and pike suffer in it above about 20°C. This is fish welfare, not tactics.';
+  }else if(cold){
+    depthS=lead==='Perch'?'Deep water tight to cover — pads, reed stems, jetties or a sunken tree with the deepest water beside it. Fish close to the feature, feed next to nothing.'
+      :(lead==='Zander'||lead==='Pike')?'The deepest water you can reach and the edges of drop-offs, fished low and slow. Keep away from cold shallows and any cold inflow.'
+      :'The deepest, most stable water you can reach, away from cold shallows and cold inflows. Fish tight to any feature there and feed next to nothing.';
+    depthW='Deep water changes temperature slowest, so in cold or falling water it\'s where fish sit out the chill. Shallows and inflows cool fastest overnight and after rain, so fish avoid them until the sun has warmed them.';
+  }else if(cool){
+    depthS=lead==='Zander'?'Deeper holes and drop-off edges through the day, then the same water into dusk.'
+      :'Start on the drop-off where the deep water starts, then follow the fish shallower as the day warms — margins and sun-warmed bays come into play by afternoon.';
+    depthW='This is the changeover range: deep water is still the safe base in the morning, but shallow water warms fastest in sun, so fish drift in to feed as it gains a degree or two.';
+  }else if(warm){
+    depthS=(lead==='Bream'||lead==='Roach')?'Open water just beyond the drop-off where the bottom flattens out, with the margins as the dawn and dusk option.'
+      :lead==='Zander'?'Deeper holes and drop-offs still — zander hunt low over the bottom whatever the temperature; light matters more than depth for them.'
+      :'The shallows and margins — under your feet, by reeds and pads, and any sun-warmed bay. Dawn and dusk in the edge, deeper or shaded water at midday.';
+    depthW='In warm water the shallows are where the food is: weed, insects and fry all concentrate in the sunlit edge, and carp and tench in particular patrol it. Fish feed there confidently until bright midday pushes them to shade.';
+  }else{
+    depthS='Deeper, cooler or windward water through the middle of the day; the margins only early and late, or where fish are visibly cruising.';
+    depthW='Very warm, still water holds little oxygen, worst at dawn after a calm night. Deeper water and the windward bank stay cooler and better oxygenated; hot, still shallows are where fish gasp rather than feed.';
+  }
+  if(trendCat==='rapid_fall'&&!hot&&!(lead==='Tench'&&cold))
+    depthS+=' With the temperature falling fast, don\'t chase the shallows — stay deep and stable and wait it out.';
+  else if(trendCat==='rising'&&(cold||cool))
+    depthS+=' The rising trend helps: a sun-warmed shallow bay is worth a look earlier than usual.';
+  /* Spot 02 Wind & bank */
+  const windFigure=windCompass[0].toUpperCase()+windCompass.slice(1)+' wind up to '+Math.round(d.windMax??d.windMean)+' mph, gusting '+Math.round(d.gustMax)+' mph';
+  let windS,windW;
+  if(strongWind){
+    windS=lead==='Pike'?'Wind this strong is hard work even for pike: fish the sheltered side of reed lines and drop-offs, close in, and only try the '+downwindBank+' (downwind) bank where you can cast safely.'
+      :'Fish the most sheltered bank, close in, with a feeder or bomb. The '+downwindBank+' shore is where the food collects, but if you can\'t cast or see bites there, it won\'t fish.';
+    windW='Strong wind may not stop fish feeding, but it stops you fishing properly — presentation and bite detection come first. That\'s the separate fishability note in The answer.';
+  }else if(usefulWind){
+    windS=lead==='Pike'?'Fish into the wind\'s work: the '+downwindBank+' bank and windward reed lines and drop-offs, where the '+windCompass+' wind has pushed bait fish.'
+      :'Fish the downwind bank — the '+downwindBank+' shore, where the '+windCompass+' wind has been pushing surface food. Margins by reeds and pads on that side are the close-in version.';
+    windW='Wind pushes the warm, oxygenated surface layer — and the insects and fry in it — to the downwind shore, and the ripple cuts light so fish feed with less caution. Pike are the one species with direct catch evidence for doing better in high wind.';
+  }else{
+    windS='Light wind, so the bank matters less than the features: margins by reeds and pads, sheltered bays, and the drop-off in open water.';
+    windW='With little wind there\'s no downwind pile-up of food or warm surface water, so fish spread to cover, shade and depth instead. Compass direction itself scores nothing — an east wind is just cold air, already counted in the temperature.';
+  }
+  /* Spot 03 Sun & light */
+  const lightFigure='About '+Math.round(cloudFrac*100)+'% cloud expected · sunrise '+d.sunrise+', sunset '+d.sunset;
+  let lightS,lightW;
+  if(lead==='Zander'){
+    lightS=overcast?'Overcast stretches the zander window: deeper holes and drop-offs can fish through the day, best still towards dusk (sunset '+d.sunset+').'
+      :'Bright day, so save your best effort for the last hour into dark (sunset '+d.sunset+'); through the day, only the deepest, most coloured water.';
+    lightW='Zander have a rod-rich, low-light retina and feed hardest when light is low or the water is turbid. Bright, clear shallows switch them off until dark.';
+  }else if(bright&&cold){
+    lightS='A bright cold day is the exception to "go deep": after a couple of hours of sun, try a sheltered, sun-warmed shallow bay or margin around the best window ('+bestWindowRange+'), then back to the deep water.';
+    lightW='Shallow water gains heat fastest, so on a sunny winter midday a sheltered bay can be a degree or two warmer than the main lake — enough to draw fish in to feed briefly. It cools again just as fast towards evening.';
+  }else if(bright&&(warm||hot)){
+    lightS='Shade at midday — overhangs, weed beds, reed lines and the shaded margin — with the open shallows and margins fished at dawn (sunrise '+d.sunrise+') and dusk (sunset '+d.sunset+').';
+    lightW='In bright warm weather fish avoid exposed shallows at midday: shade gives cover from predators and cooler water. The ends of the day are when carp, bream, tench and barbel move into the edge to feed.';
+  }else if(overcast&&cold){
+    lightS='Overcast light helps — fish feed with less caution — but the cold still rules the depth: stay in the deep water through the day and put your best effort into the best window ('+bestWindowRange+'), the two highest-scoring hours.';
+    lightW='Cloud cuts the light that makes fish wary, so they feed for longer in the deep water they\'ve chosen for its stable temperature. Light decides when; temperature decides where.';
+  }else if(overcast){
+    lightS='Overcast light lets fish spread out: shallows, margins and open water can all fish through the day, not just at the ends of it. Best window '+bestWindowRange+'.';
+    lightW='Cloud cuts the light that makes fish wary, so they feed further from cover and for longer. Low-light feeding is one of the best-supported effects in the catch studies behind the score.';
+  }else{
+    lightS='Mixed light: fish the features through the day and put your best effort into the best window ('+bestWindowRange+'), with dawn (sunrise '+d.sunrise+') and dusk (sunset '+d.sunset+') the classic margin times.';
+    lightW='Most stillwater species feed hardest in low light — dawn and dusk — with perch the exception: they\'re visual hunters and feed through the day around cover.';
+  }
+  if(lead==='Perch'&&!overcast)
+    lightS+=' Perch are visual daytime hunters, so don\'t wait for dusk — work the cover while there\'s light to see the bait.';
+  /* Spot 04 Features */
+  const featFigure=spKey==='general'?'Following today\'s lead fish: '+leadName:'Fishing for '+leadName;
+  const FEAT={
+   Carp:['Margins, island edges, snags and reed lines — anywhere carp patrol for food. Look for rolling or bubbling fish before you commit to a swim.',
+     'Carp are margin and feature fish: they graze the edge and around structure, and visible signs beat any forecast.'],
+   Tench:[cold?'Weed beds and lily pads in the most sheltered margin are where tench would be — but at this temperature expect them to be dormant in it, not feeding.'
+     :'Weed beds and lily pads in the margins, ideally a swim you can rake or feed. Strings of tiny fizzing bubbles mean tench are rooting over your bait.',
+     'Tench live in the weed and feed by grubbing in the silt among it — the bubbles are the giveaway.'],
+   Perch:['Structure and drop-offs: pads, reed stems, jetties, sunken trees and the first drop-off from the bank. Fish tight to it, not near it.',
+     'Perch ambush fry from cover; a bait a metre from the feature can be in a different world from one tight against it.'],
+   Pike:['Weed edges, reed lines and drop-offs where bait fish gather — hunt the ambush points and move on after 20 quiet minutes.',
+     'Pike lie where prey passes within striking range; covering several ambush points beats sitting on one.'],
+   Roach:[cold?'The deepest open water you can reach, fished fine — winter roach shoal tight and deep, often over the deepest hole in the lake.'
+     :'Open water on the drop-off and around pads and reeds, fishing on the drop through the depths.',
+     'Roach shoal and feed through the water column; in the cold the shoal contracts into the deepest, most stable water.'],
+   Bream:[cold?'The deepest open water over a small bed of groundbait — give the shoal time to find it.'
+     :'Open water where the bottom flattens out beyond the drop-off, over a proper bed of groundbait.',
+     'Bream graze the bottom in shoals over flat, open ground; the flat beyond the drop-off is the classic spot.'],
+   Chub:['Tight to cover — overhanging trees, reed lines and shady margins. Keep low and quiet: a chub that sees you won\'t feed. (On rivers, the same fish hold in slacks and under overhangs.)',
+     'Chub are cover fish and easily spooked; stealth matters as much as the spot.'],
+   Barbel:['On the stillwaters that stock them, over gravel in the deeper water. Barbel are a river fish at heart — on a river it\'s gravel runs and the crease where fast water meets a slack.',
+     'Barbel feed over gravel in flowing water; stillwater advice is secondary because few ponds hold them.'],
+   Zander:['Deeper holes and drop-off edges, fished low over the bottom, timed for dusk and after dark.',
+     'Zander hunt low in deep, open water and switch on as light falls.']
+  };
+  const feat=FEAT[lead]||['Margins by reeds and pads, and the drop-off where the deep water starts.',
+    'Features concentrate food and give fish cover — the safest starting point on any stillwater.'];
+  const zoneIndex=water<10?2:water<14?1:water<21?0:2;
+  const zoneName=water<10?'Deep & stable':water<14?'The drop-off':water<21?'Shallows & margins':'Deep & cool';
+  return{headline,zoneIndex,zoneName,items:[
+   {title:'Depth',icon:'depth',figure:depthFigure,suggestion:depthS,why:depthW},
+   {title:'Wind & bank',icon:'wind',figure:windFigure,suggestion:windS,why:windW},
+   {title:'Sun & light',icon:'sun',figure:lightFigure,suggestion:lightS,why:lightW},
+   {title:'Features',icon:'reeds',figure:featFigure,suggestion:feat[0],why:feat[1]}
   ]};
 }
 function planHTML(d,adv,sc){
@@ -678,16 +785,19 @@ function planHTML(d,adv,sc){
     row(d.bestWindow.end,'Bait and feed',adv.bait+' '+adv.feed)+
     row(d.sunset,'Last-light chance','Methods: '+adv.methods.map(m=>m[0]+' — '+m[1]).join(' · ')+'. Stay for the drop in light — it\'s the second feeding spell.')+
     '</div>';
-  /* Where to fish — 4 spot cards (hub), 2-col desktop, stacked phone */
-  const zone=depthZone(d,leadSpecies(d,state.species));
+  /* Where to fish — hub: full-width stacked divider rows, segments inside Spot 01 */
   html+='<div class="where">'+kicker('Where to fish');
   html+='<div class="where-head">'+esc(wg.headline).replace(/(\S+)$/,'<span class="last">$1</span>')+'</div>';
-  html+='<div class="spot-grid">'+wg.items.map((it,i)=>{
+  html+='<div class="spot-list">'+wg.items.map((it,i)=>{
     const num=String(i+1).padStart(2,'0');
-    return '<div class="card spot spot-c'+(i%3)+'"><div class="spot-top"><div class="medal">'+icon(it.icon,26)+'</div><div class="spot-head"><div class="spot-k">Spot '+num+'</div><b class="title">'+esc(it.title)+'</b></div><div class="num">'+num+'</div></div><div class="fig">'+esc(it.figure)+'</div><p>'+esc(it.suggestion)+'</p></div>';
+    let row='<article class="spot spot-c'+i+'"><div class="spot-top"><div class="medal">'+icon(it.icon,26)+'</div><div class="spot-head"><div class="spot-k">Spot '+num+'</div><b class="title">'+esc(it.title)+'</b></div><div class="num" aria-hidden="true">'+num+'</div></div>';
+    row+='<p class="fig">'+esc(it.figure)+'</p>';
+    if(i===0)row+='<div class="depth-segs" role="img" aria-label="Depth zones — shallows, drop-off, deep water. At about '+d.water.toFixed(1)+' degrees, fish '+esc(wg.zoneName.toLowerCase())+'.">'+['Shallows','Drop-off','Deep water'].map((z,zi)=>'<div class="'+(zi===wg.zoneIndex?'on':'')+'" aria-hidden="true">'+z+'</div>').join('')+'</div>';
+    row+='<p class="spot-suggestion">'+esc(it.suggestion)+'</p>';
+    row+='<div><p class="fact-label">Why it works</p><p class="spot-why">'+esc(it.why)+'</p></div></article>';
+    return row;
   }).join('')+'</div>';
-  html+='<div class="depth-segs">'+['Shallows','Drop-off','Deep water'].map(z=>'<div class="'+(z===zone?'on':'')+'">'+z+(z===zone?' · today':'')+'</div>').join('')+'</div>';
-  html+='<p class="where-science">Science in the Guide — <a href="#" onclick="goSection(\'guide\');return false">how the score works</a>.</p></div></section>';
+  html+='<button class="action-link" onclick="goSection(\'guide\')">The science behind this — How the score works →</button></div></section>';
   return html;
 }
 
