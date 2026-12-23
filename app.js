@@ -464,27 +464,163 @@ function factorBars(sc,d){
   }).join('')+'</div>';
 }
 function helpPill(sub){return sub>=.65?'<span class="help">HELPING</span>':sub>=.45?'<span class="help mixed">MIXED</span>':'<span class="help hurting">HURTING</span>';}
+/* Bait & feed advisor — species table + day-condition logic, hub depth.
+   Bands by estimated water temperature; modifiers for trend, wind, rain,
+   light and score. Stillwater-first throughout. */
+const ADVISOR={
+ general:{hook:{cold:['Single maggot','Pinkie','Bread punch'],mild:['Double maggot','Caster','Small worm'],warm:['Caster','Sweetcorn','4–6mm pellet']},
+  bait:{cold:'Single or double maggot on a size 18–20, pinkies or bread punch. Small baits, fished fine — cold fish will not chase a big mouthful.',
+   mild:'Double maggot, caster or a small piece of worm. A bunch of maggots on a hair suits the bomb if you want a bonus fish.',
+   warm:'Caster, sweetcorn or a 4–6mm pellet. Bigger baits sort the better fish once the water is warm.'},
+  feed:{cold:'A small pinch every cast or two, and only top up on bites or liners. Cold water, tiny amounts.',
+   mild:'Little and often — a small ball or pinch every few casts, building only while bites keep coming.',
+   warm:'Feed to hold them: regular small amounts, stepping up while the swim responds, easing off if bites dry up.'},
+  methods:[['Pole or waggler, fine and light','For roach and skimmers, loose-feeding over the top.'],
+   ['Small cage feeder or bomb','In the deep water, for bream and bonus carp.'],
+   ['Float-fished worm','Over chopped worm, close to cover, for perch.']],
+  rig:'Fine hooklengths and small hooks in the cold; step up a size when the water warms and better fish move in.',
+  watch:'Overfeeding is the usual blank-maker in cold water — if bites stop after feeding, you fed too much.'},
+ Carp:{hook:{cold:['6mm pellet','Bright wafter','Maggots on a hair'],mild:['6mm pellet','Wafter','Single boilie'],warm:['8mm pellet','Boilie','Wafter']},
+  bait:{cold:'A single bright hookbait or a bunch of maggots on a hair — scent and visibility over food value. A 6mm pellet on the bomb still works, as your Primrose sessions proved.',
+   mild:'6mm pellet, wafter or a single boilie over a small bed of feed. Match the hatch if naturals are showing.',
+   warm:'8mm pellet or boilie — bigger baits for confident, feeding fish and to dodge nuisance small fish. Wafter if bites are shy.'},
+  feed:{cold:'Next to nothing — it is a searching game. A pinch of pellets or one small method ball, then long waits between casts. Recast to showing fish rather than feeding a spot.',
+   mild:'A small bed to fish over, topped up little and often only while there are signs — liners, bubbling, rolling fish.',
+   warm:'Build a swim: regular small amounts of pellet/boilie, and feed over the top after every fish while they are having it.'},
+  methods:[['Bomb and pellet','Low feed, long waits, semi-tight line with a small bow — your Primrose method.'],
+   ['Single hookbait to showing fish','Deepest, most sheltered water in the cold; margins and features when warm.'],
+   ['Method feeder','When they are feeding confidently and you want feed tight round the hookbait.']],
+  rig:'Your set-up suits it: 15lb braid mainline, 8–10lb hooklength, clutch not too tight. Dark green or mottled sinking braid is least visible; a fluoro hooklength keeps visible line away from the hookbait.',
+  watch:'In cold water, casting at fish beats feeding a spot. Do not sit behind a big bed of bait waiting.'},
+ Roach:{hook:{cold:['Single maggot','Pinkie','Bread punch'],mild:['Double maggot','Caster','Hemp & tare'],warm:['Caster','Hemp & tare','Sweetcorn']},
+  bait:{cold:'Single maggot, pinkie or bread punch on a size 18–20. Roach feed through winter if you fish fine enough.',
+   mild:'Double maggot or caster; hemp and tares once they are feeding up in the water.',
+   warm:'Caster, hemp and tares or sweetcorn — bigger baits for the better roach.'},
+  feed:{cold:'A few maggots every cast, no more. Keep them coming to the feed, not full of it.',
+   mild:'Little and often, loose-feeding to bring them up in the water.',
+   warm:'Regular loose feed to hold the shoal; hemp keeps them grubbing without filling them.'},
+  methods:[['Pole or waggler on the drop','Feed over the top and let the bait fall through the shoal.'],
+   ['Small cage feeder','Deep water in the cold, where the shoal contracts tight.']],
+  rig:'Fine lines and small hooks; shot strung out for a slow fall on the drop.',
+  watch:'Bites on the drop mean they are up in the water — shallow up rather than feeding more.'},
+ Bream:{hook:{cold:['Maggot','Worm piece','Caster'],mild:['Worm','Sweetcorn','Caster'],warm:['Sweetcorn','Worm','8mm pellet']},
+  bait:{cold:'Maggot, a piece of worm or caster over a small amount of groundbait. Cold bream want it easy.',
+   mild:'Worm, sweetcorn or caster over groundbait — classic bream fishing.',
+   warm:'Sweetcorn, worm or an 8mm pellet to sort the bigger fish from skimmers.'},
+  feed:{cold:'One small bed of groundbait and wait. Topping up cold bream usually kills it.',
+   mild:'A bed of groundbait to draw the shoal, topped up only while bites continue.',
+   warm:'Feed to hold the shoal over the spot; bream will graze a bed down if left alone.'},
+  methods:[['Cage feeder over groundbait','Open water, downwind side, drop-off into deeper water.'],
+   ['Bomb and pellet','When they are spread out rather than shoaled over feed.']],
+  rig:'Long hooklengths and a quivertip you can read — bream bites are slow lifts, not pulls.',
+  watch:'Slow lifts of the tip are bites. Strike at lifts, not just pulls round.'},
+ Perch:{hook:{cold:['Worm','Prawn','Small lure'],mild:['Worm','Prawn','Dropshot lure'],warm:['Worm','Small lure','Prawn']},
+  bait:{cold:'Worm or prawn close to cover. Big perch hunt through winter — autumn and winter are prime.',
+   mild:'Float-fished worm over chopped worm, prawn, or small lures worked along drop-offs.',
+   warm:'Worm and small lures at first and last light, when fry are being hunted.'},
+  feed:{cold:'Chopped worm in tiny amounts to draw them in — or none at all, and keep moving.',
+   mild:'A little chopped worm over the spot; top up sparingly.',
+   warm:'Feed to attract fry and the perch follow; do not fill the perch up.'},
+  methods:[['Float-fished worm','Pads, reeds, jetties and overhangs, close to cover.'],
+   ['Dropshot / small lures','Work drop-off edges and features, keep moving until you find them.']],
+  rig:'Fine but not fragile — perch have abrasive mouths and spiky dorsals; handle with care.',
+  watch:'Perch shoal by size. One good fish usually means more of the same nearby.'},
+ Pike:{hook:{cold:['Mackerel deadbait','Sardine','Roach deadbait'],mild:['Deadbait','Lure'],warm:['Lure','Deadbait']},
+  bait:{cold:'Deadbaits — mackerel, sardine or roach. Cold water is pike time; wind and ripple help.',
+   mild:'Deadbaits on the bottom or lures worked through likely holding areas.',
+   warm:'Lures in low light; pike feed hardest at the cool ends of a warm day.'},
+  feed:{cold:'No feed — find the prey fish and the pike will be near. A little oil on the deadbait adds scent.',
+   mild:'No feed. Location beats bait: downwind bank, reed beds, drop-offs.',
+   warm:'No feed. Fish first and last light rather than the heat of the day.'},
+  methods:[['Deadbait on the bottom','Downwind bank and drop-offs, always with a wire trace.'],
+   ['Lures','Cover water until you find them, then slow down.']],
+  rig:'Always a wire trace and proper unhooking kit — forceps, mat, and cutters. Never handle by the gills; return quickly.',
+  watch:'Strike early rather than letting a pike swallow a deadbait deep.'},
+ Tench:{hook:{cold:['Maggot','Sweetcorn'],mild:['Sweetcorn','Worm','Maggot'],warm:['Sweetcorn','Worm','Small boilie']},
+  bait:{cold:'Honestly, tench barely move in cold water. Maggot or sweetcorn if you try, but expect a hard day.',
+   mild:'Sweetcorn, worm or maggot over groundbait or pellets, fished at dawn.',
+   warm:'Sweetcorn, worm or small boilies in the margins and lily pads. Dawn is prime.'},
+  feed:{cold:'Next to nothing. Cold tench will not come to a bed of bait.',
+   mild:'A small bed of groundbait or pellets in a margin swim, fed the evening before if you can.',
+   warm:'Feed the margins little and often; rolling and bubbling over feed is the sign.'},
+  methods:[['Float in the margins','Lily pads, weed beds and silty bays that warm first.'],
+   ['Feeder over groundbait','When they are feeding further out at dawn.']],
+  rig:'Strong enough for weed and pads — tench fight hard for their size and head for cover.',
+  watch:'Below about 10°C water, tench are mostly dormant. Spring onwards is the real season.'},
+ Chub:{hook:{cold:['Bread flake','Cheese paste','Worm'],mild:['Bread flake','Worm','Maggots'],warm:['Floating crust','Bread flake','Worm']},
+  bait:{cold:'Bread flake, cheese paste or worm. Chub feed through winter — winter chubbing is classic.',
+   mild:'Bread flake, worm or maggots under overhangs and rafts.',
+   warm:'Floating crust in summer, bread flake and worm in low light.'},
+  feed:{cold:'A few free offerings only — chub are bold but wary, and the first cast matters.',
+   mild:'Trickle a little feed in to gain confidence, then cast over it.',
+   warm:'Feed crusts to get them taking confidently off the top before casting.'},
+  methods:[['Link leger / freelined bait','Under overhangs, rafts and reed lines — anywhere with cover.'],
+   ['Float fishing','Trotting a bait through likely swims on rivers; stillwater chub patrol cover.']],
+  rig:'Strong hooklengths — chub head straight for snags when hooked.',
+  watch:'First cast matters. Do not cast over them repeatedly and spook the swim.'},
+ Barbel:{hook:{cold:['Pellet','Meat'],mild:['Pellet','Boilie','Meat'],warm:['Pellet','Boilie','Meat & hemp']},
+  bait:{cold:'Pellet or meat, fished patiently. Cold, clear water makes barbel tough.',
+   mild:'Pellet, boilie or meat with hemp — dusk into dark is prime.',
+   warm:'Pellet and boilie over hemp; warm, coloured water with flow is the day.'},
+  feed:{cold:'Very little. A few pellets round the hookbait and long waits.',
+   mild:'Little and often — hemp and small pellets to keep them grubbing.',
+   warm:'Feed to hold them in the swim; they will graze a bed down after dark.'},
+  methods:[['Feeder with pellet/boilie','Gravel runs, creases and below weirs on rivers.'],
+   ['Bomb and pellet','Stillwater barbel patrol margins and drop-offs.']],
+  rig:'Strong tackle and a big landing net — barbel fight hard and must be rested in the net before release.',
+  watch:'Rest every barbel in the net facing the flow until it kicks strongly.'},
+ Zander:{hook:{cold:['Small deadbait','Lure'],mild:['Small deadbait','Dropshot lure'],warm:['Lure','Small deadbait']},
+  bait:{cold:'Small deadbaits or lures in low light. Zander eyes are built for dusk and coloured water.',
+   mild:'Small deadbaits and dropshot lures along drop-offs and deep holes.',
+   warm:'Lures at dusk and into dark; bright midday is rarely zander time.'},
+  feed:{cold:'No feed — location and light matter more than bait.',
+   mild:'No feed. Fish where prey fish shoal, at the low-light ends of the day.',
+   warm:'No feed. Wait for dusk rather than feeding a swim.'},
+  methods:[['Dropshot / jigging lures','Drop-offs, deep holes and canal features.'],
+   ['Small deadbait','On the bottom where prey fish gather, wire trace where pike are present.']],
+  rig:'Wire trace where pike are present; zander bites can be finicky, so sensitive indication helps.',
+  watch:'Bright, clear midday water is the hardest zander fishing — save effort for dusk.'}
+};
 function adviceFor(d,spKey,sc){
-  const cold=d.water<10, warm=d.water>=16;
+  const band=d.water<10?'cold':d.water>=16?'warm':'mild';
+  const cold=band==='cold',warm=band==='warm';
   const name=SPECIES[spKey].name;
-  let headline,bait,feed,methods;
-  if(spKey==='Carp'){
-    headline=cold?'A tough carp day — the water is against them.':warm?'Carp weather — get on them early.':'Carp are worth a go — pick your window.';
-    bait=cold?'A single bright hookbait or a bunch of maggots on a hair — scent and visibility over feed value. A 6mm pellet still works on the bomb.':'Pellet, boilie or wafter over a small bed of feed; match the hatch if naturals are showing.';
-    feed=cold?'Next to nothing — it\u2019s a searching game. A pinch of pellets or one small method ball, and long waits between casts.':'Little and often until they respond, then build the swim.';
-    methods=['Bomb and pellet — low feed, long waits','A single hookbait in the deepest, most sheltered water'];
-  }else if(spKey==='general'){
-    headline=cold?'Roach and bream lead, with carp a midday maybe.':'Plenty feeding — fish the best window hard.';
-    bait='Maggots, pinkies, bread punch and small pieces of worm. A single or double maggot on a size 18–20 is the cold-water banker; a bunch on a hair suits the bomb if you want to try for a bonus fish.';
-    feed='Little and often — a small pinch every cast or two, and only top up when you\u2019re getting bites or liners.';
-    methods=['Pole or waggler, fine and light, for roach','Small cage feeder or bomb in the deep water','Float-fished worm over chopped worm for perch'];
-  }else{
-    headline=name+(sc.score>=65?' — a good day for them.':sc.score>=45?' — a fair chance today.':' will be hard work today.');
-    bait=SPECIES[spKey].baits; feed=cold?'Feed sparingly — cold fish don\u2019t chase a bed of bait.':'Little and often, top up on bites.';
-    methods=[SPECIES[spKey].where];
-  }
-  return{headline,bait,feed,methods};
+  const A=ADVISOR[spKey]||ADVISOR.general;
+  let headline;
+  if(spKey==='Carp')headline=cold?'A tough carp day — the water is against them.':warm?'Carp weather — get on them early.':'Carp are worth a go — pick your window.';
+  else if(spKey==='general')headline=cold?'Roach and bream lead, with carp a midday maybe.':'Plenty feeding — fish the best window hard.';
+  else headline=name+(sc.score>=65?' — a good day for them.':sc.score>=45?' — a fair chance today.':' will be hard work today.');
+  const feedLevel=cold?1:warm?4:3;
+  const feedAmount=cold?'Next to nothing':warm?'Feed to hold them':'Little and often';
+  const call=[];
+  call.push(d.water.toFixed(1)+'°C water est. — '+(cold?'cold-water rules: small baits, minimal feed.':warm?'warm-water rules: bigger baits, feed with confidence.':'mild water: standard baits, little and often.'));
+  if(d.waterTrend<=-0.5)call.push('Water cooling ('+d.waterTrend.toFixed(1)+'°C vs 3 days ago) — feed even less and expect a slow start.');
+  else if(d.waterTrend>=0.5)call.push('Water warming (+'+d.waterTrend.toFixed(1)+'°C vs 3 days ago) — fish often switch on as it rises.');
+  if(d.windMean>=15)call.push('A proper wind ('+Math.round(d.windMean)+' mph session average) — the downwind bank is where the food ends up.');
+  else if(d.windMean<=5&&d.cloudMean<50)call.push('Calm and bright — fish will be wary; dawn, dusk and cover matter more.');
+  if(d.rainMm>=4)call.push('Proper rain ('+d.rainMm+' mm) — colour going in can switch fish on; mind banks and gusts.');
+  else if(d.rainMm>=0.5)call.push('Light rain ('+d.rainMm+' mm) — a bit of colour and ripple usually helps.');
+  if(sc.score<25)call.push('Score '+sc.score+' — hard going, not impossible. Fish fine, fish patient, enjoy being out.');
+  else if(sc.score>=65)call.push('Score '+sc.score+' — a good day. Put your best effort into the best window, '+d.bestWindow.start+'–'+d.bestWindow.end+'.');
+  return{headline,bait:A.bait[band],feed:A.feed[band],methods:A.methods,
+    hookbaits:A.hook[band],feedAmount,feedLevel,rig:A.rig,watch:A.watch,call,
+    timing:'Best window '+d.bestWindow.start+'–'+d.bestWindow.end+' — '+d.bestWindowNote+' Dawn '+d.sunrise+', dusk '+d.sunset+'.'};
 }
+function advisorHTML(adv,sp){
+  const row=(label,body)=>'<div class="adv-row"><div class="adv-label">'+label+'</div><div class="adv-body">'+body+'</div></div>';
+  const meter='<span class="adv-meter" aria-label="Feed level '+adv.feedLevel+' of 5">'+[1,2,3,4,5].map(i=>'<i class="'+(i<=adv.feedLevel?'on':'')+'"></i>').join('')+'</span>';
+  return '<div class="card advisor"><div class="card-head">'+kicker('Bait & feed advisor')+'<span class="chip on">'+esc(sp.name)+'</span></div>'+
+    '<p class="lead">'+esc(adv.headline)+'</p>'+
+    row('Hookbait','<div class="chips adv-chips">'+adv.hookbaits.map(h=>'<span class="chip">'+esc(h)+'</span>').join('')+'</div><p>'+esc(adv.bait)+'</p>')+
+    row('Feed','<p><b class="adv-amount">'+esc(adv.feedAmount)+'</b> '+meter+'</p><p>'+esc(adv.feed)+'</p>')+
+    row('Method',adv.methods.map((m,i)=>'<p><b>'+(i+1)+'. '+esc(m[0])+'</b> — '+esc(m[1])+'</p>').join(''))+
+    row('Rig & line','<p>'+esc(adv.rig)+'</p>')+
+    row('Timing','<p>'+esc(adv.timing)+'</p>')+
+    row('Today’s call',adv.call.map(c=>'<p>• '+esc(c)+'</p>').join(''))+
+    row('Watch out','<p>'+esc(adv.watch)+'</p>')+
+    '</div>';
+}
+
 function whereSpots(d,spKey){
   const zone=depthZone(d,spKey);
   return[
@@ -737,8 +873,7 @@ function renderToday(){
   }).join('');
   html+='<div class="depth-segs">'+['Shallows','Drop-off','Deep water'].map(z=>'<div class="'+(z===zone?'on':'')+'">'+z+(z===zone?' · today':'')+'</div>').join('')+'</div></section>';
   /* 6 advisor */
-  html+='<div class="card">'+kicker('Bait & feed advisor')+'<p class="lead">'+esc(adv.bait)+'</p><p>'+esc(adv.feed)+'</p>'+
-    adv.methods.map(mt=>'<p>• '+esc(mt)+'</p>').join('')+'</div>';
+  html+=advisorHTML(adv,sp);
   /* 7 detail */
   html+=secHead('The detail','What built the score');
   html+='<div class="card">'+factorBars(sc,d)+

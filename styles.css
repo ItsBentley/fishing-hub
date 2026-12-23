@@ -162,6 +162,22 @@ mask-image:linear-gradient(90deg,transparent,#000 6%,#000 94%,transparent);-webk
   .spot .num{font-size:38px}
   .spot p{font-size:14.5px}
 }
+/* bait & feed advisor — labelled divider rows inside one card, no tiles within tiles */
+.advisor .lead{margin:0 0 6px}
+.adv-row{display:grid;grid-template-columns:132px minmax(0,1fr);gap:14px;padding:14px 0;border-top:1px solid rgba(120,180,240,.18);align-items:start}
+.adv-label{font-family:'Barlow Condensed';font-weight:700;font-size:14px;letter-spacing:.22em;text-transform:uppercase;color:var(--lake-bright);padding-top:2px}
+.adv-body p{margin:0 0 6px}
+.adv-body p:last-child{margin-bottom:0}
+.adv-body b{color:#fff}
+.adv-chips{margin:0 0 8px}
+.adv-amount{color:var(--lime)}
+.adv-meter{display:inline-flex;gap:3px;vertical-align:middle;margin-left:8px}
+.adv-meter i{width:16px;height:7px;border-radius:99px;background:rgba(120,180,240,.18);display:block}
+.adv-meter i.on{background:linear-gradient(90deg,var(--blue),var(--lime))}
+@media(max-width:640px){
+  .adv-row{grid-template-columns:1fr;gap:5px;padding:12px 0}
+  .adv-label{padding-top:0}
+}
 .depth-segs{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:16px 0 4px}
 .depth-segs div{padding:12px 6px;border-radius:12px;text-align:center;font-family:'Barlow Condensed';font-weight:700;font-size:clamp(14px,4vw,17px);text-transform:uppercase;letter-spacing:.06em;color:var(--dim);border:1px solid rgba(120,180,240,.22);background:rgba(11,34,57,.55)}
 .depth-segs div.on{background:var(--rasp);color:#fff;border-color:var(--rasp)}
