@@ -142,7 +142,7 @@ let state={
   remembered:store.get('remembered',{venue:[],method:[],bait:[]}),
   checklist:store.get('checklist',{}),
   weather:null, weatherAt:null, weatherErr:null,
-  clubOrigin:store.get('clubOrigin',null), clubRadius:store.get('clubRadius',25), clubGroup:'All',
+  clubOrigin:null, clubRadius:store.get('clubRadius',25), clubGroup:'All',
   speciesDetail:null, clubDetail:null, expandedCatch:null,
   foundNearby:null, foundStatus:'idle', foundError:null, foundFor:null, foundAttempt:1
 };
@@ -151,7 +151,7 @@ const venue=()=>state.venues.find(v=>v.id===state.venueId)||null;
 function saveAll(){store.set('species',state.species);store.set('venues',state.venues);store.set('venueId',state.venueId);
   store.set('catches',state.catches);store.set('slings',state.slings);store.set('remembered',state.remembered);
   store.set('checklist',state.checklist);if(state.clubs)store.set('clubs',state.clubs);
-  store.set('clubOrigin',state.clubOrigin);store.set('clubRadius',state.clubRadius);}
+  try{localStorage.removeItem('bankside.clubOrigin');}catch(e){}store.set('clubRadius',state.clubRadius);}
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 const fmtDate=d=>d.toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short',year:'numeric'}).replace(',','');
 const isoDay=d=>{const p=n=>String(n).padStart(2,'0');return d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate());};
@@ -770,9 +770,15 @@ async function geocode(q){
     const r=await fetch('https://api.postcodes.io/postcodes/'+encodeURIComponent(q.replace(/\s+/g,'')));
     if(r.ok){const j=await r.json();if(j.result)return{label:q.toUpperCase(),lat:j.result.latitude,lon:j.result.longitude};}
   }
-  const r=await fetch('https://geocoding-api.open-meteo.com/v1/search?name='+encodeURIComponent(q)+'&count=8&language=en&format=json');
-  if(r.ok){const j=await r.json();const res=(j.results||[]).filter(x=>x.country_code==='GB');
-    if(res.length)return{label:res[0].name+(res[0].admin1?', '+res[0].admin1:''),lat:res[0].latitude,lon:res[0].longitude,all:res};}
+  const parts=q.split(',').map(x=>x.trim()).filter(Boolean);
+  const r=await fetch('https://geocoding-api.open-meteo.com/v1/search?name='+encodeURIComponent(parts[0])+'&count=20&language=en&format=json');
+  if(r.ok){const j=await r.json();let res=(j.results||[]).filter(x=>x.country_code==='GB');
+    if(parts[1]){const qual=parts.slice(1).join(' ').toLowerCase();
+      const m=res.filter(x=>[x.admin1,x.admin2,x.admin3].some(a=>a&&a.toLowerCase().includes(qual)));
+      if(m.length)res=m;}
+    if(res.length){ // ambiguous names (e.g. Loughton Essex vs Milton Keynes): nearest to home wins
+      res.sort((a,b)=>haversine(51.645,0.071,a.latitude,a.longitude)-haversine(51.645,0.071,b.latitude,b.longitude));
+      const x=res[0];return{label:x.name+(x.admin2?', '+x.admin2:''),lat:x.latitude,lon:x.longitude,all:res};}}
   return null;
 }
 window.setClubRadius=r=>{state.clubRadius=r;saveAll();render();
@@ -781,10 +787,10 @@ window.setClubRadius=r=>{state.clubRadius=r;saveAll();render();
    (kumi.systems / private.coffee return XML runtime errors and mail.ru 504s,
    so they are deliberately not used — sequential fallback through them was
    why this search appeared to hang/fail.) */
-const OVERPASS_ENDPOINTS=['https://lz4.overpass-api.de/api/interpreter','https://overpass-api.de/api/interpreter'];
+const OVERPASS_ENDPOINTS=['https://overpass-api.de/api/interpreter','https://overpass.kumi.systems/api/interpreter','https://lz4.overpass-api.de/api/interpreter','https://overpass.private.coffee/api/interpreter'];
 const normName=n=>String(n||'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
 async function overpassOne(ep,query,outer){
-  const ctrl=new AbortController();const timer=setTimeout(()=>ctrl.abort(),15000);
+  const ctrl=new AbortController();const timer=setTimeout(()=>ctrl.abort(),12000);
   if(outer)outer.addEventListener('abort',()=>ctrl.abort(),{once:true});
   try{
     const r=await fetch(ep,{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:'data='+encodeURIComponent(query),signal:ctrl.signal});
@@ -801,14 +807,33 @@ async function overpassOne(ep,query,outer){
   }finally{clearTimeout(timer);}
 }
 async function overpassFetch(query,onRetry){
+  // Sequential, never raced: racing mirrors doubles load and trips rate
+  // limits on shared/VPN IPs, which is what made this fail in Chrome.
   let lastErr=null;
-  for(let attempt=1;attempt<=2;attempt++){
-    if(attempt>1){if(onRetry)onRetry();await new Promise(r=>setTimeout(r,2000));}
-    const winner=new AbortController();
-    try{const els=await Promise.any(OVERPASS_ENDPOINTS.map(ep=>overpassOne(ep,query,winner.signal)));winner.abort();return els;}
-    catch(e){lastErr=(e&&e.errors&&e.errors[0])||e;}
+  for(let i=0;i<OVERPASS_ENDPOINTS.length;i++){
+    if(i>0&&onRetry)onRetry();
+    try{return await overpassOne(OVERPASS_ENDPOINTS[i],query,null);}
+    catch(e){lastErr=e;}
   }
   throw lastErr||new Error('map service did not answer');
+}
+async function nominatimWaters(origin,radius){
+  // Fast name search that answers even when Overpass is busy/blocked.
+  const dLat=radius/69,dLon=radius/(69*Math.max(0.2,Math.cos(origin.lat*Math.PI/180)));
+  const box=[origin.lon-dLon,origin.lat+dLat,origin.lon+dLon,origin.lat-dLat].join(',');
+  const out=[];
+  for(const q of ['fishery','fishing lake']){
+    try{
+      const r=await fetch('https://nominatim.openstreetmap.org/search?'+new URLSearchParams({q,format:'jsonv2',limit:'40',viewbox:box,bounded:'1',countrycodes:'gb'}));
+      if(!r.ok)continue;
+      for(const x of await r.json()){
+        const name=(x.display_name||'').split(',')[0].trim();
+        if(!name||/office|memorial|rubbish|station|hut|lock|shop|tackle/i.test(name))continue;
+        out.push({name,lat:+x.lat,lon:+x.lon,label:'Fishery / fishing water · Access unknown — check before going',private:false});
+      }
+    }catch(e){}
+  }
+  return out;
 }
 window.runNearbyWaters=async()=>{
   const origin=state.clubOrigin||{label:'Home (Loughton area)',lat:51.645,lon:0.071};
@@ -820,15 +845,17 @@ window.runNearbyWaters=async()=>{
     state.foundNearby=cached.rows;state.foundTruncated=cached.truncated;state.foundStatus='done';render();return;
   }
   state.foundAttempt=1;
-  const q='[out:json][timeout:15];('+
-    'nw["leisure"="fishing"](around:'+metres+','+origin.lat+','+origin.lon+');'+
-    'nw["fishing"~"^(yes|private|permissive)$"](around:'+metres+','+origin.lat+','+origin.lon+');'+
-    'nw["sport"="fishing"](around:'+metres+','+origin.lat+','+origin.lon+');'+
-    'way["natural"="water"]["name"](around:'+metres+','+origin.lat+','+origin.lon+');'+
-    'way["waterway"~"^(river|canal)$"]["name"](around:'+metres+','+origin.lat+','+origin.lon+');'+
-    ');out center tags 250;';
+  const q='[out:json][timeout:10];('+
+    'node["leisure"="fishing"](around:'+metres+','+origin.lat+','+origin.lon+');'+
+    'node["fishing"~"^(yes|private|permissive)$"](around:'+metres+','+origin.lat+','+origin.lon+');'+
+    'node["sport"="fishing"](around:'+metres+','+origin.lat+','+origin.lon+');'+
+    ');out tags 250;';
   try{
-    const els=await overpassFetch(q,()=>{state.foundAttempt=2;if(state.section==='clubs')render();});
+    const [ov,named]=await Promise.all([
+      overpassFetch(q,()=>{state.foundAttempt=2;if(state.section==='clubs')render();}).then(els=>({els})).catch(e=>({err:e})),
+      nominatimWaters(origin,radius)]);
+    const els=ov.els||[],overpassErr=ov.err||null;
+    if(overpassErr&&!named.length)throw overpassErr;
     if(state.foundFor!==origin.label+'|'+radius)return; // superseded by a newer search
     const catalogue=(state.clubs||[]).filter(c=>c.latitude!=null);
     const byName=new Map();
@@ -860,6 +887,13 @@ window.runNearbyWaters=async()=>{
       const row={name,label:type+access+(t.operator&&t.operator!==name?' · '+t.operator:''),lat,lon,dist,private:(t.fishing==='private'||t.access==='private')};
       const prev=byName.get(nn);
       if(!prev||dist<prev.dist)byName.set(nn,row);
+    }
+    for(const n of named){
+      const dist=haversine(origin.lat,origin.lon,n.lat,n.lon);
+      if(dist>radius)continue;
+      const nn=normName(n.name);
+      if(catalogue.some(c=>normName(c.name).includes(nn)||nn.includes(normName(c.name))))continue;
+      if(!byName.has(nn))byName.set(nn,{...n,dist});
     }
     const rows=[...byName.values()].sort((a,b)=>a.dist-b.dist);
     state.foundTruncated=rows.length>40;
