@@ -144,7 +144,7 @@ let state={
   weather:null, weatherAt:null, weatherErr:null,
   clubOrigin:store.get('clubOrigin',null), clubRadius:store.get('clubRadius',25), clubGroup:'All',
   speciesDetail:null, clubDetail:null, expandedCatch:null,
-  foundNearby:null, foundStatus:'idle', foundError:null, foundFor:null
+  foundNearby:null, foundStatus:'idle', foundError:null, foundFor:null, foundAttempt:1
 };
 if(!SPECIES[state.species])state.species='general';
 const venue=()=>state.venues.find(v=>v.id===state.venueId)||null;
@@ -702,7 +702,7 @@ function renderClubs(){
     .filter(c=>c.dist<=state.clubRadius)
     .sort((a,b)=>a.dist-b.dist);
   let html=secHead('Clubs & waters','Members-only first')+
-  '<div class="searchrow"><input id="clubSearch" placeholder="Search postcode or town…"><button class="act blue" onclick="searchClubs()">Search</button></div>'+
+  '<div class="searchrow"><input id="clubSearch" placeholder="Search postcode or town…" onkeydown="if(event.key===\'Enter\')searchClubs()"><button class="act blue" onclick="searchClubs()">Search</button></div>'+
   '<div class="chips">'+[5,10,15,25,40].map(r=>'<button class="chip'+(state.clubRadius===r?' lime-on':'')+'" onclick="setClubRadius('+r+')">'+r+' mi'+(state.clubRadius===r?'<span class="tick"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m4 12.5 5 5L20 6.5"/></svg></span>':'')+'</button>').join('')+'</div>'+
   '<p class="sub">From: '+esc(origin.label)+' — search box starts empty. Trusted catalogue covers Loughton/Essex/Herts/NE London, snapshot checked '+(state.clubsChecked||'2026-12-13')+' — verify prices and rules before travelling. Live waters below are searched anywhere.</p>'+
   '<div class="chips">'+['All',...CLUB_GROUPS].map(g=>'<button class="chip'+(state.clubGroup===g?' on':'')+'" onclick="state.clubGroup=\''+g+'\';render()">'+g+'</button>').join('')+'</div>';
@@ -719,10 +719,10 @@ function renderClubs(){
     html+='<div class="card">'+kicker('Trusted catalogue')+'<p>No catalogue clubs within '+state.clubRadius+' miles of '+esc(origin.label)+'. The trusted catalogue only covers Loughton/Essex/Herts/NE London'+(near?' — nearest listed club is '+esc(near.name)+', about '+Math.round(near.dist)+' miles away':'')+'.</p>'+
       (near&&near.dist<=40&&state.clubRadius<40?'<button class="act" onclick="setClubRadius(40)">Widen to 40 miles</button>':'')+'</div>';
   }
-  html+=kicker('Found nearby waters — unverified');
+  html+='<div id="foundWaters">'+kicker('Found nearby waters — unverified')+'</div>';
   html+='<p class="sub">Live from OpenStreetMap around '+esc(origin.label)+' ('+state.clubRadius+' miles). These are waters, not checked clubs — no membership, price or rules info. Check access and permission before going. © OpenStreetMap contributors (ODbL).</p>';
   if(state.foundStatus==='loading'){
-    html+='<div class="card"><p>Searching OpenStreetMap waters near '+esc(origin.label)+'… this can take up to a minute at wider radii.</p></div>';
+    html+='<div class="card"><p>Searching OpenStreetMap waters near '+esc(origin.label)+'… usually a few seconds.'+(state.foundAttempt>1?' The map service was busy, retrying…':'')+'</p></div>';
   }else if(state.foundStatus==='error'){
     html+='<div class="card err"><p>Could not load nearby waters — '+esc(state.foundError||'the map service did not answer')+'. The trusted catalogue above is unaffected.</p><button class="act blue" onclick="runNearbyWaters()">Retry nearby waters</button></div>';
   }else if(state.foundStatus==='done'){
@@ -777,21 +777,36 @@ async function geocode(q){
 }
 window.setClubRadius=r=>{state.clubRadius=r;saveAll();render();
   if(state.foundStatus==='done'||state.foundStatus==='error')runNearbyWaters();};
-const OVERPASS_ENDPOINTS=['https://overpass-api.de/api/interpreter','https://overpass.kumi.systems/api/interpreter','https://maps.mail.ru/osm/tools/overpass/api/interpreter'];
+/* Overpass mirrors that actually answer: main + lz4, raced in parallel.
+   (kumi.systems / private.coffee return XML runtime errors and mail.ru 504s,
+   so they are deliberately not used — sequential fallback through them was
+   why this search appeared to hang/fail.) */
+const OVERPASS_ENDPOINTS=['https://lz4.overpass-api.de/api/interpreter','https://overpass-api.de/api/interpreter'];
 const normName=n=>String(n||'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
-async function overpassFetch(query){
+async function overpassOne(ep,query,outer){
+  const ctrl=new AbortController();const timer=setTimeout(()=>ctrl.abort(),15000);
+  if(outer)outer.addEventListener('abort',()=>ctrl.abort(),{once:true});
+  try{
+    const r=await fetch(ep,{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:'data='+encodeURIComponent(query),signal:ctrl.signal});
+    if(r.status===429)throw new Error('map service is rate-limiting searches');
+    if(!r.ok)throw new Error('map service is busy (HTTP '+r.status+')');
+    const text=await r.text();
+    let j;try{j=JSON.parse(text);}catch(e){throw new Error('map service sent an unreadable reply');}
+    if(!j||!Array.isArray(j.elements))throw new Error('map service sent an unreadable reply');
+    if(j.remark&&/runtime error|timed out/i.test(j.remark)&&!j.elements.length)throw new Error('map service timed out');
+    return j.elements;
+  }catch(e){
+    if(e&&e.name==='AbortError')throw new Error('map service timed out');
+    throw e;
+  }finally{clearTimeout(timer);}
+}
+async function overpassFetch(query,onRetry){
   let lastErr=null;
-  for(const ep of OVERPASS_ENDPOINTS){
-    const ctrl=new AbortController();const timer=setTimeout(()=>ctrl.abort(),28000);
-    try{
-      const r=await fetch(ep,{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:'data='+encodeURIComponent(query),signal:ctrl.signal});
-      clearTimeout(timer);
-      if(r.status===429){lastErr=new Error('map service is rate-limiting searches (429)');continue;}
-      if(!r.ok){lastErr=new Error('map service answered HTTP '+r.status);continue;}
-      const j=await r.json();
-      if(!j||!Array.isArray(j.elements))throw new Error('map service sent an unreadable reply');
-      return j.elements;
-    }catch(e){clearTimeout(timer);lastErr=(e&&e.name==='AbortError')?new Error('map service timed out'):e;}
+  for(let attempt=1;attempt<=2;attempt++){
+    if(attempt>1){if(onRetry)onRetry();await new Promise(r=>setTimeout(r,2000));}
+    const winner=new AbortController();
+    try{const els=await Promise.any(OVERPASS_ENDPOINTS.map(ep=>overpassOne(ep,query,winner.signal)));winner.abort();return els;}
+    catch(e){lastErr=(e&&e.errors&&e.errors[0])||e;}
   }
   throw lastErr||new Error('map service did not answer');
 }
@@ -799,15 +814,21 @@ window.runNearbyWaters=async()=>{
   const origin=state.clubOrigin||{label:'Home (Loughton area)',lat:51.645,lon:0.071};
   const radius=state.clubRadius, metres=Math.round(radius*1609.34);
   state.foundStatus='loading';state.foundError=null;state.foundFor=origin.label+'|'+radius;render();
-  const q='[out:json][timeout:25];('+
-    'nwr["leisure"="fishing"](around:'+metres+','+origin.lat+','+origin.lon+');'+
-    'nwr["fishing"~"^(yes|private|permissive)$"](around:'+metres+','+origin.lat+','+origin.lon+');'+
-    'nwr["sport"="fishing"](around:'+metres+','+origin.lat+','+origin.lon+');'+
-    'nwr["natural"="water"]["name"](around:'+metres+','+origin.lat+','+origin.lon+');'+
-    'nwr["waterway"~"^(river|stream|canal)$"]["name"](around:'+metres+','+origin.lat+','+origin.lon+');'+
-    ');out center tags 400;';
+  const cacheKey='waters.'+origin.lat.toFixed(3)+','+origin.lon.toFixed(3)+','+radius;
+  const cached=store.get(cacheKey,null);
+  if(cached&&Date.now()-cached.at<7*24*3600e3){
+    state.foundNearby=cached.rows;state.foundTruncated=cached.truncated;state.foundStatus='done';render();return;
+  }
+  state.foundAttempt=1;
+  const q='[out:json][timeout:15];('+
+    'nw["leisure"="fishing"](around:'+metres+','+origin.lat+','+origin.lon+');'+
+    'nw["fishing"~"^(yes|private|permissive)$"](around:'+metres+','+origin.lat+','+origin.lon+');'+
+    'nw["sport"="fishing"](around:'+metres+','+origin.lat+','+origin.lon+');'+
+    'way["natural"="water"]["name"](around:'+metres+','+origin.lat+','+origin.lon+');'+
+    'way["waterway"~"^(river|canal)$"]["name"](around:'+metres+','+origin.lat+','+origin.lon+');'+
+    ');out center tags 250;';
   try{
-    const els=await overpassFetch(q);
+    const els=await overpassFetch(q,()=>{state.foundAttempt=2;if(state.section==='clubs')render();});
     if(state.foundFor!==origin.label+'|'+radius)return; // superseded by a newer search
     const catalogue=(state.clubs||[]).filter(c=>c.latitude!=null);
     const byName=new Map();
@@ -844,6 +865,7 @@ window.runNearbyWaters=async()=>{
     state.foundTruncated=rows.length>40;
     state.foundNearby=rows.slice(0,40);
     state.foundStatus='done';
+    store.set(cacheKey,{at:Date.now(),rows:state.foundNearby,truncated:state.foundTruncated});
   }catch(e){
     if(state.foundFor!==origin.label+'|'+radius)return;
     state.foundNearby=null;state.foundStatus='error';
@@ -856,7 +878,8 @@ window.searchClubs=async()=>{
   let g=null; try{g=await geocode(q);}catch(e){}
   if(!g){alert('Could not find "'+q+'" — try a town name or full postcode.');return;}
   state.clubOrigin=g;saveAll();
-  runNearbyWaters();
+  await runNearbyWaters();
+  const el=document.getElementById('foundWaters');if(el)el.scrollIntoView({behavior:'smooth',block:'start'});
 };
 window.addFoundVenue=i=>{const p=state.foundNearby[i];if(!p)return;const v={id:uid(),name:p.name,lat:p.lat,lon:p.lon};
   state.venues.push(v);state.venueId=v.id;state.section='today';saveAll();fetchWeather(v).then(render);render();};
@@ -1009,7 +1032,8 @@ function render(){
   $$('.navitem').forEach(n=>{const on=n.dataset.section===state.section;n.classList.toggle('on',on);const h=n.querySelector('.here');if(on&&!h)n.insertAdjacentHTML('beforeend','<span class="here">You are here</span>');if(!on&&h)h.remove();});
 }
 window.goSection=s=>{state.section=s;if(s!=='species')state.speciesDetail=null;if(s!=='clubs')state.clubDetail=null;
-  setDrawer(false);render();window.scrollTo(0,0);};
+  setDrawer(false);render();window.scrollTo(0,0);
+  if(s==='clubs'&&state.foundStatus!=='loading'&&state.foundStatus!=='done')runNearbyWaters();};
 window.openSheetHTML=html=>{$('#sheetPanel').innerHTML='<div class="grab"></div>'+html;$('#sheet').classList.add('open');};
 window.closeSheets=()=>{$('#sheet').classList.remove('open');$$('.pill').forEach(p=>p.classList.remove('open'));};
 window.setDrawer=open=>{$('#drawer').classList.toggle('open',open);const b=$('#burger');b.classList.toggle('open',open);b.setAttribute('aria-expanded',open);};
