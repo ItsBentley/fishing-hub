@@ -145,7 +145,7 @@ let state={
   favourites:store.get('favourites',[]),
   remembered:store.get('remembered',{venue:[],method:[],bait:[]}),
   checklist:store.get('checklist',{}),
-  weather:null, weatherAt:null, weatherErr:null, weatherRefreshing:false, weatherRefreshErr:null,
+  weather:null, weatherAt:null, weatherErr:null, weatherRefreshing:false, weatherRefreshErr:null, compareRows:null, compareKey:null, compareLoading:false,
   clubOrigin:null, clubRadius:store.get('clubRadius',25),
   speciesDetail:null, expandedCatch:null,
   foundNearby:null, foundStatus:'idle', foundError:null, foundFor:null, foundAttempt:1
@@ -772,6 +772,92 @@ function hourlyRow(d){
     '<div class="hourly-row">'+tiles+'</div></section>';
 }
 window.pickStripDay=o=>{state.dayOffset=o;state.section='today';render();};
+/* ---------- Which water fishes best? venue compare (hub section) ---------- */
+async function fetchVenueData(v){
+  const key='wx2.'+v.lat.toFixed(3)+','+v.lon.toFixed(3);
+  const cached=store.get(key,null);
+  if(cached&&Date.now()-cached.at<3600e3)return cached.data;
+  const url='https://api.open-meteo.com/v1/forecast?latitude='+v.lat+'&longitude='+v.lon+
+    '&hourly=temperature_2m,apparent_temperature,precipitation,precipitation_probability,cloud_cover,wind_speed_10m,wind_gusts_10m,wind_direction_10m,pressure_msl,weather_code'+
+    '&daily=sunrise,sunset,weather_code&timezone=Europe%2FLondon&past_days=40&forecast_days=7&wind_speed_unit=mph';
+  const r=await fetch(url,{cache:'no-store'}); if(!r.ok)throw new Error('HTTP '+r.status);
+  const data=await r.json();
+  try{
+    const er=await fetch('https://ensemble-api.open-meteo.com/v1/ensemble?latitude='+v.lat+'&longitude='+v.lon+
+      '&hourly=cloud_cover&models=ukmo_global_ensemble_20km&timezone=Europe%2FLondon&forecast_days=7',{cache:'no-store'});
+    if(er.ok){const e=await er.json(),keys=Object.keys(e.hourly||{}).filter(k=>k.startsWith('cloud_cover'));
+      if(keys.length){data.ensCloud={};
+        e.hourly.time.forEach((t,i)=>{const dd=t.slice(0,10);
+          (data.ensCloud[dd]=data.ensCloud[dd]||[]).push(keys.reduce((a,k)=>a+(e.hourly[k][i]||0),0)/keys.length);});}}
+  }catch(e2){}
+  store.set(key,{at:Date.now(),data});
+  return data;
+}
+function compareKey(){return state.venues.map(v=>v.id).join(',')+'|'+state.species+'|'+state.dayOffset+'|'+(state.weatherAt||0);}
+async function loadVenueCompare(){
+  const key=compareKey();
+  if(state.compareLoading||state.compareKey===key)return;
+  state.compareLoading=true;
+  const savedWeather=state.weather;
+  const rows=[];
+  for(const v of state.venues){
+    try{
+      const data=(v.id===state.venueId&&savedWeather)?savedWeather:await fetchVenueData(v);
+      state.weather=data;
+      const d=dayData(state.dayOffset,state.species);
+      if(!d)throw new Error('no forecast');
+      const sc=scoreDay(d,state.species,state.dayOffset);
+      rows.push({venue:v,score:sc.score,verdict:verdictFor(sc.score)[1].replace(/ —.*/,''),
+        high:Math.round(d.tempMax),water:d.water,rain:d.rainMm,wind:Math.round(d.windMean),
+        best:d.bestWindow.start+'–'+d.bestWindow.end,err:null});
+    }catch(e){
+      rows.push({venue:v,score:null,err:'Weather could not be fetched for this water.'});
+    }
+  }
+  state.weather=savedWeather;
+  rows.sort((a,b)=>(b.score??-1)-(a.score??-1));
+  const ok=rows.filter(r=>r.score!=null);
+  rows.forEach(r=>{
+    if(r.score==null){r.reason=r.err;return;}
+    const bits=[];
+    if(ok.length>1&&r===ok[0])bits.push('Best score of your waters today');
+    if(ok.length>1&&r.water===Math.max(...ok.map(x=>x.water))&&ok.filter(x=>x.water===r.water).length===1)bits.push('warmest water');
+    if(ok.length>1&&r.wind===Math.min(...ok.map(x=>x.wind))&&ok.filter(x=>x.wind===r.wind).length===1)bits.push('lightest wind');
+    if(ok.length>1&&r.rain===Math.min(...ok.map(x=>x.rain))&&ok.filter(x=>x.rain===r.rain).length===1)bits.push('driest');
+    r.reason=(bits.length?bits.join(' · '):r.verdict)+' — best window '+r.best+'.';
+    r.reason=r.reason[0].toUpperCase()+r.reason.slice(1);
+  });
+  state.compareRows=rows;state.compareKey=key;state.compareLoading=false;
+  if(state.section==='today')render();
+}
+function venueCompareHTML(sp){
+  if(state.compareKey!==compareKey()&&!state.compareLoading)loadVenueCompare();
+  const rows=state.compareRows||[];
+  let html=secHead('Which water fishes best?',sp.name+' · '+fmtDate(dayDate(state.dayOffset)).replace(/ \d{4}$/,''));
+  html+='<div class="card compare-card"><div class="card-head">'+kicker('Your venues ranked')+
+    '<span class="chip">'+esc(sp.name)+'</span></div>';
+  if(state.venues.length<2)html+='<p>Add another venue and Bankside will rank your waters against each other here.</p>';
+  if(!rows.length)html+='<p class="sub">Scoring your waters…</p>';
+  html+=rows.map((r,i)=>{
+    const current=r.venue.id===state.venueId;
+    const ring=r.score==null?'<span class="compare-ring none">—</span>'
+      :'<span class="compare-ring" style="--ring:'+bandColour(r.score)+';--frac:'+(r.score/100)+'"><b>'+r.score+'</b></span>';
+    const chips=r.score==null?''
+      :'<span class="chips compare-chips"><span class="chip on">'+esc(r.verdict)+'</span>'+
+       '<span class="chip">High '+r.high+'°</span><span class="chip">Water '+r.water.toFixed(1)+'°</span>'+
+       '<span class="chip">Rain '+r.rain+' mm</span><span class="chip">Wind '+r.wind+' mph</span></span>';
+    return '<button class="compare-row'+(current?' current':'')+'" onclick="selectVenue(\''+r.venue.id+'\')" '+
+      'aria-label="Forecast '+esc(r.venue.name)+(r.score!=null?', score '+r.score:'')+'">'+
+      '<span class="compare-rank">'+(i+1)+'</span>'+ring+
+      '<span class="compare-body"><span class="compare-name">'+esc(r.venue.name)+
+      (current?' <span class="forecasting">FORECASTING THIS ONE</span>':'')+'</span>'+chips+
+      '<span class="compare-reason">'+esc(r.reason||'')+'</span></span>'+
+      '<span class="compare-go" aria-hidden="true">›</span></button>';
+  }).join('');
+  html+='<p class="sub compare-note">Tap a water to make it the forecast location. Each score uses that venue’s own Open-Meteo weather.</p></div>';
+  return html;
+}
+
 function renderToday(){
   const v=venue(), sp=SPECIES[state.species];
   if(!v){
@@ -881,10 +967,7 @@ function renderToday(){
   html+='<div class="card">'+kicker('The day in detail')+
     '<div class="chips"><span class="chip">Temperature · rain · wind</span><span class="chip on">Best window '+d.bestWindow.start+'–'+d.bestWindow.end+'</span></div>'+
     hourGraph(d)+'</div>';
-  if(state.venues.length>1){
-    html+='<div class="card">'+kicker('Your venues · '+sp.name)+'<p>Tap a venue to switch — scores use each venue’s own weather when selected.</p>'+
-    state.venues.map(x=>'<span class="chip venue-chip'+(x.id===v.id?' lime-on':'')+'"><button class="venue-chip-name" onclick="selectVenue(\''+x.id+'\')">'+esc(x.name)+(x.id===v.id?' · '+sc.score:'')+'</button>'+favStarBtn(isFavourite(x.name,x.lat,x.lon,x.id),"toggleVenueFavourite('"+x.id+"','today')",x.name)+'</span>').join(' ')+'</div>';
-  }
+  html+=venueCompareHTML(sp);
   /* 8 checklist, hidden by default like hub */
   html+='<div class="sec-head"><h2>Tackle <span class="last">checklist</span></h2><button class="ghost" onclick="toggleChecklist()">'+(state.showChecklist?'Hide checklist':'Show checklist')+'</button></div>';
   if(state.showChecklist)html+=renderChecklist();
