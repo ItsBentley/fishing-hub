@@ -537,7 +537,7 @@ function dayStrip(){
       '<span class="day-dow">'+dow+'</span>'+
       '<span class="day-date">'+dt.getDate()+' '+dt.toLocaleDateString('en-GB',{month:'short'})+'</span>'+
       miniRing(sc)+
-      (o===0?'<span class="today-tag">Today</span>':'<span class="today-tag ghost-tag" aria-hidden="true">·</span>')+
+      (o===0?'<span class="today-tag">Today</span>':'<span class="today-tag ghost-tag" aria-hidden="true">Today</span>')+
       tileSummary(fmt1(dd.water)+'°',Math.round(dd.cloudMean)+'%',Math.round(dd.windMean)+' mph',
         Math.round(dd.tempMin)+'→'+Math.round(dd.tempMax)+'°',dd.rainMm+' mm')+
       '</button>';
@@ -561,7 +561,7 @@ function hourlyRow(d){
     return '<div class="hour-tile'+(best?' best':'')+'" aria-label="'+esc(label)+'">'+
       '<span class="hour-time">'+h.time+'</span>'+
       '<span class="hour-score" style="color:'+bandColour(sc)+'">'+sc+'</span>'+
-      (best?'<span class="best-tag">Best</span>':'<span class="best-tag ghost-tag" aria-hidden="true">·</span>')+
+      (best?'<span class="best-tag">Best</span>':'<span class="best-tag ghost-tag" aria-hidden="true">Best</span>')+
       tileSummary(fmt1(d.water)+'°',Math.round(h.cloud??0)+'%',Math.round(h.wind??0)+' mph',
         Math.round(h.temp??0)+'°',fmt1(h.precip)+' mm')+
       '</div>';
