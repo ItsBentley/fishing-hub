@@ -223,3 +223,4 @@ a{color:var(--lake-bright)}
 .lane .barv{margin:2px auto 0;width:70%;border-radius:3px 3px 0 0;background:var(--blue)}
 .lane .val{font-size:10px;font-weight:800;color:var(--lake-bright);white-space:nowrap}
 .lane .hr{font-size:10px;font-weight:700;color:var(--dim)}
+label.act{display:inline-flex;align-items:center;min-height:44px;padding:8px 16px;border:1px solid var(--line);border-radius:999px;background:rgba(255,255,255,.05);color:var(--dim);font-family:Barlow;font-size:14px;font-weight:800;letter-spacing:0;text-transform:none;cursor:pointer;margin:6px 0}
