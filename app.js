@@ -83,7 +83,7 @@ const SPECIES={
   season:'Autumn and winter are prime for big perch.',
   id:'Striped flanks, spiky first dorsal with a black spot, red fins.',
   lookalikes:'Ruffe (smaller, no stripes), zander (longer, two separated dorsals).'},
- Pike:{name:'Pike',img:'pike',plateau:[8,18],temp:[0.20,4,2.5,23,2.0],weights:{water:34,light:20,wind:24,air:9,rain:6,season:4,pressure:3},
+ Pike:{name:'Pike',img:'pike',plateau:[8,18],temp:[0.20,4,2.5,23,2.0],weights:{water:34.1,light:20,wind:21.9,air:9,rain:6,season:4,pressure:2,moon:3},
   conditions:'Cool water, wind and ripple help — the one species with catch evidence for high wind.',
   where:'Downwind bank, reed beds, drop-offs and anywhere prey fish gather.',
   depth:'Drop-off and deep water near cover.',
@@ -92,7 +92,7 @@ const SPECIES={
   season:'Autumn and winter — cold water is pike time.',
   id:'Long body, duck-bill snout full of teeth, mottled green flanks.',
   lookalikes:'Zander (glassier eye, two dorsals, smaller teeth at front).'},
- Tench:{name:'Tench',img:'tench',plateau:[18,25],temp:[0.02,14,1.8,30,1.5],weights:{water:50,light:20,wind:11,air:9,rain:6,season:2,pressure:2},
+ Tench:{name:'Tench',img:'tench',plateau:[18,25],temp:[0.02,14,1.8,30,1.5],weights:{water:48.6,light:19.5,wind:9.5,air:8.8,rain:5.8,season:5.8,pressure:2},
   conditions:'Warm water above all — tench barely move in the cold. Dawn is prime.',
   where:'Lily pads, weed beds, margins and silty bays that warm first.',
   depth:'Shallows and margins in warm weather.',
@@ -119,7 +119,7 @@ const SPECIES={
   season:'Summer and autumn; tough in cold, clear water.',
   id:'Two pairs of barbules, torpedo body, underslung mouth, bronze flanks.',
   lookalikes:'Gudgeon (tiny), carp (deeper body, bigger scales).'},
- Zander:{name:'Zander',img:'zander',plateau:[14,24],temp:[0.10,11,2.5,28,1.5],weights:{water:40,light:25,wind:17,air:8,rain:6,season:2,pressure:2},
+ Zander:{name:'Zander',img:'zander',plateau:[14,24],temp:[0.10,11,2.5,28,1.5],weights:{water:38.2,light:25,wind:16.5,air:8.7,rain:5.8,season:3.9,pressure:1.9},
   conditions:'Low light above all — dawn, dusk and coloured water.',
   where:'Drop-offs, deep holes, canal features and anywhere prey fish shoal.',
   depth:'Deep water and drop-off edges, hunting up in the column at dusk.',
@@ -231,7 +231,7 @@ function migrateLegacyClubs(legacy){
 
 /* ---------- weather (Open-Meteo, free, no key) ---------- */
 async function fetchWeather(v,force){
-  const key='wx.'+v.lat.toFixed(3)+','+v.lon.toFixed(3);
+  const key='wx2.'+v.lat.toFixed(3)+','+v.lon.toFixed(3);
   const cached=store.get(key,null);
   if(cached&&!force&&Date.now()-cached.at<3600e3){state.weather=cached.data;state.weatherAt=cached.at;state.weatherErr=null;return;}
   const url='https://api.open-meteo.com/v1/forecast?latitude='+v.lat+'&longitude='+v.lon+
@@ -240,6 +240,15 @@ async function fetchWeather(v,force){
   try{
     const r=await fetch(url); if(!r.ok)throw new Error('HTTP '+r.status);
     const data=await r.json();
+    // hub cloud figure is the UKMO ensemble mean cloud (same as hub); fall back to deterministic if unavailable
+    try{
+      const er=await fetch('https://ensemble-api.open-meteo.com/v1/ensemble?latitude='+v.lat+'&longitude='+v.lon+
+        '&hourly=cloud_cover&models=ukmo_global_ensemble_20km&timezone=Europe%2FLondon&forecast_days=7');
+      if(er.ok){const e=await er.json(),keys=Object.keys(e.hourly||{}).filter(k=>k.startsWith('cloud_cover'));
+        if(keys.length){data.ensCloud={};
+          e.hourly.time.forEach((t,i)=>{const d=t.slice(0,10);
+            (data.ensCloud[d]=data.ensCloud[d]||[]).push(keys.reduce((a,k)=>a+(e.hourly[k][i]||0),0)/keys.length);});}}
+    }catch(e2){}
     state.weather=data;state.weatherAt=Date.now();state.weatherErr=null;
     store.set(key,{at:state.weatherAt,data});
   }catch(e){
@@ -269,27 +278,40 @@ function dayData(off){
       H.time.forEach((t,i)=>{if(t.startsWith(d2)&&H.temperature_2m[i]!=null)ts.push(H.temperature_2m[i]);});
       if(ts.length)means.push(mean(ts));}
     if(!means.length)return null;
-    return Math.round(clamp(mean(means),1,30)*2)/2;
+    return Math.round(clamp(mean(means),2,26)*2)/2;
   };
-  const water=waterFor(off), water3=waterFor(off-3);
+  const water=waterFor(off);
+  // hub trend: mean air temp last 3 days incl. selected day minus prior 3 days, scaled 0.55
+  const dayMeanAir=off2=>{const d2=isoDay(dayDate(off2)),ts=[];
+    H.time.forEach((t,i)=>{if(t.startsWith(d2)&&H.temperature_2m[i]!=null)ts.push(H.temperature_2m[i]);});
+    return ts.length?mean(ts):null;};
+  const m3=[off-2,off-1,off].map(dayMeanAir).filter(x=>x!=null);
+  const p3=[off-5,off-4,off-3].map(dayMeanAir).filter(x=>x!=null);
+  const trendDelta=(m3.length&&p3.length)?(mean(m3)-mean(p3))*0.55:0;
+  const sharpCooling=clamp((-trendDelta-1)/3,0,1);
+  const stability=clamp(1-Math.abs(trendDelta)/2.5,0,1);
+  let antecedentRain=0;
+  for(let k=off-3;k<off;k++){const d2=isoDay(dayDate(k));
+    H.time.forEach((t,i)=>{if(t.startsWith(d2))antecedentRain+=H.precipitation[i]||0;});}
   const history=[]; for(let k=-27;k<=0;k++){const wv=waterFor(k);if(wv!=null)history.push({date:dayDate(k),water:wv});}
-  const session=hours.filter(h=>h.hour>=7&&h.hour<=18);
+  const session=hours.filter(h=>h.hour>=6&&h.hour<20);
   const windMean=mean(session.map(h=>h.wind).filter(x=>x!=null));
-  const gustMax=Math.max(...dayHours.map(h=>h.gust??0));
+  const gustMax=Math.max(...hours.map(h=>h.gust??0));
   const dirs=session.map(h=>h.dir).filter(x=>x!=null);
   const dirMean=dirs.length?Math.atan2(mean(dirs.map(d=>Math.sin(d*Math.PI/180))),mean(dirs.map(d=>Math.cos(d*Math.PI/180))))*180/Math.PI:0;
-  const pressures=dayHours.map(h=>h.pressure).filter(x=>x!=null);
+  const pressures=hours.map(h=>h.pressure).filter(x=>x!=null);
   const pressure=pressures.length?Math.round(mean(pressures)):null;
   // pressure delta vs previous day mean
   const p6=hours.find(h=>h.hour===6),p18=hours.find(h=>h.hour===18);
   const pressureDelta=(p6&&p18&&p6.pressure!=null&&p18.pressure!=null)?+(p18.pressure-p6.pressure).toFixed(1):0;
-  const cloudMean=mean(dayHours.map(h=>h.cloud).filter(x=>x!=null));
-  const rainMm=+dayHours.reduce((a,h)=>a+(h.precip||0),0).toFixed(1);
-  const rainProb=Math.max(0,...dayHours.map(h=>h.prob??0));
+  const cloudMean=(w.ensCloud&&w.ensCloud[date]&&w.ensCloud[date].length)
+    ?mean(w.ensCloud[date]):mean(hours.map(h=>h.cloud).filter(x=>x!=null));
+  const rainMm=+hours.reduce((a,h)=>a+(h.precip||0),0).toFixed(1);
+  const rainProb=Math.max(0,...hours.map(h=>h.prob??0));
   const code=di>=0?w.daily.weather_code[di]:null;
   // best window: best 2h block 05:00-21:00 by light/wind/rain/temp proximity
   let best=null;
-  for(let s=5;s<=19;s++){
+  for(let s=8;s<=14;s++){
     const pair=hours.filter(h=>h.hour===s||h.hour===s+1); if(pair.length<2)continue;
     const t=mean(pair.map(h=>h.temp)), wi=mean(pair.map(h=>h.wind)), cl=mean(pair.map(h=>h.cloud));
     const pr=Math.max(...pair.map(h=>h.prob??0));
@@ -314,7 +336,7 @@ function dayData(off){
   })();
   const nowH=new Date().getHours();
   const current=off===0?(hours.find(h=>h.hour===nowH)||hours[hours.length-1]):null;
-  return{date,hours,dayHours,sunrise,sunset,water,waterTrend:water!=null&&water3!=null?+(water-water3).toFixed(1):0,
+  return{date,hours,dayHours,sunrise,sunset,water,waterTrend:+trendDelta.toFixed(1),trendDelta,sharpCooling,stability,antecedentRain,
     history,tempMax:Math.max(...temps),tempMin:Math.min(...temps),windMean,gustMax,dir:((dirMean%360)+360)%360,
     pressure,pressureDelta,cloudMean,rainMm,rainProb,code,bestWindow:bw,bestWindowNote:bwNote,current,
     feels:current?current.feels:null};
@@ -328,56 +350,91 @@ function moon(date){
   return{name:names[Math.round(age/synodic*8)%8],illum};
 }
 
-/* ---------- score engine (rebalanced 2026-12-23) ---------- */
+/* ---------- score engine (hub formula, rebalanced 2026-12-23) ---------- */
+const SPAWN={general:[17,5,6,.12],Carp:[20,5,7,.38],Roach:[13,4,6,.34],Bream:[17,5,6,.38],
+ Perch:[8.5,3,5,.32],Pike:[8,2,4,.30],Tench:[20,5,7,.36],Chub:[15,5,7,.30],Barbel:[16.5,5,7,.34],Zander:[13,4,6,.34]};
+const TYPICAL_AIR=[6,7,9,12,15,18,21,21,18,14,10,7];
+function dielSub(d,speciesKey){
+  const mins=t=>{const[a,b]=String(t).split(':').map(Number);return a*60+(b||0);};
+  const srM=mins(d.sunrise),ssM=mins(d.sunset),cold=clamp((11-d.water)/6,0,1),quals=[];
+  for(let h=4;h<=23;h++){const m=h*60+30;
+    const dawn=Math.exp(-((m-(srM+30))**2)/(2*90*90)),dusk=Math.exp(-((m-(ssM-30))**2)/(2*90*90));
+    const daylight=logistic((m-srM)/30)*logistic((ssM-m)/30);
+    let q;
+    if(speciesKey==='Zander')q=.30+.65*Math.max(dusk,dawn*.85,(m<srM||m>ssM?1:0)*.8);
+    else if(speciesKey==='Tench')q=d.water>=13?.42+.55*Math.max(dawn,dusk*.75):.45+.35*daylight;
+    else if(speciesKey==='Perch')q=.25+.62*daylight+.13*Math.max(dawn,dusk);
+    else if(speciesKey==='Pike')q=.45+.45*Math.max(dusk,dawn*.9)+.25*cold*daylight;
+    else if(['Carp','Bream','Barbel'].includes(speciesKey))q=.48+.42*Math.max(dawn,dusk)+.22*cold*daylight;
+    else if(speciesKey==='Roach')q=.50+.40*Math.max(dawn,dusk)+.25*cold*daylight;
+    else q=.52+.36*Math.max(dawn,dusk)+.18*cold*daylight;
+    quals.push(clamp(q,0,1));}
+  let best3=0;for(let i=0;i+2<quals.length;i++)best3=Math.max(best3,(quals[i]+quals[i+1]+quals[i+2])/3);
+  const session=quals.slice(2,17).reduce((a,x)=>a+x,0)/15;
+  return .65*best3+.35*session;
+}
 function scoreDay(d,speciesKey,off){off=off==null?state.dayOffset:off;
-  const sp=SPECIES[speciesKey], W=sp.weights;
+  const sp=SPECIES[speciesKey], W=sp.weights, month=dayDate(off).getMonth()+1;
   const[floor,rise,kRise,fall,kFall]=sp.temp;
-  const tempSub=floor+(1-floor)*logistic((d.water-rise)/kRise)*logistic((fall-d.water)/kFall);
-  const waterSub=clamp(tempSub,0,1);
-  // light: cloud curve + dawn/dusk quality
-  const cloudSub=anchor(d.cloudMean??50,[[0,.45],[30,.65],[60,.86],[85,.96],[100,.86]]);
-  const lightSub=clamp(cloudSub,0,1);
-  // wind: session mean anchors x gust penalty
-  let windSub=anchor(d.windMean??8,[[0,.68],[4,.92],[8,1],[12,.94],[16,.78],[22,.5],[30,.25],[40,.1]]);
-  windSub*=anchor(d.gustMax??15,[[10,1],[20,.97],[28,.9],[38,.78],[50,.6],[70,.4]]);
-  windSub=clamp(windSub,0,1);
-  // air & trend
-  const trendSub=anchor(d.waterTrend,[[-3,.25],[-1.5,.45],[-0.5,.62],[0,.72],[0.8,.92],[2,1]]);
-  const airSub=anchor(d.tempMax,[[0,.2],[5,.4],[10,.62],[15,.85],[20,1],[26,.9],[32,.6]]);
-  const airTrendSub=clamp(.55*airSub+.45*trendSub,0,1);
-  // rain
-  let rainSub=anchor(d.rainProb,[[0,.92],[30,.88],[60,.72],[85,.5],[100,.35]]);
-  rainSub*=anchor(d.rainMm,[[0,1],[2,.95],[6,.82],[12,.62],[25,.4]]);
-  if(d.tempMax>=15&&d.rainMm>0&&d.rainMm<=4)rainSub=clamp(rainSub*1.08,0,1); // warm rain bonus
-  rainSub=clamp(rainSub,0,1);
-  // season cosine (peak mid-July general; pike/perch/zander autumn-winter leaning)
-  const doy=Math.floor((dayDate(off)-new Date(dayDate(off).getFullYear(),0,0))/864e5);
-  const peakDay={Pike:300,Perch:290,Zander:300,Tench:190}[speciesKey]||196;
-  const seasonSub=clamp(.5+.5*Math.cos(2*Math.PI*(doy-peakDay)/365),0,1)*.85+.1;
-  // pressure delta (weak)
-  const pressureSub=anchor(d.pressureDelta,[[-14,.22],[-10,.32],[-6,.68],[-3,.88],[-1.5,.80],[0,.60],[.6,.54],[3,.44],[6,.36],[12,.26],[18,.18]]);
-  const subs={water:waterSub,light:lightSub,wind:windSub,air:airTrendSub,rain:rainSub,season:seasonSub,pressure:pressureSub};
+  const tempSub=clamp(floor+(1-floor)*logistic((d.water-rise)/kRise)*logistic((fall-d.water)/kFall),0,1);
+  // light: cloud curve (ensemble mean cloud) + dawn/dusk diel, cold-water damping
+  const cloudFrac=clamp((d.cloudMean??50)/100,0,1);
+  const cloudAnchors=speciesKey==='Zander'?[[0,.22],[.3,.48],[.6,.78],[.85,1],[1,1]]
+    :speciesKey==='Perch'?[[0,.74],[.3,.90],[.55,1],[.8,.76],[1,.60]]
+    :speciesKey==='Pike'?[[0,.42],[.3,.62],[.55,.85],[.8,1],[1,.95]]
+    :[[0,.44],[.3,.64],[.55,.85],[.8,1],[1,.94]];
+  let cloudSub=anchor(cloudFrac,cloudAnchors);
+  if(d.water<8&&speciesKey!=='Zander'&&speciesKey!=='Perch')cloudSub=cloudSub*.55+.66*.45;
+  const lightSub=clamp(.5*cloudSub+.5*dielSub(d,speciesKey),0,1);
+  // wind: session mean (km/h anchors) x gust factor
+  const windAnchors=(speciesKey==='Tench'||speciesKey==='Roach')
+    ?[[0,.55],[5,.72],[8,.88],[15,1],[22,.88],[30,.60],[40,.32],[55,.12]]
+    :speciesKey==='Pike'?[[0,.42],[8,.60],[15,.85],[25,1],[35,.90],[45,.58],[60,.28]]
+    :[[0,.48],[5,.66],[8,.85],[15,1],[25,.92],[32,.66],[40,.38],[55,.15]];
+  const windSub=clamp(anchor((d.windMean??8)*1.60934,windAnchors)*
+    anchor((d.gustMax??15)*1.60934,[[30,1],[45,.93],[55,.84],[70,.66],[90,.45]]),0,1);
+  // air & trend: 3-day trend curve + seasonal tweaks, sharp-cooling/stability
+  const trend=d.trendDelta??0;
+  let airSub=anchor(trend,[[-4,.12],[-2.5,.25],[-1.5,.40],[-.7,.52],[0,.58],[.7,.66],[1.8,.74],[3,.74]]);
+  if(month>=3&&month<=5&&trend>0&&d.water<16)airSub+=.04*clamp(trend/1.5,0,1);
+  if(d.water>=23&&trend>0)airSub-=.08*clamp(trend/1.5,0,1);
+  if(month>=9&&month<=11&&trend<0&&d.water>10)airSub+=(speciesKey==='Tench'?-.05:.04)*clamp(-trend/1.5,0,1);
+  airSub=clamp(airSub-.18*(d.sharpCooling??0)+.06*(d.stability??0),0,1);
+  // rain: amount curve (warmth-scaled) + high-probability penalty + antecedent
+  const warm=clamp((TYPICAL_AIR[month-1]-d.water+4)/8,0,1);
+  let rainSub=anchor(d.rainMm,[[0,.62],[.5,.62+.14*warm],[2,.60+.16*warm],[5,.55],[10,.38],[20,.20],[35,.08]]);
+  rainSub=clamp(rainSub-.18*clamp((d.rainProb-70)/30,0,1),0,1);
+  // season cosine by month
+  const seasonSub=clamp(speciesKey==='Tench'?.50+.22*Math.cos((month-6.5)/12*2*Math.PI)
+    :speciesKey==='Pike'?.62+.10*Math.cos((month-10.5)/12*2*Math.PI)
+    :['Carp','Bream','Barbel'].includes(speciesKey)?.56+.14*Math.cos((month-8.5)/12*2*Math.PI)
+    :.58+.13*Math.cos((month-9.5)/12*2*Math.PI),0,1);
+  // pressure: frontal timing only
+  const pressureSub=clamp(.55-.10*clamp(d.pressureDelta/6,0,1)+.08*clamp(-d.pressureDelta/6,0,1),0,1);
+  const subs={water:tempSub,light:lightSub,wind:windSub,air:airSub,rain:rainSub,season:seasonSub,pressure:pressureSub,
+    moon:moon(dayDate(off)).illum/100};
   const totalW=Object.values(W).reduce((a,b)=>a+b,0);
-  let raw=Object.keys(W).reduce((a,k)=>a+subs[k]*W[k],0)/totalW;
+  let raw=Object.keys(W).reduce((a,k)=>a+(subs[k]??0)*W[k],0)/totalW;
   // gates (separate multipliers)
   const tempGate=.70+.30*tempSub;
-  let spawnGate=1;
-  const month=dayDate(off).getMonth()+1;
-  if(speciesKey==='Carp'&&month>=5&&month<=6&&d.water>=17&&d.water<=22)spawnGate=.85;
-  if(speciesKey==='Tench'&&month>=5&&month<=6&&d.water>=18)spawnGate=.85;
-  if(speciesKey==='Pike'&&month>=2&&month<=3)spawnGate=.88;
-  let oxygenGate=1;
-  if(d.water>=24&&(d.windMean??9)<5&&(d.cloudMean??50)<30)oxygenGate=.85;
-  let safetyGate=1;
-  if((d.gustMax??0)>46)safetyGate=.7; // ~75 km/h
+  const[trig,m0,m1,depth]=SPAWN[speciesKey];
+  const monthWindow=logistic((month-(m0-.5))/.35)*logistic((m1+.5-month)/.35);
+  const spawnGate=1-depth*monthWindow*Math.exp(-((d.water-trig)**2)/(2*1.8*1.8));
+  const oxygenGate=1-.34*clamp(clamp((d.water-23)/3,0,1)*
+    (.45+.55*clamp((12-(d.windMean??8)*1.60934)/8,0,1))*
+    (.55+.45*clamp((.45-cloudFrac)/.35,0,1)),0,1);
+  const safetyGate=1-.22*clamp(((d.gustMax??0)*1.60934-75)/25,0,1);
   const gates=tempGate*spawnGate*oxygenGate*safetyGate;
   raw*=gates;
-  // calibration: logistic to raw .78, smooth stretch to 100 at raw .90
-  let score;
+  // calibration: logistic to raw .78, slope-matched stretch to exactly 100 at raw .90
   const cal=r=>100*logistic(6.0*(r-0.60));
+  let score;
   if(raw<=0.78)score=cal(raw);
-  else{const t=clamp((raw-0.78)/(0.90-0.78),0,1);const smooth=t*t*(3-2*t);score=lerp(cal(0.78),100,smooth);}
+  else{const y0=cal(.78),m0=600*logistic(6*.18)*(1-logistic(6*.18)),t=clamp((raw-.78)/.12,0,1);
+    score=(2*t**3-3*t**2+1)*y0+(t**3-2*t**2+t)*.12*m0+(-2*t**3+3*t**2)*100;}
   score=clamp(Math.round(score),3,100);
+  // forecast uncertainty shrinks the score toward 50, more the further ahead
+  if(off>0)score=clamp(Math.round(50+(score-50)*(1-Math.min(.30,.05*off))),3,100);
   return{score,subs,weights:W,gates,gateParts:{tempGate,spawnGate,oxygenGate,safetyGate},raw};
 }
 function depthZone(d,speciesKey){
@@ -546,7 +603,9 @@ function dayStrip(){
 }
 function hourScore(d,h){
   // Same score engine on this hour's conditions; water stays the day estimate.
-  const hd={water:d.water,waterTrend:d.waterTrend,cloudMean:h.cloud??d.cloudMean,
+  const hd={water:d.water,waterTrend:d.waterTrend,trendDelta:d.trendDelta,sharpCooling:d.sharpCooling,
+    stability:d.stability,antecedentRain:d.antecedentRain,sunrise:d.sunrise,sunset:d.sunset,
+    cloudMean:h.cloud??d.cloudMean,
     windMean:h.wind??d.windMean,gustMax:h.gust??d.gustMax,tempMax:h.temp??d.tempMax,tempMin:h.temp??d.tempMin,
     rainMm:h.precip??0,rainProb:h.prob??0,pressureDelta:d.pressureDelta};
   return scoreDay(hd,state.species,state.dayOffset).score;
@@ -596,7 +655,7 @@ function renderToday(){
   const zone=depthZone(d,state.species);
   const adv=adviceFor(d,state.species,sc);
   const fish=fishability(d);
-  const weekScores=[0,1,2,3,4,5,6].map(o=>{const dd=dayData(o);return dd?scoreDay(dd,state.species).score:null;});
+  const weekScores=[0,1,2,3,4,5,6].map(o=>{const dd=dayData(o);return dd?scoreDay(dd,state.species,o).score:null;});
   const bestDay=weekScores.indexOf(Math.max(...weekScores.filter(x=>x!=null)));
   let html='';
   /* 1 hero answer, unboxed */
@@ -809,9 +868,10 @@ function renderGuide(){
   const w=SPECIES[state.species].weights;
   return secHead('Guide','How the score works')+
   card('Water temperature leads','Water temperature is '+w.water+'% of the '+SPECIES[state.species].name+' score, with a broad species plateau ('+SPECIES[state.species].plateau[0]+'–'+SPECIES[state.species].plateau[1]+'°C). It is estimated from the last five days of air temperature, so it lags the weather like a real lake.')+
-  card('Weights total 100%','Light '+w.light+'%, wind '+w.wind+'%, air & trend '+w.air+'%, rain '+w.rain+'%, season '+w.season+'%, pressure '+w.pressure+'%. Pressure stays tiny because the evidence for it is weak.')+
+  card('Weights total 100%','Light '+w.light+'%, wind '+w.wind+'%, air & trend '+w.air+'%, rain '+w.rain+'%, season '+w.season+'%, pressure '+w.pressure+'%'+(w.moon?', moon '+w.moon+'%':'')+'. Pressure stays tiny because the evidence for it is weak.')+
   card('Gates are multipliers','Temperature suitability, spawning, oxygen and safety multiply the index and are shown separately from the weights — a cold-water gate can hold a score down however good everything else looks.')+
   card('100 is reachable','A near-perfect day scores in the 90s and 100 is a handful of days a year, not never. Bands: under 25 Better to wait · 25–44 Hard going · 45–64 Fair · 65–84 Good day · 85–94 Great day · 95+ Exceptional. Low = hard going, not impossible.')+
+  card('Further ahead, rougher','Forecast uncertainty shrinks the score toward 50 rather than penalising it — the further ahead, the more shrink, so day six is honestly rougher than today.')+
   card('7 days only','The hub only scores the next 7 days. Beyond that the forecast is too uncertain to put a number on, and a fluky good score could have you planning around weather that never arrives.')+
   card('Depth zones','Shallows warm first and fish well on bright, warm days. The drop-off is the safe middle ground. Deep water changes temperature slowest, so it is where fish sit out cold snaps.')+
   card('Best window','The best two hours by light, wind, rain and temperature — usually dawn, dusk, or the warmest part of a cold day. Put your best effort there.')+
@@ -1064,7 +1124,7 @@ function snapshotFor(dateStr,venueName,species){
   if(off<-6||off>6)return null;
   const d=dayData(off); if(!d)return null;
   const key=SPECIES[species]?species:'general';
-  const sc=scoreDay(d,key);
+  const sc=scoreDay(d,key,0);
   return{score:sc.score,water:d.water,trend:d.waterTrend,bestWindow:d.bestWindow.start+' – '+d.bestWindow.end,
     airPeak:Math.round(d.tempMax),wind:Math.round(d.windMean),gust:Math.round(d.gustMax),dir:compass(d.dir),
     pressure:d.pressure,rainMm:d.rainMm,rainProb:d.rainProb,cloud:Math.round(d.cloudMean),
@@ -1204,7 +1264,7 @@ window.closeSheets=()=>{$('#sheet').classList.remove('open');$$('.pill').forEach
 window.setDrawer=open=>{$('#drawer').classList.toggle('open',open);const b=$('#burger');b.classList.toggle('open',open);b.setAttribute('aria-expanded',open);};
 window.openSheet=kind=>{
   if(kind==='day'){
-    const scores=[0,1,2,3,4,5,6].map(o=>{const dd=state.weather?dayData(o):null;return dd?scoreDay(dd,state.species).score:null;});
+    const scores=[0,1,2,3,4,5,6].map(o=>{const dd=state.weather?dayData(o):null;return dd?scoreDay(dd,state.species,o).score:null;});
     openSheetHTML(kicker('Pick a day · '+SPECIES[state.species].name+' score')+
     [0,1,2,3,4,5,6].map(o=>{const d=dayDate(o);
       return '<button class="pickrow'+(o===state.dayOffset?' on':'')+'" onclick="pickDay('+o+')"><span>'+(o===0?'Today ':d.toLocaleDateString('en-GB',{weekday:'short'})+' ')+d.getDate()+(o===state.dayOffset?'<span class="tick"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m4 12.5 5 5L20 6.5"/></svg></span>':'')+'</span><span class="sc">'+(scores[o]??'—')+'</span></button>';}).join('')+
