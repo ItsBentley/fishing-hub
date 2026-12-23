@@ -463,16 +463,16 @@ function renderToday(){
   const peakPct=clamp((d.tempMax+5)/35*100,0,100);
   const pTrend=d.pressureDelta<=-2?'falling':d.pressureDelta>=2?'rising':'steady';
   html+='<div class="equal-cards">';
-  html+='<div class="card window-card">'+kicker('Best window')+'<div class="window-time">'+d.bestWindow.start+' – '+d.bestWindow.end+'</div><p>'+esc(d.bestWindowNote)+'</p></div>';
+  html+='<div class="card window-card">'+kicker('Best window')+'<div class="window-time">'+d.bestWindow.start+' – '+d.bestWindow.end+'</div><p>'+esc(d.bestWindowNote)+'</p><div class="gauge"><div class="bar"><div class="fill" style="left:'+(+d.bestWindow.start.slice(0,2)/24*100)+'%;width:'+(2/24*100)+'%;background:var(--rasp)"></div></div><div class="scale"><span>Dawn '+d.sunrise+'</span><span>Best '+d.bestWindow.start+'–'+d.bestWindow.end+'</span><span>Dusk '+d.sunset+'</span></div></div></div>';
   html+='<div class="card">'+kicker('Water temperature · last 4 weeks')+'<div class="big">'+d.water.toFixed(1)+'<span class="unit"> °C est</span></div>'+
     '<p>'+(trendWord[0].toUpperCase()+trendWord.slice(1))+' · '+(d.waterTrend>0?'+':'')+d.waterTrend.toFixed(1)+'°C vs 3 days ago'+(d.waterTrend<=-0.5?' — cooling water slows the fish down':'')+'</p>'+
     '<p>'+(below>0?below.toFixed(1)+'°C below the '+sp.name.toLowerCase()+' plateau ('+plo+'–'+phi+'°C) — expect slower feeding.':d.water>phi?'Above the '+sp.name.toLowerCase()+' plateau ('+plo+'–'+phi+'°C) — fish early and late.':'Inside the '+sp.name.toLowerCase()+' plateau ('+plo+'–'+phi+'°C) — feeding water.')+'</p>'+
     '<div class="gauge"><div class="bar"><div class="fill" style="left:'+(plo/30*100)+'%;width:'+((phi-plo)/30*100)+'%;background:var(--lime)"></div><div class="mark" style="left:'+(d.water/30*100)+'%"></div></div>'+
     '<div class="scale"><span>0°C</span><span class="mid">'+plo+'–'+phi+'°C plateau</span><span>30°C</span></div>'+
-    '<svg viewBox="0 0 300 76" style="width:100%;height:76px;display:block;margin-top:10px"><polyline points="'+pts+'" fill="none" stroke="#3d9bff" stroke-width="2.5" stroke-linejoin="round"/></svg>'+
+    '<svg viewBox="0 0 300 76" style="width:100%;height:96px;display:block;margin-top:10px"><polyline points="'+pts+'" fill="none" stroke="#3d9bff" stroke-width="2.5" stroke-linejoin="round"/></svg>'+
     '<div class="scale"><span>'+fmtDate(hist[0].date).replace(/ \d{4}$/,'')+'</span><span>last 28 days · ranged '+hMin.toFixed(1)+'–'+hMax.toFixed(1)+'°C</span><span>'+fmtDate(hist[hist.length-1].date).replace(/ \d{4}$/,'')+'</span></div></div></div>';
   html+='<div class="card">'+kicker('Sunrise · Sunset')+'<div class="big">'+d.sunrise+' <span class="unit">→</span> <span style="color:var(--lime)">'+d.sunset+'</span></div>'+
-    '<p>Dawn and dusk are prime times. Moon: '+m.name+', '+m.illum+'% lit.</p></div>';
+    '<p>Dawn and dusk are prime times. Moon: '+m.name+', '+m.illum+'% lit.</p><div class="gauge"><div class="bar"><div class="fill" style="left:'+((+d.sunrise.slice(0,2)+ +d.sunrise.slice(3)/60)/24*100)+'%;width:'+(((+d.sunset.slice(0,2)+ +d.sunset.slice(3)/60)-(+d.sunrise.slice(0,2)+ +d.sunrise.slice(3)/60))/24*100)+'%;background:linear-gradient(90deg,var(--blue),var(--lime))"></div></div><div class="scale"><span>Sunrise '+d.sunrise+'</span><span>Daylight</span><span>Sunset '+d.sunset+'</span></div></div></div>';
   html+='<div class="card">'+kicker('Air temperature')+'<div class="big">'+Math.round(d.tempMin)+'° <span class="unit">→</span> <span style="color:var(--rasp)">'+Math.round(d.tempMax)+'°</span></div>'+
     '<p>'+esc(CODE_WORDS[d.code]||'—')+(d.feels!=null?' · feels like '+Math.round(d.feels)+'° now':'')+' · about '+Math.round(d.cloudMean)+'% cloud</p>'+
     '<div class="gauge"><div class="bar"><div class="fill" style="width:100%;background:linear-gradient(90deg,var(--blue),var(--rasp))"></div><div class="mark" style="left:'+peakPct+'%"></div></div>'+
@@ -480,7 +480,7 @@ function renderToday(){
   html+='</div><div class="equal-cards">';
   html+='<div class="card">'+helpPill(sc.subs.wind)+kicker('Wind · '+compass(d.dir))+
     '<div class="big"><span class="blue">'+Math.round(d.windMean)+'</span><span class="unit"> mph → </span>gusting '+Math.round(d.gustMax)+'</div>'+
-    '<p>Session average from the '+compass(d.dir)+'. Fish the downwind bank — the '+opposite(d.dir)+' shore, where the wind pushes the food.</p>'+
+    '<p>Session average (07:00–18:00) from the '+compass(d.dir)+(d.current?'; right now '+Math.round(d.current.wind)+' mph, gusting '+Math.round(d.current.gust)+' mph':'')+'. Fish the downwind bank — the '+opposite(d.dir)+' shore, where the wind pushes the food.</p>'+
     '<div class="gauge"><div class="bar"><div class="fill" style="width:'+clamp(d.windMean/40*100,0,100)+'%;background:linear-gradient(90deg,var(--blue),var(--lime))"></div><div class="mark" style="left:'+clamp(d.gustMax/40*100,0,100)+'%"></div></div>'+
     '<div class="scale"><span>0 mph</span><span>gusting '+Math.round(d.gustMax)+' mph</span><span>40 mph</span></div></div></div>';
   html+='<div class="card">'+helpPill(sc.subs.rain)+kicker('Rain')+
@@ -494,8 +494,8 @@ function renderToday(){
     '<div class="gauge"><div class="bar"><div class="fill" style="width:'+clamp((d.pressure-960)/80*100,0,100)+'%;background:linear-gradient(90deg,var(--blue),var(--lime))"></div><div class="mark" style="left:'+((1013-960)/80*100)+'%;background:#fff"></div></div>'+
     '<div class="scale"><span>960 hPa</span><span>1013</span><span>1040 hPa</span></div></div></div>';
   html+='<div class="card">'+kicker('Forecast')+
-    (d.current?'<div class="big blue">'+Math.round(d.current.temp)+'°C<span class="unit"> now</span></div><p>Conditions now, modelled for the water and labelled as such. Wind '+Math.round(d.current.wind)+' mph, gusting '+Math.round(d.current.gust)+' mph · pressure '+Math.round(d.current.pressure)+' hPa.</p>':'')+
-    '<p>'+(state.dayOffset<=2?'Confident':'Fairly confident')+' — Open-Meteo model data for '+esc(v.name)+'. Honest uncertainty — never fake precision. Only 7 days are scored; beyond that the forecast is too uncertain to put a number on.</p></div>';
+    (d.current?'<div class="big blue">'+Math.round(d.current.temp)+'°C<span class="unit"> now</span></div><p>Right now, modelled for the water and labelled as such. Wind now '+Math.round(d.current.wind)+' mph, gusting '+Math.round(d.current.gust)+' mph · pressure '+Math.round(d.current.pressure)+' hPa.</p>':'')+
+    '<p>Day as a whole: air '+Math.round(d.tempMin)+'° → '+Math.round(d.tempMax)+'°, session wind average '+Math.round(d.windMean)+' mph, gusting to '+Math.round(d.gustMax)+' mph.</p><p>'+(state.dayOffset<=2?'Confident':'Fairly confident')+' — Open-Meteo model data for '+esc(v.name)+'. Honest uncertainty — never fake precision. Only 7 days are scored; beyond that the forecast is too uncertain to put a number on.</p></div>';
   html+='</div>';
   /* 4 plan */
   html+=secHead('The plan','Dawn, best window, dusk');
