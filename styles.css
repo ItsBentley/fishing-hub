@@ -44,8 +44,10 @@ main.shell{padding-top:8px;padding-bottom:48px;scroll-margin-top:96px;position:r
 #venuePill{margin-left:auto;min-height:44px;padding:8px 14px;font-family:Barlow;font-style:normal;font-weight:700;font-size:13px;letter-spacing:0;text-transform:none;background:rgba(11,34,57,.9);border:1px solid var(--line);max-width:220px;overflow:hidden;text-overflow:ellipsis}
 #venuePill{gap:8px}#venuePill .dot{width:10px;height:10px;border-radius:50%;background:var(--lime);box-shadow:0 0 10px var(--lime);flex:none;display:inline-block}
 @media(max-width:640px){#venuePill{font-size:12px;padding-inline:8px;max-width:38vw}}
-/* weather refresh pill, next to the date pill */
-.refresh-pill{flex:none;gap:6px;padding:10px 14px;font-family:Barlow;font-style:normal;font-weight:700;font-size:13px;letter-spacing:0;text-transform:none;background:rgba(11,34,57,.9);border:1px solid var(--line)}
+/* weather refresh pill — hub position: hero, next to the date/venue pill */
+.hero-pills{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:14px}
+.hero-pills .datechip{margin-top:0}
+.refresh-pill{flex:none;gap:6px;min-height:0;padding:8px 13px;font-family:Barlow;font-style:normal;font-weight:700;font-size:12.5px;letter-spacing:0;text-transform:none;color:#fff;background:rgba(11,34,57,.7);border:1px solid var(--line)}
 .refresh-pill:hover{border-color:var(--lime)}
 .refresh-pill .refresh-icon{flex:none}
 .refresh-pill.is-refreshing{opacity:.75;cursor:wait}
@@ -55,11 +57,7 @@ main.shell{padding-top:8px;padding-bottom:48px;scroll-margin-top:96px;position:r
 @media(max-width:640px){
   #topbar .row{gap:5px}
   .pill{padding:9px 8px}
-  .refresh-pill{padding:9px 10px;font-size:12px;gap:5px}
-  .refresh-pill .refresh-label{display:none} /* icon-only until there's an updated time / error to show */
-  .refresh-pill.has-time .refresh-label,.refresh-pill.is-error .refresh-label{display:inline}
-  .refresh-pill.has-time .refresh-icon{display:none}
-  #venuePill{max-width:30vw}
+  .refresh-pill{padding:8px 11px}
 }
 /* type */
 .eyebrow{font-family:'Barlow Condensed';font-weight:700;font-size:19px;letter-spacing:.34em;text-transform:uppercase;color:var(--dim);margin:10px 0 0}
@@ -276,6 +274,35 @@ figcaption{color:var(--dim);margin-top:7px;font-size:14px}
 .pickrow.on{background:rgba(61,155,255,.18)}
 .pickrow .sc{color:var(--lime);font-size:21px;font-weight:700}
 .pickrow small{color:var(--dim);font-family:Barlow;font-weight:400;font-size:14px;text-transform:none;letter-spacing:0}
+/* venue picker — hub layout */
+.vp-head{display:flex;justify-content:space-between;align-items:flex-start;gap:14px;margin:2px 0 14px}
+.vp-head h2{font-family:'Barlow Condensed';font-style:italic;font-weight:800;font-size:clamp(38px,9vw,52px);line-height:.96;text-transform:uppercase;color:#fff;margin:0}
+.vp-done{flex:none;font-family:'Barlow Condensed';font-weight:800;font-size:18px;letter-spacing:.08em;text-transform:uppercase;color:#14260a;background:linear-gradient(120deg,var(--lime),var(--lime-deep));border:0;border-radius:999px;padding:10px 22px;min-height:44px}
+.vp-now{display:inline-flex;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 14px;border-radius:999px;font-size:13px;font-weight:700;color:#fff;background:rgba(166,227,77,.12);border:1px solid rgba(166,227,77,.55);margin:0 0 18px}
+.vp-now .dot{width:8px;height:8px;border-radius:50%;background:var(--lime);box-shadow:0 0 10px var(--lime);flex:none}
+.vp-now b{font-family:'Barlow Condensed';letter-spacing:.18em;color:var(--lime)}
+.vp-venue{display:flex;align-items:center;gap:8px;width:100%;padding:12px 10px;border-top:1px solid rgba(120,180,240,.18);border-radius:16px}
+.vp-venue.on{background:linear-gradient(90deg,rgba(166,227,77,.12),transparent)}
+.vp-venue-main{flex:1;min-width:0;background:none;border:0;color:var(--text);text-align:left;padding:2px;cursor:pointer;font:inherit}
+.vp-result{cursor:default}
+.vp-venue-name{display:block;font-family:'Barlow Condensed';font-style:italic;font-weight:800;font-size:26px;line-height:1.05;text-transform:uppercase;color:#fff;overflow-wrap:anywhere}
+.vp-coords{display:block;font-size:13.5px;font-weight:600;color:var(--dim);margin-top:3px}
+.vp-location{display:flex;align-items:center;gap:10px;width:100%;margin:14px 0 20px;padding:14px 16px;border-radius:18px;background:rgba(61,155,255,.12);border:1px solid var(--line);color:#fff;font-family:'Barlow Condensed';font-weight:700;font-size:20px;letter-spacing:.05em;text-transform:uppercase;text-align:left;min-height:52px}
+.vp-location:hover{border-color:var(--lake-bright)}
+.vp-location svg{color:var(--lime);flex:none}
+.vp-search{display:flex;gap:10px;align-items:flex-start;margin-bottom:6px}
+.vp-search input{flex:1;min-width:0;margin:0}
+.vp-search .vp-use{flex:none;margin:0;white-space:nowrap}
+.vp-status{font-size:14.5px;font-weight:700;color:var(--lime);margin:12px 0 0}
+.vp-mapwrap{position:relative;margin:0 0 12px;border-radius:20px;overflow:hidden;border:1px solid var(--line)}
+.vp-map{position:relative;height:300px;overflow:hidden;background:#0b2239;touch-action:none;cursor:crosshair}
+.vp-map img{position:absolute;width:256px;height:256px;user-select:none;-webkit-user-drag:none}
+.vp-pin{position:absolute;transform:translate(-50%,-100%);color:var(--rasp);filter:drop-shadow(0 3px 6px rgba(0,0,0,.55));pointer-events:none}
+.vp-pin svg{width:34px;height:34px}
+.vp-map-zoom{position:absolute;right:10px;top:10px;display:grid;gap:6px;z-index:2}
+.vp-map-zoom button{width:40px;height:40px;border-radius:12px;border:1px solid var(--line);background:rgba(5,15,28,.88);color:#fff;font-size:22px;font-weight:800;line-height:1}
+.vp-map-attr{position:absolute;left:8px;bottom:6px;z-index:2;font-size:10.5px;font-weight:600;color:#d9e9f7;background:rgba(5,15,28,.72);padding:2px 7px;border-radius:99px}
+@media(max-width:640px){.vp-venue{flex-wrap:wrap}.vp-venue-main{flex-basis:calc(100% - 52px)}.vp-map{height:260px}.vp-search .vp-use{padding-inline:16px}}
 /* species / clubs / log */
 .speciesgrid{display:grid;grid-template-columns:1fr;gap:20px}
 @media(min-width:640px){.speciesgrid{grid-template-columns:1fr 1fr}}

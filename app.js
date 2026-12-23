@@ -140,6 +140,7 @@ let state={
   dayOffset:0,
   venues:store.get('venues',[]),
   venueId:store.get('venueId',null),
+  spot:store.get('spot',null), /* current unsaved spot (postcode/town, map pin, current location) */
   catches:store.get('catches',[]),
   slings:store.get('slings',[]),
   favourites:store.get('favourites',[]),
@@ -151,8 +152,9 @@ let state={
   foundNearby:null, foundStatus:'idle', foundError:null, foundFor:null, foundAttempt:1
 };
 if(!SPECIES[state.species])state.species='general';
-const venue=()=>state.venues.find(v=>v.id===state.venueId)||null;
-function saveAll(){store.set('species',state.species);store.set('venues',state.venues);store.set('venueId',state.venueId);
+const venue=()=>state.venues.find(v=>v.id===state.venueId)||
+  (state.venueId==='__spot'&&state.spot?{id:'__spot',name:state.spot.name||'Current spot',lat:+state.spot.lat,lon:+state.spot.lon}:null);
+function saveAll(){store.set('species',state.species);store.set('venues',state.venues);store.set('venueId',state.venueId);store.set('spot',state.spot);
   store.set('catches',state.catches);store.set('slings',state.slings);store.set('remembered',state.remembered);
   store.set('checklist',state.checklist);store.set('favourites',state.favourites);
   try{localStorage.removeItem('bankside.clubs');}catch(e){}
@@ -1062,7 +1064,7 @@ function renderToday(){
     '<p class="hero-sub">Water est. '+d.water.toFixed(1)+'°C '+trendWord+' · best window '+d.bestWindow.start+' – '+d.bestWindow.end+'</p>'+
     '<p class="hero-bet">A low score means hard going, not impossible.</p>'+
     '<p class="hero-week">Best of the next 7 for '+esc(sp.name)+': '+(bestDay===0?'today':fmtDate(dayDate(bestDay)))+' ('+weekScores[bestDay]+')</p>'+
-    '<div class="datechip"><span class="dot"></span>'+fmtDate(dayDate(state.dayOffset))+' · '+esc(v.name)+'</div></div>'+
+    '<div class="hero-pills"><div class="datechip"><span class="dot"></span>'+fmtDate(dayDate(state.dayOffset))+' · '+esc(v.name)+'</div>'+refreshPillHTML()+'</div></div>'+
     '<div class="dialwrap"><div class="dial">'+dialSVG(sc.score)+'<div class="centre"><div class="score">'+sc.score+'</div><div class="of">Score / 100</div><div class="verd">'+esc(verd[1].replace(/ —.*/,'').replace(' for a better day',''))+'</div></div></div></div></div>';
   /* 2 ticker */
   html+=ticker(v,sp);
@@ -1633,6 +1635,8 @@ window.importData=input=>{
 /* ---------- shell: drawer, sheets, top bar ---------- */
 const SECTIONS=[['today','Today'],['weigh','Weigh'],['species','Species'],['guide','Guide'],['clubs','Clubs'],['log','Log']];
 const refreshIcon='<svg class="refresh-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>';
+/* Hub position: in the hero, next to the date/venue pill — not the top bar. */
+function refreshPillHTML(){return '<button class="pill refresh-pill" id="refreshPill" type="button" onclick="refreshWeather()" aria-label="Refresh weather" title="Refresh weather"></button>';}
 function renderRefreshPill(){
   const b=$('#refreshPill'); if(!b)return;
   const time=state.weatherAt?new Date(state.weatherAt).toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'}):null;
@@ -1648,7 +1652,7 @@ function renderRefreshPill(){
     b.innerHTML=refreshIcon+'<span class="refresh-label">Retry</span>';
     b.setAttribute('aria-label',state.weatherRefreshErr);b.title=state.weatherRefreshErr;
   }else if(time){
-    b.innerHTML=refreshIcon+'<span class="refresh-label">'+time+'</span>';
+    b.innerHTML=refreshIcon+'<span class="refresh-label">Updated '+time+'</span>';
     b.setAttribute('aria-label','Refresh weather, last updated '+time);b.title='Weather updated '+time+' — tap to refresh';
   }else{
     b.innerHTML=refreshIcon+'<span class="refresh-label">Refresh</span>';
@@ -1667,13 +1671,14 @@ function render(){
   renderTop();
   const main=$('#main');
   main.innerHTML={today:renderToday,weigh:renderWeigh,species:renderSpecies,guide:renderGuide,clubs:renderClubs,log:renderLog}[state.section]();
+  renderRefreshPill(); /* pill lives in the hero now, so fill it after main renders */
   $$('.navitem').forEach(n=>{const on=n.dataset.section===state.section;n.classList.toggle('on',on);const h=n.querySelector('.here');if(on&&!h)n.insertAdjacentHTML('beforeend','<span class="here">You are here</span>');if(!on&&h)h.remove();});
 }
 window.goSection=s=>{state.section=s;if(s!=='species')state.speciesDetail=null;
   setDrawer(false);render();window.scrollTo(0,0);
   if(s==='clubs'&&state.foundStatus!=='loading'&&state.foundStatus!=='done')runNearbyWaters();};
 window.openSheetHTML=html=>{$('#sheetPanel').innerHTML='<div class="grab"></div>'+html;$('#sheet').classList.add('open');};
-window.closeSheets=()=>{$('#sheet').classList.remove('open');$$('.pill').forEach(p=>p.classList.remove('open'));};
+window.closeSheets=()=>{$('#sheet').classList.remove('open');$$('.pill').forEach(p=>p.classList.remove('open'));vp=null;};
 window.setDrawer=open=>{$('#drawer').classList.toggle('open',open);const b=$('#burger');b.classList.toggle('open',open);b.setAttribute('aria-expanded',open);};
 window.openSheet=kind=>{
   if(kind==='day'){
@@ -1689,66 +1694,182 @@ window.openSheet=kind=>{
     SPECIES_KEYS.map(k=>'<button class="pickrow'+(k===state.species?' on':'')+'" onclick="pickSpecies(\''+k+'\')"><span>'+SPECIES[k].name+(k===state.species?'<span class="tick"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m4 12.5 5 5L20 6.5"/></svg></span>':'')+'</span><span class="sc">'+(scores[k]??'—')+'</span></button>').join('')+
     '<p class="sub">General is the default, neutral misty-lake image.</p>');
   }
-  if(kind==='venue'){
-    openSheetHTML(kicker('Venues')+
-    (state.venues.length?state.venues.map(v=>'<div class="pickrow'+(v.id===state.venueId?' on':'')+'"><button class="pickrow" style="padding:0" onclick="selectVenue(\''+v.id+'\')"><span>'+esc(v.name)+(v.id===state.venueId?'<span class="tick"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m4 12.5 5 5L20 6.5"/></svg></span> <small style="color:var(--lime)">selected</small>':'')+'</span></button>'+
-      favStarBtn(isFavourite(v.name,v.lat,v.lon,v.id),"toggleVenueFavourite('"+v.id+"','sheet')",v.name)+
-      '<button class="chip" onclick="renameVenue(\''+v.id+'\')">Rename</button><button class="chip" onclick="deleteVenue(\''+v.id+'\')">Delete</button></div>').join('')
-      :'<p class="sub">No venues yet — clean start. Find your water below.</p>')+
-    '<label>Find a water — lake name, postcode or town</label><input id="venueSearch" placeholder="e.g. Primrose, Loughton, or a postcode">'+
-    '<button class="act blue" onclick="searchVenue()">Search</button>'+
-    '<button class="act lime" onclick="nearMe()">Near me</button><div id="venueResults"></div>'+
-    '<label>+ Add venue manually — name</label><input id="manualName" placeholder="My lake">'+
-    '<div class="grid2"><div><label>Latitude</label><input id="manualLat" inputmode="decimal"></div>'+
-    '<div><label>Longitude</label><input id="manualLon" inputmode="decimal"></div></div>'+
-    '<button class="act" onclick="addManualVenue()">Add venue</button>'+
-    '<p class="sub">Real search, nothing hard-coded. Examples: <a href="#" onclick="addExample(\'Primrose\',51.65715,0.28001);closeSheets();return false">Primrose</a> · <a href="#" onclick="addExample(\'Stollies\',51.6692,0.15735);closeSheets();return false">Stollies</a> (only saved if you tap).</p>');
-  }
+  if(kind==='venue'){ if(!vp)vpInit(); renderVenueSheet(); }
 };
 window.pickDay=o=>{state.dayOffset=o;closeSheets();state.section='today';render();window.scrollTo(0,0);};
 window.pickSpecies=k=>{state.species=k;saveAll();closeSheets();render();};
-window.renameVenue=id=>{const v=state.venues.find(x=>x.id===id);const name=prompt('Rename venue',v.name);
+/* ---------- venue picker (hub layout) ----------
+   WHERE ARE YOU FISHING? + Done, NOW pill, // YOUR VENUES (coords,
+   Rename/Delete, FORECASTING NOW), Use my current location,
+   // ADD A NEW VENUE postcode/town + USE SPOT, Pick on a map pin,
+   SAVE CURRENT SPOT AS A VENUE name + SAVE VENUE. Venues and the
+   current unsaved spot persist in localStorage (state.venues/spot). */
+let vp=null;
+const vpCoords=(lat,lon)=>(+lat).toFixed(4)+', '+(+lon).toFixed(4);
+function vpInit(){const v=venue();
+  vp={spot:v?{name:v.name,lat:+v.lat,lon:+v.lon}:null,query:'',name:'',status:'',busy:false,
+      results:null,mapOpen:false,zoom:13,centre:v?{lat:+v.lat,lon:+v.lon}:{lat:52.5,lon:-1.5}};}
+window.vpQuery=v=>{if(vp)vp.query=v;};
+window.vpName=v=>{if(vp)vp.name=v;};
+const vpCrosshair='<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="1.6" fill="currentColor"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>';
+const vpPinIcon='<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-7-5.5-7-11a7 7 0 0 1 14 0c0 5.5-7 11-7 11z"/><circle cx="12" cy="10" r="2.6"/></svg>';
+function renderVenueSheet(){
+  if(!vp)vpInit();
+  const v=venue();
+  let html='<div class="vp-head"><h2>Where are you<br>fishing?</h2>'+
+    '<button class="vp-done" onclick="closeSheets()">Done</button></div>';
+  html+='<div class="vp-now"><span class="dot"></span><b>NOW</b><span>'+
+    (v?esc(v.name)+' · '+vpCoords(v.lat,v.lon):'No venue yet')+'</span></div>';
+  html+=kicker('Your venues');
+  html+=state.venues.length?state.venues.map(x=>{const cur=x.id===state.venueId;
+    return '<div class="vp-venue'+(cur?' on':'')+'">'+
+      '<button class="vp-venue-main" onclick="selectVenueInPicker(\''+x.id+'\')" aria-label="Forecast '+esc(x.name)+'">'+
+      '<span class="vp-venue-name">'+esc(x.name)+(cur?' <span class="forecasting">FORECASTING NOW</span>':'')+'</span>'+
+      '<span class="vp-coords">'+vpCoords(x.lat,x.lon)+'</span></button>'+
+      favStarBtn(isFavourite(x.name,x.lat,x.lon,x.id),"toggleVenueFavourite('"+x.id+"','sheet')",x.name)+
+      '<button class="chip" onclick="renameVenue(\''+x.id+'\')">Rename</button>'+
+      '<button class="chip" onclick="deleteVenue(\''+x.id+'\')">Delete</button></div>';}).join('')
+    :'<p class="sub">No saved venues yet — use a spot below, then save it.</p>';
+  html+='<button class="vp-location" onclick="useCurrentLocation()">'+vpCrosshair+'Use my current location</button>';
+  html+=kicker('Add a new venue');
+  html+='<div class="vp-search"><input id="venueSearch" placeholder="Postcode or town" value="'+esc(vp.query)+
+    '" oninput="vpQuery(this.value)" onkeydown="if(event.key===\'Enter\')useSpotSearch()">'+
+    '<button class="act blue vp-use" onclick="useSpotSearch()"'+(vp.busy?' disabled':'')+'>'+(vp.busy?'Finding…':'Use spot')+'</button></div>';
+  if(vp.results&&vp.results.length)
+    html+=vp.results.map((r,i)=>'<div class="vp-venue"><span class="vp-venue-main vp-result">'+
+      '<span class="vp-venue-name">'+esc(r.name)+'</span>'+
+      '<span class="vp-coords">'+esc(r.label||'')+(r.label?' · ':'')+vpCoords(r.lat,r.lon)+'</span></span>'+
+      '<button class="chip" onclick="useSpotResult('+i+')">Use spot</button></div>').join('');
+  html+='<button class="vp-location" onclick="toggleVpMap()">'+vpPinIcon+'Pick on a map</button>';
+  if(vp.mapOpen){
+    html+='<div class="vp-mapwrap"><div class="vp-map" id="vpMap" role="application" aria-label="Map — tap to drop a pin, drag to move"></div>'+
+      '<div class="vp-map-zoom"><button onclick="vpZoom(1)" aria-label="Zoom in">+</button>'+
+      '<button onclick="vpZoom(-1)" aria-label="Zoom out">−</button></div>'+
+      '<div class="vp-map-attr">© OpenStreetMap contributors</div></div>';
+    html+=vp.spot?'<p class="sub">Pin: '+vpCoords(vp.spot.lat,vp.spot.lon)+'</p>'+
+      '<button class="act blue" onclick="useVpPin()">Use this pin</button>'
+      :'<p class="sub">Tap the map to drop a pin.</p>';
+  }
+  html+=kicker('Save current spot as a venue');
+  html+=vp.spot?'<p class="sub">Current spot: '+esc(vp.spot.name||'Spot')+' · '+vpCoords(vp.spot.lat,vp.spot.lon)+'</p>'
+    :'<p class="sub">Pick a spot above first — postcode, town, map pin or your current location.</p>';
+  html+='<div class="vp-search"><input id="vpSaveName" placeholder="Venue name" value="'+esc(vp.name)+
+    '" oninput="vpName(this.value)" onkeydown="if(event.key===\'Enter\')saveCurrentSpot()">'+
+    '<button class="act vp-use" onclick="saveCurrentSpot()">Save venue</button></div>';
+  if(vp.status)html+='<p class="vp-status" role="status">'+esc(vp.status)+'</p>';
+  openSheetHTML(html);
+  if(vp.mapOpen)drawVpMap();
+}
+function vpSetCurrentSpot(name,lat,lon){
+  vp.spot={name:name||'Current spot',lat:+lat,lon:+lon};
+  vp.centre={lat:+lat,lon:+lon};
+  if(!vp.name&&name&&name!=='Current location'&&name!=='Map pin')vp.name=name;
+  state.spot={name:name||'Current spot',lat:+lat,lon:+lon};
+  state.venueId='__spot';
+  vp.status='Forecasting '+(name||'this spot')+' · '+vpCoords(lat,lon);
+  saveAll();render();renderVenueSheet();
+  const v=venue();if(v)fetchWeather(v).then(render);
+}
+window.selectVenueInPicker=id=>{state.venueId=id;const v=venue();
+  if(v){vp.spot={name:v.name,lat:+v.lat,lon:+v.lon};vp.centre={lat:+v.lat,lon:+v.lon};
+    vp.status='Forecasting '+v.name+' · '+vpCoords(v.lat,v.lon);}
+  saveAll();render();renderVenueSheet();
+  if(v)fetchWeather(v).then(render);};
+window.useCurrentLocation=()=>{
+  if(!navigator.geolocation){vp.status='Location is not available in this browser.';renderVenueSheet();return;}
+  vp.busy=true;vp.status='Finding your location…';renderVenueSheet();
+  navigator.geolocation.getCurrentPosition(pos=>{vp.busy=false;
+    vpSetCurrentSpot('Current location',+pos.coords.latitude.toFixed(5),+pos.coords.longitude.toFixed(5));},
+    ()=>{vp.busy=false;vp.status='Location permission was not granted.';renderVenueSheet();},
+    {timeout:10000});};
+window.nearMe=window.useCurrentLocation;
+window.useSpotSearch=async()=>{
+  const q=(vp.query||'').trim();
+  if(!q){vp.status='Type a postcode or town first.';renderVenueSheet();return;}
+  vp.busy=true;vp.results=null;vp.status='Finding '+q+'…';renderVenueSheet();
+  try{
+    const g=await geocode(q);vp.busy=false;
+    if(!g){vp.status='No match for '+q+' — try a town or full postcode.';renderVenueSheet();return;}
+    if(g.all&&g.all.length>1){
+      vp.results=g.all.slice(0,6).map(r=>({name:r.name||g.label,lat:r.latitude??r.lat,lon:r.longitude??r.lon,
+        label:[r.admin2,r.admin1].filter(Boolean).join(', ')}));
+      vp.status='Pick the right '+q+':';renderVenueSheet();return;
+    }
+    vpSetCurrentSpot(g.label,g.lat,g.lon);
+  }catch(e){vp.busy=false;vp.status='Search failed — check your connection and try again.';renderVenueSheet();}
+};
+window.searchVenue=window.useSpotSearch;
+window.searchVenueRefresh=()=>{if(vp)renderVenueSheet();};
+window.useSpotResult=i=>{const r=vp.results&&vp.results[i];if(!r)return;
+  vp.results=null;vpSetCurrentSpot(r.name+(r.label?', '+r.label:''),r.lat,r.lon);};
+window.addFoundVenuePlace=window.useSpotResult;
+window.toggleVpMap=()=>{vp.mapOpen=!vp.mapOpen;
+  if(vp.mapOpen&&vp.spot)vp.centre={lat:vp.spot.lat,lon:vp.spot.lon};
+  renderVenueSheet();};
+window.vpZoom=d=>{vp.zoom=Math.max(5,Math.min(18,vp.zoom+d));drawVpMap();};
+window.useVpPin=()=>{if(vp.spot)vpSetCurrentSpot(
+  vp.spot.name&&vp.spot.name!=='Map pin'?vp.spot.name:'Map pin',vp.spot.lat,vp.spot.lon);};
+window.saveCurrentSpot=()=>{
+  if(!vp.spot){vp.status='Pick a spot first, then save it as a venue.';renderVenueSheet();return;}
+  const name=(vp.name||'').trim();
+  if(!name){vp.status='Give the venue a name first.';renderVenueSheet();
+    const el=$('#vpSaveName');if(el)el.focus();return;}
+  const v=addVenueDedupe(name,vp.spot.lat,vp.spot.lon);
+  vp.spot={name:v.name,lat:+v.lat,lon:+v.lon};
+  vp.status='Saved '+v.name+' — forecasting it now.';
+  saveAll();render();renderVenueSheet();fetchWeather(v).then(render);};
+window.renameVenue=id=>{const v=state.venues.find(x=>x.id===id);if(!v)return;
+  const name=prompt('Rename venue',v.name);
   if(name&&name.trim()){const f=findFavourite(v.name,v.lat,v.lon,v.id);v.name=name.trim();
-    if(f){f.name=v.name;f.venueId=v.id;}saveAll();openSheet('venue');render();}};
+    if(f){f.name=v.name;f.venueId=v.id;}
+    if(vp&&vp.spot&&vpCoords(vp.spot.lat,vp.spot.lon)===vpCoords(v.lat,v.lon))vp.spot.name=v.name;
+    saveAll();renderVenueSheet();render();}};
 window.deleteVenue=id=>{if(!confirm('Delete this venue? Catches keep their venue name.'))return;
   state.venues=state.venues.filter(v=>v.id!==id);
-  state.favourites.forEach(f=>{if(f.venueId===id)f.venueId=null;}); // favourite water stays starred
+  state.favourites.forEach(f=>{if(f.venueId===id)f.venueId=null;});
   if(state.venueId===id)state.venueId=state.venues[0]?state.venues[0].id:null;
-  saveAll();const v=venue();if(v)fetchWeather(v).then(render);openSheet('venue');render();};
-window.searchVenue=async()=>{
-  const q=$('#venueSearch').value.trim();if(!q)return;
-  $('#venueResults').innerHTML='<p class="sub">Searching…</p>';
-  const g=await geocode(q);
-  if(!g){$('#venueResults').innerHTML='<p class="sub">No match — try a town or full postcode, or add manually below.</p>';return;}
-  const results=g.all&&g.all.length?g.all:[g];
-  window._venueResults=results.map(r=>({name:r.name||g.label,lat:r.latitude??r.lat,lon:r.longitude??r.lon,
-    label:[r.admin2,r.admin1].filter(Boolean).join(', ')}));
-  searchVenueRefresh();
-};
-window.searchVenueRefresh=()=>{
-  const el=$('#venueResults');if(!el||!window._venueResults)return;
-  el.innerHTML=window._venueResults.map((r,i)=>
-    '<div class="pickrow"><button class="pickrow" style="padding:0" onclick="addFoundVenuePlace('+i+')"><span>'+esc(r.name)+' <small>'+esc(r.label||'')+'</small></span></button>'+
-    favStarBtn(isFavourite(r.name,r.lat,r.lon,null),'toggleVenueResultFavourite('+i+')',r.name)+
-    '<span class="sc">+ Add</span></div>').join('');
-};
-window.addFoundVenuePlace=i=>{const r=window._venueResults[i];
-  const name=prompt('Venue name',r.name);if(!name)return;
-  const v=addVenueDedupe(name.trim(),r.lat,r.lon);
-  saveAll();closeSheets();fetchWeather(v).then(render);render();};
-window.nearMe=()=>{
-  if(!navigator.geolocation)return alert('Location is not available in this browser.');
-  navigator.geolocation.getCurrentPosition(pos=>{
-    const name=prompt('Name this venue','Current location');if(!name)return;
-    const v={id:uid(),name:name.trim(),lat:+pos.coords.latitude.toFixed(5),lon:+pos.coords.longitude.toFixed(5)};
-    state.venues.push(v);state.venueId=v.id;saveAll();closeSheets();fetchWeather(v).then(render);render();
-  },()=>alert('Location permission was not granted.'));
-};
-window.addManualVenue=()=>{
-  const name=$('#manualName').value.trim(),lat=parseFloat($('#manualLat').value),lon=parseFloat($('#manualLon').value);
-  if(!name||isNaN(lat)||isNaN(lon))return alert('Give the venue a name, latitude and longitude.');
-  const v={id:uid(),name,lat,lon};state.venues.push(v);state.venueId=v.id;saveAll();closeSheets();fetchWeather(v).then(render);render();
-};
+  saveAll();const v=venue();
+  if(vp)vp.spot=v?{name:v.name,lat:+v.lat,lon:+v.lon}:null;
+  renderVenueSheet();render();if(v)fetchWeather(v).then(render);};
+/* Map pin picker: OpenStreetMap tiles, tap to drop pin, drag to pan. */
+function vpProject(lat,lon,z){const s=256*Math.pow(2,z);
+  const sin=Math.sin(Math.max(-85,Math.min(85,lat))*Math.PI/180);
+  return{x:(lon+180)/360*s,y:(0.5-Math.log((1+sin)/(1-sin))/(4*Math.PI))*s};}
+function vpUnproject(x,y,z){const s=256*Math.pow(2,z);
+  const n=Math.PI-2*Math.PI*y/s;
+  return{lat:180/Math.PI*Math.atan(0.5*(Math.exp(n)-Math.exp(-n))),lon:x/s*360-180};}
+function drawVpMap(){
+  const el=$('#vpMap');if(!el||!vp)return;
+  const w=el.clientWidth||320,h=el.clientHeight||280,z=vp.zoom;
+  const c=vpProject(vp.centre.lat,vp.centre.lon,z),max=Math.pow(2,z);
+  let html='';
+  const x0=Math.floor((c.x-w/2)/256),x1=Math.floor((c.x+w/2)/256);
+  const y0=Math.floor((c.y-h/2)/256),y1=Math.floor((c.y+h/2)/256);
+  for(let tx=x0;tx<=x1;tx++)for(let ty=y0;ty<=y1;ty++){
+    if(ty<0||ty>=max)continue;
+    const wx=((tx%max)+max)%max;
+    html+='<img alt="" draggable="false" src="https://tile.openstreetmap.org/'+z+'/'+wx+'/'+ty+'.png" style="left:'+
+      Math.round(tx*256-(c.x-w/2))+'px;top:'+Math.round(ty*256-(c.y-h/2))+'px">';
+  }
+  if(vp.spot){const p=vpProject(vp.spot.lat,vp.spot.lon,z);
+    html+='<div class="vp-pin" style="left:'+Math.round(p.x-(c.x-w/2))+'px;top:'+Math.round(p.y-(c.y-h/2))+'px">'+vpPinIcon+'</div>';}
+  el.innerHTML=html;
+  let drag=null;
+  el.onpointerdown=e=>{drag={x:e.clientX,y:e.clientY,cx:c.x,cy:c.y,moved:false};
+    try{el.setPointerCapture(e.pointerId);}catch(err){}};
+  el.onpointermove=e=>{if(!drag)return;
+    const dx=e.clientX-drag.x,dy=e.clientY-drag.y;
+    if(Math.abs(dx)+Math.abs(dy)>6)drag.moved=true;
+    if(drag.moved){vp.centre=vpUnproject(drag.cx-dx,drag.cy-dy,z);drawVpMap();}};
+  el.onpointerup=e=>{if(!drag)return;const wasDrag=drag.moved;drag=null;
+    if(wasDrag)return;
+    const r=el.getBoundingClientRect();
+    const pt=vpUnproject(c.x+(e.clientX-r.left-w/2),c.y+(e.clientY-r.top-h/2),z);
+    vp.spot={name:'Map pin',lat:+pt.lat.toFixed(5),lon:+pt.lon.toFixed(5)};
+    vp.status='Pin dropped · '+vpCoords(vp.spot.lat,vp.spot.lon)+' — use this pin, or save it as a venue below.';
+    renderVenueSheet();};
+  el.onpointercancel=()=>{drag=null;};
+}
 
 /* ---------- boot ---------- */
 document.addEventListener('DOMContentLoaded',async()=>{
@@ -1758,7 +1879,6 @@ document.addEventListener('DOMContentLoaded',async()=>{
   document.addEventListener('keydown',e=>{if(e.key==='Escape'){setDrawer(false);closeSheets();}});
   $('#sheetScrim').onclick=closeSheets;
   $('#dayPill').onclick=e=>{$$('.pill').forEach(p=>p.classList.remove('open'));e.currentTarget.classList.add('open');openSheet('day');};
-  $('#refreshPill').onclick=()=>refreshWeather();
   $('#speciesPill').onclick=e=>{$$('.pill').forEach(p=>p.classList.remove('open'));e.currentTarget.classList.add('open');openSheet('species');};
   $('#venuePill').onclick=e=>{$$('.pill').forEach(p=>p.classList.remove('open'));e.currentTarget.classList.add('open');openSheet('venue');};
   $$('.navitem').forEach(n=>n.onclick=()=>goSection(n.dataset.section));
