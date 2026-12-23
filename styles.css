@@ -272,3 +272,36 @@ h1.headline{font-size:clamp(42px,10vw,64px);text-wrap:balance}.hero-sub{font-siz
 .venue-chip .fav-star{width:30px;height:30px;border:0;background:none;margin:0}
 .venue-chip.lime-on .fav-star{color:#14260a}
 .venue-chip.lime-on .fav-star.on{color:#14260a}
+
+/* day strip (mini rings) + hourly row (A stacked) — even padding all round */
+.strip-card{background:linear-gradient(155deg,#0e2a47,#0b2239 60%);border:1px solid rgba(120,180,240,.22);border-radius:26px;padding:14px;margin:14px 0;box-shadow:0 16px 40px rgba(0,0,0,.30)}
+.day-strip{display:grid;grid-template-columns:repeat(7,1fr);gap:8px}
+.day-tile{display:flex;flex-direction:column;align-items:center;gap:3px;padding:12px 6px;margin:0;border-radius:18px;background:rgba(5,15,28,.45);border:1px solid rgba(120,180,240,.20);color:var(--text);font:inherit;cursor:pointer;min-width:0;transition:border-color .15s,background .15s}
+.day-tile:hover{border-color:var(--lake-bright)}
+.day-tile.sel{border-color:var(--rasp);background:rgba(255,77,126,.14);box-shadow:0 0 0 1px var(--rasp) inset}
+.day-dow{font-family:'Barlow Condensed';font-weight:700;font-size:15px;letter-spacing:.14em;text-transform:uppercase;color:#fff;line-height:1}
+.day-date{font-size:11.5px;font-weight:600;color:var(--dim);line-height:1.1}
+.mini-ring{position:relative;width:52px;height:52px;display:block;margin:4px 0 2px}
+.mini-ring svg{width:52px;height:52px;display:block}
+.mini-ring b{position:absolute;inset:0;display:grid;place-items:center;font-family:'Barlow Condensed';font-style:italic;font-weight:800;font-size:21px;line-height:1}
+.today-tag{font-family:'Barlow Condensed';font-weight:700;font-size:10px;letter-spacing:.16em;text-transform:uppercase;color:#14260a;background:var(--lime);border-radius:999px;padding:2px 8px;line-height:1.25}
+.ghost-tag{background:none;color:transparent}
+.tile-summary{display:flex;flex-direction:column;gap:2px;margin-top:6px;width:100%}
+.sum-row{display:flex;align-items:center;justify-content:center;gap:5px;font-size:11.5px;font-weight:700;color:var(--dim);line-height:1.35;white-space:nowrap}
+.sum-row svg{flex:none;color:var(--lake-bright)}
+.hourly-head{display:flex;align-items:baseline;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.hourly-head .kicker{margin:0 0 10px}
+.hourly-best{font-family:'Barlow Condensed';font-weight:700;font-size:14px;letter-spacing:.12em;text-transform:uppercase;color:var(--lime)}
+.hourly-row{display:grid;grid-template-columns:repeat(5,1fr);gap:8px}
+@media(min-width:1024px){.hourly-row{grid-template-columns:repeat(15,1fr);gap:6px}}
+.hour-tile{display:flex;flex-direction:column;align-items:center;gap:2px;padding:10px 4px;border-radius:14px;background:rgba(5,15,28,.45);border:1px solid rgba(120,180,240,.20);min-width:0}
+.hour-tile.best{border-color:var(--lime);box-shadow:0 0 0 1px var(--lime) inset;background:rgba(166,227,77,.10)}
+.hour-time{font-family:'Barlow Condensed';font-weight:700;font-size:15px;letter-spacing:.08em;color:#fff;line-height:1}
+.hour-score{font-family:'Barlow Condensed';font-style:italic;font-weight:800;font-size:30px;line-height:1.05}
+.best-tag{font-family:'Barlow Condensed';font-weight:700;font-size:10px;letter-spacing:.16em;text-transform:uppercase;color:#14260a;background:var(--lime);border-radius:999px;padding:2px 8px;line-height:1.25}
+.hour-tile .sum-row{font-size:10.5px;gap:4px}
+@media(max-width:640px){
+  .strip-card{padding:12px}
+  .day-strip{grid-template-columns:repeat(4,1fr)}
+  .hourly-row{grid-template-columns:repeat(5,1fr)}
+}

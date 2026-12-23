@@ -9,7 +9,11 @@ const ICONS={
  trophy:'<path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0V4z"/><path d="M7 6H4.5A1.5 1.5 0 0 0 3 7.5C3 9.4 4.3 10.7 7 10.7M17 6h2.5A1.5 1.5 0 0 1 21 7.5c0 1.9-1.3 3.2-4 3.2"/>',
  scales:'<path d="M12 3v3M5 21h14M12 6l-6 0M12 6l6 0"/><path d="M6 6l-2.5 6a3.5 3.5 0 0 0 5 0L6 6zM18 6l-2.5 6a3.5 3.5 0 0 0 5 0L18 6z"/>',
  chevron:'<path d="m6 9 6 6 6-6"/>',
- crosshair:'<circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="1.5" fill="currentColor" stroke="none"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/>'
+ crosshair:'<circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="1.5" fill="currentColor" stroke="none"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/>',
+ cloud:'<path d="M7 18h9.5a4 4 0 0 0 .8-7.9A5.5 5.5 0 0 0 6.6 8.6 4.5 4.5 0 0 0 7 18z"/>',
+ rain:'<path d="M7 14h9.5a4 4 0 0 0 .8-7.9A5.5 5.5 0 0 0 6.6 4.6 4.5 4.5 0 0 0 7 14z"/><path d="M8 17.5l-1 2.5M12.5 17.5l-1 2.5M17 17.5l-1 2.5"/>',
+ thermo:'<path d="M10 4a2 2 0 0 1 4 0v9.3a4.5 4.5 0 1 1-4 0z"/><circle cx="12" cy="17.5" r="1.6" fill="currentColor" stroke="none"/>',
+ droplet:'<path d="M12 3.5s6 6.4 6 10.4a6 6 0 0 1-12 0C6 9.9 12 3.5 12 3.5z"/>'
 };
 const icon=(name,size,sw)=>'<svg width="'+size+'" height="'+size+'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="'+(sw||2)+'" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+ICONS[name]+'</svg>';
 
@@ -325,7 +329,7 @@ function moon(date){
 }
 
 /* ---------- score engine (rebalanced 2026-12-23) ---------- */
-function scoreDay(d,speciesKey){
+function scoreDay(d,speciesKey,off){off=off==null?state.dayOffset:off;
   const sp=SPECIES[speciesKey], W=sp.weights;
   const[floor,rise,kRise,fall,kFall]=sp.temp;
   const tempSub=floor+(1-floor)*logistic((d.water-rise)/kRise)*logistic((fall-d.water)/kFall);
@@ -347,7 +351,7 @@ function scoreDay(d,speciesKey){
   if(d.tempMax>=15&&d.rainMm>0&&d.rainMm<=4)rainSub=clamp(rainSub*1.08,0,1); // warm rain bonus
   rainSub=clamp(rainSub,0,1);
   // season cosine (peak mid-July general; pike/perch/zander autumn-winter leaning)
-  const doy=Math.floor((dayDate(state.dayOffset)-new Date(dayDate(state.dayOffset).getFullYear(),0,0))/864e5);
+  const doy=Math.floor((dayDate(off)-new Date(dayDate(off).getFullYear(),0,0))/864e5);
   const peakDay={Pike:300,Perch:290,Zander:300,Tench:190}[speciesKey]||196;
   const seasonSub=clamp(.5+.5*Math.cos(2*Math.PI*(doy-peakDay)/365),0,1)*.85+.1;
   // pressure delta (weak)
@@ -358,7 +362,7 @@ function scoreDay(d,speciesKey){
   // gates (separate multipliers)
   const tempGate=.70+.30*tempSub;
   let spawnGate=1;
-  const month=dayDate(state.dayOffset).getMonth()+1;
+  const month=dayDate(off).getMonth()+1;
   if(speciesKey==='Carp'&&month>=5&&month<=6&&d.water>=17&&d.water<=22)spawnGate=.85;
   if(speciesKey==='Tench'&&month>=5&&month<=6&&d.water>=18)spawnGate=.85;
   if(speciesKey==='Pike'&&month>=2&&month<=3)spawnGate=.88;
@@ -494,6 +498,80 @@ function secHead(title,sub){
   const t=title.replace(/(\S+)$/,'<span class="last">$1</span>');
   return '<div class="sec-head"><h2>'+t+'</h2>'+(sub?'<span class="sec-sub">'+esc(sub)+'</span>':'')+'</div>';
 }
+/* ---------- day strip (mini rings) + hourly row (A stacked) ----------
+   Picked design: full-width 7-day mini-ring strip between ticker and tiles,
+   hourly rectangle tiles below. Every tile summary is exactly, in order:
+   water temp, light/cloud, wind, air temp, rain. Real Open-Meteo data. */
+const bandColour=s=>s>=65?'var(--lime)':s>=45?'var(--blue)':s>=25?'#ffb400':'var(--rasp)';
+const bandHex=s=>s>=65?'#a6e34d':s>=45?'#3d9bff':s>=25?'#ffb400':'#ff4d7e';
+function miniRing(score){
+  const r=21,c=2*Math.PI*r,frac=clamp(score,0,100)/100;
+  return '<span class="mini-ring"><svg viewBox="0 0 52 52" aria-hidden="true">'+
+    '<circle cx="26" cy="26" r="'+r+'" fill="none" stroke="rgba(120,180,240,.18)" stroke-width="5"/>'+
+    '<circle cx="26" cy="26" r="'+r+'" fill="none" stroke="'+bandHex(score)+'" stroke-width="5" stroke-linecap="round" '+
+    'stroke-dasharray="'+c.toFixed(1)+'" stroke-dashoffset="'+(c*(1-frac)).toFixed(1)+'" transform="rotate(-90 26 26)"/></svg>'+
+    '<b style="color:'+bandColour(score)+'">'+score+'</b></span>';
+}
+const sumRow=(ic,val,label)=>'<span class="sum-row" title="'+label+'">'+icon(ic,13,2.2)+'<span>'+val+'</span></span>';
+function tileSummary(water,cloud,wind,air,rain){
+  return '<span class="tile-summary">'+
+    sumRow('droplet',water,'Water temperature')+
+    sumRow('cloud',cloud,'Light / cloud')+
+    sumRow('wind',wind,'Wind')+
+    sumRow('thermo',air,'Air temperature')+
+    sumRow('rain',rain,'Rain')+'</span>';
+}
+const fmt1=x=>x==null||isNaN(x)?'—':(+x).toFixed(1);
+function dayStrip(){
+  const tiles=[0,1,2,3,4,5,6].map(o=>{
+    const dd=dayData(o); if(!dd)return '';
+    const sc=scoreDay(dd,state.species,o).score;
+    const dt=dayDate(o);
+    const dow=o===0?'Today':dt.toLocaleDateString('en-GB',{weekday:'short'});
+    const sel=o===state.dayOffset;
+    const label=dow+' '+dt.getDate()+' '+dt.toLocaleDateString('en-GB',{month:'short'})+', score '+sc+
+      ', water '+fmt1(dd.water)+' degrees, '+Math.round(dd.cloudMean)+'% cloud, wind '+Math.round(dd.windMean)+
+      ' mph, air '+Math.round(dd.tempMin)+' to '+Math.round(dd.tempMax)+' degrees, rain '+dd.rainMm+' millimetres';
+    return '<button type="button" class="day-tile'+(sel?' sel':'')+(o===0?' is-today':'')+'" '+
+      'aria-pressed="'+sel+'" aria-label="'+esc(label)+'" onclick="pickStripDay('+o+')">'+
+      '<span class="day-dow">'+dow+'</span>'+
+      '<span class="day-date">'+dt.getDate()+' '+dt.toLocaleDateString('en-GB',{month:'short'})+'</span>'+
+      miniRing(sc)+
+      (o===0?'<span class="today-tag">Today</span>':'<span class="today-tag ghost-tag" aria-hidden="true">·</span>')+
+      tileSummary(fmt1(dd.water)+'°',Math.round(dd.cloudMean)+'%',Math.round(dd.windMean)+' mph',
+        Math.round(dd.tempMin)+'→'+Math.round(dd.tempMax)+'°',dd.rainMm+' mm')+
+      '</button>';
+  }).join('');
+  return '<section class="strip-card" aria-label="Next 7 days scores"><div class="day-strip">'+tiles+'</div></section>';
+}
+function hourScore(d,h){
+  // Same score engine on this hour's conditions; water stays the day estimate.
+  const hd={water:d.water,waterTrend:d.waterTrend,cloudMean:h.cloud??d.cloudMean,
+    windMean:h.wind??d.windMean,gustMax:h.gust??d.gustMax,tempMax:h.temp??d.tempMax,tempMin:h.temp??d.tempMin,
+    rainMm:h.precip??0,rainProb:h.prob??0,pressureDelta:d.pressureDelta};
+  return scoreDay(hd,state.species,state.dayOffset).score;
+}
+function hourlyRow(d){
+  const bwS=+d.bestWindow.start.slice(0,2),bwE=+d.bestWindow.end.slice(0,2);
+  const tiles=d.hours.filter(h=>h.hour>=6&&h.hour<=20).map(h=>{
+    const sc=hourScore(d,h), best=h.hour>=bwS&&h.hour<bwE;
+    const label=h.time+', score '+sc+(best?', best window':'')+', water '+fmt1(d.water)+
+      ' degrees, '+Math.round(h.cloud??0)+'% cloud, wind '+Math.round(h.wind??0)+' mph, air '+
+      Math.round(h.temp??0)+' degrees, rain '+fmt1(h.precip)+' millimetres';
+    return '<div class="hour-tile'+(best?' best':'')+'" aria-label="'+esc(label)+'">'+
+      '<span class="hour-time">'+h.time+'</span>'+
+      '<span class="hour-score" style="color:'+bandColour(sc)+'">'+sc+'</span>'+
+      (best?'<span class="best-tag">Best</span>':'<span class="best-tag ghost-tag" aria-hidden="true">·</span>')+
+      tileSummary(fmt1(d.water)+'°',Math.round(h.cloud??0)+'%',Math.round(h.wind??0)+' mph',
+        Math.round(h.temp??0)+'°',fmt1(h.precip)+' mm')+
+      '</div>';
+  }).join('');
+  return '<section class="strip-card hourly-card" aria-label="Hour by hour scores, 6am to 8pm">'+
+    '<div class="hourly-head">'+kicker('Hour by hour · '+fmtDate(dayDate(state.dayOffset)).replace(/ \d{4}$/,''))+
+    '<span class="hourly-best">Best '+d.bestWindow.start+'–'+d.bestWindow.end+'</span></div>'+
+    '<div class="hourly-row">'+tiles+'</div></section>';
+}
+window.pickStripDay=o=>{state.dayOffset=o;state.section='today';render();};
 function renderToday(){
   const v=venue(), sp=SPECIES[state.species];
   if(!v){
@@ -532,6 +610,9 @@ function renderToday(){
     '<div class="dialwrap"><div class="dial">'+dialSVG(sc.score)+'<div class="centre"><div class="score">'+sc.score+'</div><div class="of">Score / 100</div><div class="verd">'+esc(verd[1].replace(/ —.*/,'').replace(' for a better day',''))+'</div></div></div></div></div>';
   /* 2 ticker */
   html+=ticker(v,sp);
+  /* 2b day strip + hourly row, between ticker and tiles */
+  html+=dayStrip();
+  html+=hourlyRow(d);
   if(fish)html+='<div class="card err">'+kicker('Fishability')+'<p class="lead">'+esc(fish)+'</p></div>';
   if(state.weatherErr)html+='<div class="card err"><p>'+esc(state.weatherErr)+'</p></div>';
   /* 3 paired detail cards x8, hub order */
