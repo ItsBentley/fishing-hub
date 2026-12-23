@@ -239,3 +239,5 @@ a.act.blue{background:linear-gradient(120deg,var(--blue),var(--lake-deep))}
 #drawer .panel{width:88%;max-width:360px}.navitem{font-size:25px;padding:16px}
 h1.headline{font-size:clamp(42px,10vw,64px);text-wrap:balance}.hero-sub{font-size:18.5px}
 .ticker{padding-inline:14px;mask-image:linear-gradient(90deg,transparent,#000 3%,#000 97%,transparent);-webkit-mask-image:linear-gradient(90deg,transparent,#000 3%,#000 97%,transparent)}
+
+.found-actions{display:inline-flex;gap:8px;flex-wrap:wrap;margin-top:8px}.found-actions .chip{min-height:36px}

@@ -129,7 +129,8 @@ let state={
   checklist:store.get('checklist',{}),
   weather:null, weatherAt:null, weatherErr:null,
   clubOrigin:store.get('clubOrigin',null), clubRadius:store.get('clubRadius',25), clubGroup:'All',
-  speciesDetail:null, clubDetail:null, expandedCatch:null
+  speciesDetail:null, clubDetail:null, expandedCatch:null,
+  foundNearby:null, foundStatus:'idle', foundError:null, foundFor:null
 };
 if(!SPECIES[state.species])state.species='general';
 const venue=()=>state.venues.find(v=>v.id===state.venueId)||null;
@@ -621,7 +622,7 @@ function renderSpecies(){
   const dayLabel=state.dayOffset===0?'Today '+dayDate(0).getDate():fmtDate(dayDate(state.dayOffset));
   return secHead('Species',dayLabel)+
   '<div class="speciesgrid">'+SPECIES_KEYS.map(k=>{const sp=SPECIES[k];
-    return '<div class="spcard" onclick="state.speciesDetail=\''+k+'\';render()"><img src="'+SPECIES_IMG[sp.img]+'" alt="'+sp.name+'">'+
+    return '<div class="spcard" onclick="state.speciesDetail=\''+k+'\';render()"><img src='+SPECIES_IMG[sp.img]+' alt="'+sp.name+'">'+
     '<div class="row"><b>'+sp.name+'</b><span class="sc">'+(scores[k]??'—')+'</span></div></div>';}).join('')+'</div>'+
   '<p class="prov">Scores for '+esc(dayLabel.toLowerCase())+' at '+(venue()?esc(venue().name):'your venue')+'. Tap a fish for full detail.</p>';
 }
@@ -631,7 +632,7 @@ function renderSpeciesDetail(k){
   const pb=mine.filter(c=>c.weightLb).sort((a,b)=>b.weightLb-a.weightLb)[0];
   const card=(t,body)=>'<div class="card">'+kicker(t)+'<p>'+esc(body)+'</p></div>';
   return kicker('Species detail · '+sp.name)+
-  '<figure><img src="'+SPECIES_IMG[sp.img]+'" alt="'+sp.name+'" style="height:clamp(200px,32vw,340px)"></figure>'+
+  '<figure><img src='+SPECIES_IMG[sp.img]+' alt="'+sp.name+'" style="height:clamp(200px,32vw,340px)"></figure>'+
   '<div style="display:flex;align-items:center;gap:18px;flex-wrap:wrap"><div class="big">'+sp.name.toUpperCase()+' <span class="lime" style="color:var(--lime)">'+(scores[k]??'—')+'</span></div>'+
   '<button class="act" onclick="targetSpecies(\''+k+'\')">Target '+sp.name.toLowerCase()+'</button></div>'+
   card('Best water','Plateau '+sp.plateau[0]+'–'+sp.plateau[1]+'°C'+(d?' · today est. '+d.water.toFixed(1)+'°C '+(d.waterTrend<=-0.5?'falling':d.waterTrend>=0.5?'rising':'steady'):'')+
@@ -655,7 +656,7 @@ function renderGuide(){
   card('7 days only','The hub only scores the next 7 days. Beyond that the forecast is too uncertain to put a number on, and a fluky good score could have you planning around weather that never arrives.')+
   card('Depth zones','Shallows warm first and fish well on bright, warm days. The drop-off is the safe middle ground. Deep water changes temperature slowest, so it is where fish sit out cold snaps.')+
   card('Best window','The best two hours by light, wind, rain and temperature — usually dawn, dusk, or the warmest part of a cold day. Put your best effort there.')+
-  card('Finding waters','Clubs lists members-only lakes first, then members\u2019 lakes that allow day tickets, then day-ticket-only waters. Search by postcode or town; distances recompute from where you search.')+
+  card('Finding waters','Clubs lists members-only lakes first, then members\u2019 lakes that allow day tickets, then day-ticket-only waters. Search by postcode or town; distances recompute from where you search. The trusted catalogue covers Loughton/Essex/Herts/NE London; live OpenStreetMap waters (unverified) are searched anywhere you look.')+
   card('Your data','Venues, catches, slings, clubs and checklist are stored in this browser only — nothing is uploaded. Export a backup from Log to move to another phone or keep a copy. Clearing browser data wipes it.')+
   card('Fish care','Wet hands and mat, support the fish horizontally, keep it low over the mat, unhook quickly and return it promptly. Rest barbel and pike in the net before release.')+
   card('Honest science','Weights are evidence-graded priors, not a fitted catch model. Pressure and solunar effects are weak. The water-temperature estimate is the main uncertainty. Weather: Open-Meteo (free, no API key), modelled — not direct Met Office, and no severe-weather warnings.')+
@@ -688,8 +689,8 @@ function renderClubs(){
     .sort((a,b)=>a.dist-b.dist);
   let html=secHead('Clubs & waters','Members-only first')+
   '<div class="searchrow"><input id="clubSearch" placeholder="Search postcode or town…"><button class="act blue" onclick="searchClubs()">Search</button></div>'+
-  '<div class="chips">'+[5,10,15,25,40].map(r=>'<button class="chip'+(state.clubRadius===r?' lime-on':'')+'" onclick="state.clubRadius='+r+';saveAll();render()">'+r+' mi'+(state.clubRadius===r?' ✓':'')+'</button>').join('')+'</div>'+
-  '<p class="sub">From: '+esc(origin.label)+' — search box starts empty. Catalogue snapshot checked '+(state.clubsChecked||'2026-12-13')+' — verify prices and rules before travelling.</p>'+
+  '<div class="chips">'+[5,10,15,25,40].map(r=>'<button class="chip'+(state.clubRadius===r?' lime-on':'')+'" onclick="setClubRadius('+r+')">'+r+' mi'+(state.clubRadius===r?' ✓':'')+'</button>').join('')+'</div>'+
+  '<p class="sub">From: '+esc(origin.label)+' — search box starts empty. Trusted catalogue covers Loughton/Essex/Herts/NE London, snapshot checked '+(state.clubsChecked||'2026-12-13')+' — verify prices and rules before travelling. Live waters below are searched anywhere.</p>'+
   '<div class="chips">'+['All',...CLUB_GROUPS].map(g=>'<button class="chip'+(state.clubGroup===g?' on':'')+'" onclick="state.clubGroup=\''+g+'\';render()">'+g+'</button>').join('')+'</div>';
   let any=false;
   CLUB_GROUPS.forEach(g=>{
@@ -698,11 +699,27 @@ function renderClubs(){
     html+=kicker(g==='Members only'?'Members-only lakes':g);
     html+=rows.map(c=>'<button class="clubrow" onclick="state.clubDetail=\''+c.id+'\';render()"><span><b>'+esc(c.name)+'</b><br><span class="sub">'+esc(c.waters||'')+'</span></span><span class="mi">'+c.dist.toFixed(1)+' mi</span></button>').join('');
   });
-  if(!any)html+='<div class="card"><p>No catalogue clubs within '+state.clubRadius+' miles of '+esc(origin.label)+'.</p><button class="act" onclick="state.clubRadius=40;saveAll();render()">Widen to 40 miles</button></div>';
-  if(state.foundNearby&&state.foundNearby.length){
-    html+=kicker('Found nearby');
-    html+=state.foundNearby.map((p,i)=>'<div class="clubrow"><span class="mi">'+p.dist.toFixed(1)+' mi</span><b>'+esc(p.name)+'</b><br><span class="sub">'+esc(p.label||'')+'</span><br>'+
-      '<button class="chip" onclick="addFoundVenue('+i+')">+ Add as venue</button> <button class="chip" onclick="saveFoundClub('+i+')">Save as club</button></div>').join('');
+  if(!any){
+    const all=(state.clubs||[]).filter(c=>c.latitude!=null).map(c=>({name:c.name,dist:haversine(origin.lat,origin.lon,c.latitude,c.longitude)})).sort((a,b)=>a.dist-b.dist);
+    const near=all[0];
+    html+='<div class="card">'+kicker('Trusted catalogue')+'<p>No catalogue clubs within '+state.clubRadius+' miles of '+esc(origin.label)+'. The trusted catalogue only covers Loughton/Essex/Herts/NE London'+(near?' — nearest listed club is '+esc(near.name)+', about '+Math.round(near.dist)+' miles away':'')+'.</p>'+
+      (near&&near.dist<=40&&state.clubRadius<40?'<button class="act" onclick="setClubRadius(40)">Widen to 40 miles</button>':'')+'</div>';
+  }
+  html+=kicker('Found nearby waters — unverified');
+  html+='<p class="sub">Live from OpenStreetMap around '+esc(origin.label)+' ('+state.clubRadius+' miles). These are waters, not checked clubs — no membership, price or rules info. Check access and permission before going. © OpenStreetMap contributors (ODbL).</p>';
+  if(state.foundStatus==='loading'){
+    html+='<div class="card"><p>Searching OpenStreetMap waters near '+esc(origin.label)+'… this can take up to a minute at wider radii.</p></div>';
+  }else if(state.foundStatus==='error'){
+    html+='<div class="card err"><p>Could not load nearby waters — '+esc(state.foundError||'the map service did not answer')+'. The trusted catalogue above is unaffected.</p><button class="act blue" onclick="runNearbyWaters()">Retry nearby waters</button></div>';
+  }else if(state.foundStatus==='done'){
+    if(state.foundNearby&&state.foundNearby.length){
+      html+=state.foundNearby.map((p,i)=>'<div class="clubrow"><span><b>'+esc(p.name)+'</b><br><span class="sub">'+esc(p.label||'')+'</span><br><span class="found-actions"><button class="chip" onclick="addFoundVenue('+i+')">+ Add as venue</button> <button class="chip" onclick="saveFoundClub('+i+')">Save as club</button></span></span><span class="mi">'+p.dist.toFixed(1)+' mi</span></div>').join('');
+      if(state.foundTruncated)html+='<p class="sub">Showing the nearest '+state.foundNearby.length+' waters — narrow the radius for a shorter list.</p>';
+    }else{
+      html+='<div class="card"><p>No OpenStreetMap waters found within '+state.clubRadius+' miles of '+esc(origin.label)+'. Map tagging is patchy, so waters can exist without showing here.</p></div>';
+    }
+  }else{
+    html+='<div class="card"><p>Search a postcode or town above and live waters near there will load here.</p><button class="act blue" onclick="runNearbyWaters()">Search waters near '+esc(origin.label)+'</button></div>';
   }
   html+='<div class="card">'+kicker('Add a club')+
   '<label>Name</label><input id="newClubName"><label>Waters</label><input id="newClubWaters">'+
@@ -744,27 +761,93 @@ async function geocode(q){
     if(res.length)return{label:res[0].name+(res[0].admin1?', '+res[0].admin1:''),lat:res[0].latitude,lon:res[0].longitude,all:res};}
   return null;
 }
-window.searchClubs=async()=>{
-  const q=$('#clubSearch').value.trim(); if(!q)return;
-  const g=await geocode(q);
-  if(!g){alert('Could not find "'+q+'" — try a town name or full postcode.');return;}
-  state.clubOrigin=g;saveAll();
-  // live nearby waters via Open-Meteo geocoding place search
-  state.foundNearby=[];
+window.setClubRadius=r=>{state.clubRadius=r;saveAll();render();
+  if(state.foundStatus==='done'||state.foundStatus==='error')runNearbyWaters();};
+const OVERPASS_ENDPOINTS=['https://overpass-api.de/api/interpreter','https://overpass.kumi.systems/api/interpreter','https://maps.mail.ru/osm/tools/overpass/api/interpreter'];
+const normName=n=>String(n||'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
+async function overpassFetch(query){
+  let lastErr=null;
+  for(const ep of OVERPASS_ENDPOINTS){
+    const ctrl=new AbortController();const timer=setTimeout(()=>ctrl.abort(),28000);
+    try{
+      const r=await fetch(ep,{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:'data='+encodeURIComponent(query),signal:ctrl.signal});
+      clearTimeout(timer);
+      if(r.status===429){lastErr=new Error('map service is rate-limiting searches (429)');continue;}
+      if(!r.ok){lastErr=new Error('map service answered HTTP '+r.status);continue;}
+      const j=await r.json();
+      if(!j||!Array.isArray(j.elements))throw new Error('map service sent an unreadable reply');
+      return j.elements;
+    }catch(e){clearTimeout(timer);lastErr=(e&&e.name==='AbortError')?new Error('map service timed out'):e;}
+  }
+  throw lastErr||new Error('map service did not answer');
+}
+window.runNearbyWaters=async()=>{
+  const origin=state.clubOrigin||{label:'Home (Loughton area)',lat:51.645,lon:0.071};
+  const radius=state.clubRadius, metres=Math.round(radius*1609.34);
+  state.foundStatus='loading';state.foundError=null;state.foundFor=origin.label+'|'+radius;render();
+  const q='[out:json][timeout:25];('+
+    'nwr["leisure"="fishing"](around:'+metres+','+origin.lat+','+origin.lon+');'+
+    'nwr["fishing"~"^(yes|private|permissive)$"](around:'+metres+','+origin.lat+','+origin.lon+');'+
+    'nwr["sport"="fishing"](around:'+metres+','+origin.lat+','+origin.lon+');'+
+    'nwr["natural"="water"]["name"](around:'+metres+','+origin.lat+','+origin.lon+');'+
+    'nwr["waterway"~"^(river|stream|canal)$"]["name"](around:'+metres+','+origin.lat+','+origin.lon+');'+
+    ');out center tags 400;';
   try{
-    const r=await fetch('https://geocoding-api.open-meteo.com/v1/search?name='+encodeURIComponent(q)+'&count=10&language=en&format=json');
-    const j=await r.json();
-    state.foundNearby=(j.results||[]).filter(x=>x.country_code==='GB')
-      .map(x=>({name:x.name,label:[x.admin2,x.admin1].filter(Boolean).join(', '),lat:x.latitude,lon:x.longitude,
-        dist:haversine(g.lat,g.lon,x.latitude,x.longitude)}))
-      .filter(p=>p.dist<=state.clubRadius).sort((a,b)=>a.dist-b.dist);
-  }catch(e){}
+    const els=await overpassFetch(q);
+    if(state.foundFor!==origin.label+'|'+radius)return; // superseded by a newer search
+    const catalogue=(state.clubs||[]).filter(c=>c.latitude!=null);
+    const byName=new Map();
+    for(const e of els){
+      const t=e.tags||{};
+      if(t.fishing==='no'||t.access==='no'||t.water==='wastewater'||t.water==='sewage')continue;
+      const lat=e.lat??(e.center&&e.center.lat), lon=e.lon??(e.center&&e.center.lon);
+      if(lat==null||lon==null)continue;
+      const name=t.name||t.operator||((t.leisure==='fishing'||t.sport==='fishing'||t.fishing)?'Unnamed fishing water':null);
+      if(!name)continue;
+      const dist=haversine(origin.lat,origin.lon,lat,lon);
+      if(dist>radius)continue;
+      const nn=normName(name);
+      const inCatalogue=catalogue.some(c=>{
+        const cn=normName(c.name), wn=normName(c.waters);
+        if(nn&&(cn.includes(nn)||nn.includes(cn)||(wn&&wn.includes(nn))))return true;
+        return haversine(lat,lon,c.latitude,c.longitude)<0.15;
+      });
+      if(inCatalogue)continue;
+      let type='Water';
+      if(t.leisure==='fishing'||t.sport==='fishing')type='Fishing water';
+      else if(t.natural==='water')type=t.water?('Water · '+t.water):'Lake / pond';
+      else if(t.waterway)type=t.waterway.charAt(0).toUpperCase()+t.waterway.slice(1);
+      let access='';
+      if(t.fishing==='private'||t.access==='private')access=' · Private — check permission';
+      else if(t.fishing==='permissive')access=' · Fishing permissive';
+      else if(t.fishing==='yes')access=' · Fishing tagged yes';
+      else access=' · Access unknown — check before going';
+      const row={name,label:type+access+(t.operator&&t.operator!==name?' · '+t.operator:''),lat,lon,dist,private:(t.fishing==='private'||t.access==='private')};
+      const prev=byName.get(nn);
+      if(!prev||dist<prev.dist)byName.set(nn,row);
+    }
+    const rows=[...byName.values()].sort((a,b)=>a.dist-b.dist);
+    state.foundTruncated=rows.length>40;
+    state.foundNearby=rows.slice(0,40);
+    state.foundStatus='done';
+  }catch(e){
+    if(state.foundFor!==origin.label+'|'+radius)return;
+    state.foundNearby=null;state.foundStatus='error';
+    state.foundError=(e&&e.message)?e.message:'the map service did not answer';
+  }
   render();
 };
-window.addFoundVenue=i=>{const p=state.foundNearby[i];const v={id:uid(),name:p.name,lat:p.lat,lon:p.lon};
+window.searchClubs=async()=>{
+  const q=$('#clubSearch').value.trim(); if(!q)return;
+  let g=null; try{g=await geocode(q);}catch(e){}
+  if(!g){alert('Could not find "'+q+'" — try a town name or full postcode.');return;}
+  state.clubOrigin=g;saveAll();
+  runNearbyWaters();
+};
+window.addFoundVenue=i=>{const p=state.foundNearby[i];if(!p)return;const v={id:uid(),name:p.name,lat:p.lat,lon:p.lon};
   state.venues.push(v);state.venueId=v.id;state.section='today';saveAll();fetchWeather(v).then(render);render();};
-window.saveFoundClub=i=>{const p=state.foundNearby[i];
-  state.clubs.push({id:uid(),name:p.name,waters:p.label,group:'Day-ticket only',latitude:p.lat,longitude:p.lon});
+window.saveFoundClub=i=>{const p=state.foundNearby[i];if(!p)return;
+  state.clubs.push({id:uid(),name:p.name,waters:p.label+' — unverified OpenStreetMap water, check access/rules',group:p.private?'Members only':'Day-ticket only',latitude:p.lat,longitude:p.lon});
   saveAll();render();};
 
 /* ---------- Log ---------- */
@@ -790,7 +873,7 @@ function snapshotFor(dateStr,venueName,species){
 function renderLog(){
   let html=secHead('Catch log','Your catches, your browser');
   if(!state.catches.length){
-    html+='<figure><img src="'+SPECIES_IMG.general+'" alt="Stillwater at dawn" style="height:220px"></figure>'+
+    html+='<figure><img src='+SPECIES_IMG.general+' alt="Stillwater at dawn" style="height:220px"></figure>'+
     '<h1 class="headline">NO CATCHES <span class="last">YET</span></h1>'+
     '<p class="sub">Log starts empty until you log something. No seeded fish.</p>';
   }else{
@@ -806,7 +889,7 @@ function renderLog(){
         '<div class="mini"><div class="big">'+s.score+'</div><div>Water est. '+s.water.toFixed(1)+'°C '+(s.trend<=-0.5?'falling':s.trend>=0.5?'rising':'steady')+'<br><span class="sub">Best window '+esc(s.bestWindow)+'</span></div></div>';
       }
       if(open){
-        card+='<figure><img src="'+SPECIES_IMG[catchImage(c.species)]+'" alt="'+esc(c.species)+'"><figcaption>'+esc(c.species)+'</figcaption></figure>'+
+        card+='<figure><img src='+SPECIES_IMG[catchImage(c.species)]+' alt="'+esc(c.species)+'"><figcaption>'+esc(c.species)+'</figcaption></figure>'+
         '<p>'+esc(fmtDate(new Date(c.date+'T12:00:00')))+(c.venue?' · '+esc(c.venue):'')+(c.water?' · '+esc(c.water):'')+(c.method?' · '+esc(c.method):'')+(c.bait?' · '+esc(c.bait):'')+'</p>'+
         (c.weightLb?'<p>Weight: <b>'+lbOz(c.weightLb)+'</b> ('+(c.weightLb*0.453592).toFixed(2)+' kg)</p>':'')+
         (c.notes?'<p class="sub">'+esc(c.notes)+'</p>':'')+
