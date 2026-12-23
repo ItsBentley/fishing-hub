@@ -621,14 +621,74 @@ function advisorHTML(adv,sp){
     '</div>';
 }
 
-function whereSpots(d,spKey){
-  const zone=depthZone(d,spKey);
-  return[
-    ['01 Downwind bank','Wind pushes food to the '+opposite(d.dir)+' shore'],
-    ['02 '+zone,'Today\u2019s depth zone'+(d.water<10?' — cold water':'')],
-    ['03 Margins at dawn/dusk','Low light, close in'],
-    ['04 Features','Reeds, overhangs, island edges']
-  ];
+/* Hub The plan + Where to fish — exact 4-row timeline and 4 spot cards.
+   Fixed unsorted order, no past-window handling (hub parity). */
+function leadSpecies(d,spKey){
+  if(spKey!=='general')return spKey;
+  const m=dayDate(state.dayOffset).getMonth()+1,w=d.water;
+  if(w<7)return'Roach'; if(w<11)return'Roach';
+  if(w<15)return'Bream'; return'Carp';
+}
+function targetWhy(d,spKey,sc){
+  const lead=leadSpecies(d,spKey), name=SPECIES[lead].name;
+  let band=sc.subs.water>=.72?'prime':sc.subs.water>=.34?'fair':'hard';
+  if(d.waterTrend<=-1&&band==='prime')band='fair'; else if(d.waterTrend<=-1&&band==='fair')band='hard';
+  const why={
+   Carp:{prime:'Carp water — warm and stable enough for them to feed properly. Fish the window hard.',fair:'Carp are worth a go — pick your window and fish tight to features.',hard:'Hard going — carp barely feed below 10°C and are unwilling under about 4°C. One bite would be a result.'},
+   Roach:{prime:'Feeding steadily now — little and often on the drop.',fair:'Roach feed in most conditions — fine tackle, little and often.',hard:'Even roach slow down here — fish fine and deep, and expect a hard day.'},
+   Bream:{prime:'Bream water — shoals should move over feed in open water.',fair:'Bream are worth a go over groundbait on the drop-off.',hard:'Cold bream barely move — one small bed of feed and wait.'},
+   Perch:{prime:'Perch hunting weather — work cover and drop-offs at low light.',fair:'Perch are worth a go around cover, especially first and last light.',hard:'Hard going — keep moving with worm or lures until you find them.'},
+   Pike:{prime:'Pike weather — cool water, ripple and prey fish moving.',fair:'Pike are worth a go on deadbaits or lures near prey fish.',hard:'Warm or still — fish the cool ends of the day only.'},
+   Tench:{prime:'Tench water at last — dawn in the margins and pads.',fair:'Tench may stir at dawn — margins, pads and silty bays.',hard:'Tench barely move in cold water — honestly, expect a hard day.'},
+   Chub:{prime:'Chub conditions — cover, colour and a confident first cast.',fair:'Chub feed through most weather — fish tight to cover.',hard:'Hard going — bread or cheese paste, first cast matters.'},
+   Barbel:{prime:'Barbel water — warm, coloured and moving. Dusk into dark.',fair:'Barbel are worth a go at dusk over hemp and pellet.',hard:'Cold, clear water makes barbel tough — long waits, little feed.'},
+   Zander:{prime:'Zander light — low light and coloured water. Dusk is prime.',fair:'Zander at dusk along drop-offs where prey fish shoal.',hard:'Bright, clear water is hard zander fishing — save effort for dusk.'}
+  };
+  return{name,band,why:(why[lead]||why.Carp)[band]};
+}
+function whereGuide(d,spKey,sc){
+  const lead=leadSpecies(d,spKey), sp=SPECIES[lead], zone=depthZone(d,lead);
+  const trend=d.waterTrend<=-0.5?'falling':d.waterTrend>=0.5?'rising':'steady';
+  const headline=d.water<10?'Go deep and stable: the deepest water you can reach.'
+    :d.water<14?'Drop-off and features: fish the edge where depth changes.'
+    :d.water<21?'Margins, drop-off and features — fish where they patrol.'
+    :'Shallows early and late, shade and depth through the heat.';
+  const windTxt=d.windMean>=15?'Fish the most sheltered bank, close in, with a feeder or bomb. The '+opposite(d.dir)+' shore is where the food collects, but if you can\'t cast or see bites there, it won\'t fish.'
+    :d.windMean>=7?'Fish the downwind bank — the '+opposite(d.dir)+' shore, where the wind pushes the food.'
+    :'Light wind — little food drift, so features and depth matter more than bank choice.';
+  const lightTxt=d.cloudMean>=70?'Overcast light helps — fish feed with less caution — but temperature still rules the depth: put your best effort into the best window ('+d.bestWindow.start+' – '+d.bestWindow.end+'), the two highest-scoring hours.'
+    :d.cloudMean>=40?'Broken cloud — low-light spells at dawn and dusk are prime; fish the best window ('+d.bestWindow.start+' – '+d.bestWindow.end+') hard.'
+    :'Bright light makes fish wary — dawn, dusk and cover matter most; the best window is '+d.bestWindow.start+' – '+d.bestWindow.end+'.';
+  return{headline,items:[
+   {title:'Depth',icon:'depth',figure:'Water about '+d.water.toFixed(1)+'°C (est) and '+trend+' ('+(d.waterTrend>0?'+':'')+d.waterTrend.toFixed(1)+'°C on the trend)',
+    suggestion:(zone==='Deep water'?'The deepest, most stable water you can reach, away from cold shallows and cold inflows. Fish tight to any feature there and feed next to nothing.'
+      :zone==='Shallows'?'Warm shallows and margins early and late; retreat to the drop-off if the sun gets high.':'The drop-off edge — where depth changes is where fish patrol. Fish tight to the slope and any feature on it.')},
+   {title:'Wind & bank',icon:'wind',figure:compass(d.dir)[0].toUpperCase()+compass(d.dir).slice(1)+' wind up to '+Math.round(d.windMean)+' mph, gusting '+Math.round(d.gustMax)+' mph',suggestion:windTxt},
+   {title:'Sun & light',icon:'sun',figure:'About '+Math.round(d.cloudMean)+'% cloud expected · sunrise '+d.sunrise+', sunset '+d.sunset,suggestion:lightTxt},
+   {title:'Features',icon:'reeds',figure:'Fishing for '+sp.name,suggestion:sp.where+' '+sp.behaviour}
+  ]};
+}
+function planHTML(d,adv,sc){
+  const wg=whereGuide(d,state.species,sc), tgt=targetWhy(d,state.species,sc);
+  const row=(time,title,body,hot,tag)=>'<div class="tl'+(hot?' hot':'')+'"><div class="time">'+time+'</div><div class="node"></div><div class="what">'+(tag?'<span class="tag">'+tag+'</span>':'')+'<b>'+esc(title)+'</b>'+esc(body)+'</div></div>';
+  let html=secHead('The plan',"How we'd fish it");
+  html+='<section aria-label="The plan"><div class="card plan-steps">'+
+    row(d.sunrise,'First light — walk the lake first',wg.headline)+
+    row(d.bestWindow.start,'Fish for '+tgt.name.toLowerCase(),tgt.why,true,'Best window')+
+    row(d.bestWindow.end,'Bait and feed',adv.bait+' '+adv.feed)+
+    row(d.sunset,'Last-light chance','Methods: '+adv.methods.map(m=>m[0]+' — '+m[1]).join(' · ')+'. Stay for the drop in light — it\'s the second feeding spell.')+
+    '</div>';
+  /* Where to fish — 4 spot cards (hub), 2-col desktop, stacked phone */
+  const zone=depthZone(d,leadSpecies(d,state.species));
+  html+='<div class="where">'+kicker('Where to fish');
+  html+='<div class="where-head">'+esc(wg.headline).replace(/(\S+)$/,'<span class="last">$1</span>')+'</div>';
+  html+='<div class="spot-grid">'+wg.items.map((it,i)=>{
+    const num=String(i+1).padStart(2,'0');
+    return '<div class="card spot spot-c'+(i%3)+'"><div class="spot-top"><div class="medal">'+icon(it.icon,26)+'</div><div class="spot-head"><div class="spot-k">Spot '+num+'</div><b class="title">'+esc(it.title)+'</b></div><div class="num">'+num+'</div></div><div class="fig">'+esc(it.figure)+'</div><p>'+esc(it.suggestion)+'</p></div>';
+  }).join('')+'</div>';
+  html+='<div class="depth-segs">'+['Shallows','Drop-off','Deep water'].map(z=>'<div class="'+(z===zone?'on':'')+'">'+z+(z===zone?' · today':'')+'</div>').join('')+'</div>';
+  html+='<p class="where-science">Science in the Guide — <a href="#" onclick="goSection(\'guide\');return false">how the score works</a>.</p></div></section>';
+  return html;
 }
 
 /* ---------- Today ---------- */
@@ -943,21 +1003,8 @@ function renderToday(){
     (d.current?'<div class="big blue">'+Math.round(d.current.temp)+'°C<span class="unit"> now</span></div><p>Right now, modelled for the water and labelled as such. Wind now '+Math.round(d.current.wind)+' mph, gusting '+Math.round(d.current.gust)+' mph · pressure '+Math.round(d.current.pressure)+' hPa.</p>':'')+
     '<p>Day as a whole: air '+Math.round(d.tempMin)+'° → '+Math.round(d.tempMax)+'°, session wind average '+Math.round(d.windMean)+' mph, gusting to '+Math.round(d.gustMax)+' mph.</p><p>'+(state.dayOffset<=2?'Confident':'Fairly confident')+' — Open-Meteo model data for '+esc(v.name)+'. Honest uncertainty — never fake precision. Only 7 days are scored; beyond that the forecast is too uncertain to put a number on.</p></div>';
   html+='</div>';
-  /* 4 plan */
-  html+=secHead('The plan','Dawn, best window, dusk');
-  html+='<div class="card plan-steps">'+
-    '<div class="tl"><div class="time">'+d.sunrise+'</div><div class="node" style="background:var(--lime)"></div><div class="what"><b>Dawn</b>First light — fish the margins</div></div>'+
-    '<div class="tl hot"><div class="time">'+d.bestWindow.start+'–'+d.bestWindow.end+'</div><div class="node" style="background:var(--rasp)"></div><div class="what"><span class="tag">Best</span><b>Best window</b>'+esc(d.bestWindowNote)+'</div></div>'+
-    '<div class="tl"><div class="time">'+d.sunset+'</div><div class="node" style="background:var(--blue)"></div><div class="what"><b>Dusk</b>Last light before dark</div></div></div>';
-  /* 5 where to fish, unboxed divider rows with medallions (hub order) */
-  html+='<section class="where">'+kicker('Where to fish');
-  html+='<div class="where-head">Where they’ll <span class="last">be</span></div>';
-  html+='<p class="lead">'+esc(adv.headline)+'</p>';
-  html+=whereSpots(d,state.species).map((s,i)=>{
-    const parts=s[0].split(' '),num=parts[0],title=parts.slice(1).join(' ');
-    return '<div class="spot spot-c'+(i%3)+'"><div class="medal">'+icon(['wind','depth','sun','reeds'][i]||'reeds',26)+'</div><div class="spot-body"><div class="spot-k">Spot '+num+'</div><b class="title">'+esc(title)+'</b><p>'+esc(s[1])+'</p></div><div class="num">'+num+'</div></div>';
-  }).join('');
-  html+='<div class="depth-segs">'+['Shallows','Drop-off','Deep water'].map(z=>'<div class="'+(z===zone?'on':'')+'">'+z+(z===zone?' · today':'')+'</div>').join('')+'</div></section>';
+  /* 4 The plan: timeline + Where to fish (hub) */
+  html+=planHTML(d,adv,sc);
   /* 6 advisor */
   html+=advisorHTML(adv,sp);
   /* 7 detail */

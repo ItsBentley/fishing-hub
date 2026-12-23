@@ -380,3 +380,26 @@ h1.headline{font-size:clamp(42px,10vw,64px);text-wrap:balance}.hero-sub{font-siz
   .day-strip{grid-template-columns:repeat(4,1fr)}
   .hourly-row{grid-template-columns:repeat(5,1fr)}
 }
+/* The plan + Where to fish — hub parity: 4-row timeline, 4 spot cards */
+.plan-steps:before{left:102px}
+.tl{border-bottom:1px solid rgba(255,255,255,.07)}
+.tl:last-child{border-bottom:0}
+.tl+.tl{border-top:0}
+.tl .time{padding-top:2px}
+.tl .node{margin-top:3px;background:#050f1c;border:3px solid var(--lime)}
+.tl:nth-child(2) .node{border-color:var(--rasp)}
+.tl:nth-child(3) .node{border-color:var(--blue)}
+.tl:nth-child(4) .node{border-color:var(--lime)}
+.tl.hot{background:linear-gradient(90deg,rgba(255,77,126,.14),transparent 68%)}
+.tl.hot .node{background:var(--rasp);border-color:var(--rasp);box-shadow:0 0 14px rgba(255,77,126,.7),0 0 0 4px rgba(5,15,28,.9)}
+.tl .what b{margin-bottom:2px}
+.spot-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:14px}
+.spot{display:block;padding:20px;position:relative;overflow:hidden;margin:0}
+.spot-top{display:flex;align-items:center;gap:14px}
+.spot-head{flex:1;min-width:0}
+.spot .num{font-size:44px;flex:none}
+.spot .fig{margin-top:14px}
+.spot p{margin-top:6px}
+.where-science{font-size:13.5px;color:var(--dim);margin:12px 0 0}
+.where-science a{color:var(--lake-bright)}
+@media(max-width:720px){.spot-grid{grid-template-columns:1fr}.spot{padding:18px}.spot .num{font-size:38px}}
