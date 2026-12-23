@@ -224,3 +224,9 @@ a{color:var(--lake-bright)}
 .lane .val{font-size:10px;font-weight:800;color:var(--lake-bright);white-space:nowrap}
 .lane .hr{font-size:10px;font-weight:700;color:var(--dim)}
 label.act{display:inline-flex;align-items:center;min-height:44px;padding:8px 16px;border:1px solid var(--line);border-radius:999px;background:rgba(255,255,255,.05);color:var(--dim);font-family:Barlow;font-size:14px;font-weight:800;letter-spacing:0;text-transform:none;cursor:pointer;margin:6px 0}
+a.act{display:inline-flex;align-items:center;min-height:44px;font-family:'Barlow Condensed';font-weight:800;font-size:19px;letter-spacing:.06em;text-transform:uppercase;color:#fff;background:linear-gradient(120deg,#ff6f9c,var(--rasp) 55%,var(--rasp-deep));border-radius:999px;padding:12px 24px;text-decoration:none;margin:6px 6px 6px 0}
+a.act.blue{background:linear-gradient(120deg,var(--blue),var(--lake-deep))}
+.kicker{margin:26px 0 10px}.card>.kicker:first-child,main>.kicker:first-child,.check-head .kicker{margin-top:0}
+.clubrow{display:flex;justify-content:space-between;gap:12px;align-items:flex-start}
+.clubrow .mi{float:none;flex:none}
+.searchrow{display:flex;gap:10px;align-items:flex-start}.searchrow input{flex:1}

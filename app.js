@@ -573,7 +573,7 @@ function renderWeigh(){
   '<div class="grid2"><div><label>lb</label><input inputmode="decimal" id="gLb" value="'+esc(weigh.grossLb)+'" oninput="weigh.grossLb=this.value;renderWeighResult()"></div>'+
   '<div><label>oz</label><input inputmode="decimal" id="gOz" value="'+esc(weigh.grossOz)+'" oninput="weigh.grossOz=this.value;renderWeighResult()"></div></div>'+
   '<p class="sub" id="grossKg">'+(gross?'= '+(gross*0.453592).toFixed(2)+' kg':'')+'</p></div>'+
-  '<div class="card">'+kicker('Sling','lime')+
+  '<div class="card">'+kicker('Sling')+
   (state.slings.length?'<label>Saved sling</label><select onchange="weigh.slingId=this.value;render()"><option value="">Manual sling weight…</option>'+
     state.slings.map(s=>'<option value="'+s.id+'"'+(s.id===weigh.slingId?' selected':'')+'>'+esc(s.name)+' — '+lbOz(s.weightLb)+'</option>').join('')+'</select>':'<p class="sub">No saved slings yet — add one below, or enter the sling weight manually. Starts empty.</p>')+
   (sling?'':'<div class="grid2"><div><label>Sling lb</label><input inputmode="decimal" value="'+esc(weigh.slingLb)+'" oninput="weigh.slingLb=this.value;renderWeighResult()"></div>'+
@@ -581,9 +581,9 @@ function renderWeigh(){
   '<div class="grid2"><div><label>New sling name</label><input id="slingName" placeholder="My sling"></div>'+
   '<div><label>Weight (lb)</label><input id="slingW" inputmode="decimal" placeholder="1.5"></div></div>'+
   '<button class="act blue" onclick="addSling()">+ Save sling</button>'+
-  state.slings.map(s=>'<div class="check"><span>'+esc(s.name)+' — '+lbOz(s.weightLb)+'</span><button class="chip" style="margin-left:auto" onclick="deleteSling(\''+s.id+'\')">Delete</button></div>').join('')+
+  state.slings.map(s=>'<div class="check"><label>'+esc(s.name)+' — '+lbOz(s.weightLb)+'</label><button class="rm" onclick="deleteSling(\''+s.id+'\')">Delete</button></div>').join('')+
   '</div>'+
-  '<div class="card">'+kicker('Fish weight','rasp')+'<div class="big lime" id="fishResult">'+lbOz(fish)+'</div>'+
+  '<div class="card">'+kicker('Fish weight')+'<div class="big lime" id="fishResult">'+lbOz(fish)+'</div>'+
   '<p class="sub" id="fishWorking">'+(gross?'Gross '+lbOz(gross)+' − sling '+lbOz(slingW)+' = '+lbOz(fish)+' ('+(fish*0.453592).toFixed(2)+' kg).':'Enter the gross weight to see the fish weight.')+' lb AND oz everywhere — entry, sling, result, log.</p></div>'+
   '<button class="act" onclick="saveWeighToLog()">Save to catch log →</button>';
 }
@@ -631,7 +631,7 @@ function renderSpeciesDetail(k){
   const pb=mine.filter(c=>c.weightLb).sort((a,b)=>b.weightLb-a.weightLb)[0];
   const card=(t,body)=>'<div class="card">'+kicker(t)+'<p>'+esc(body)+'</p></div>';
   return kicker('Species detail · '+sp.name)+
-  '<figure><img src="'+SPECIES_IMG[sp.img]+'" alt="'+sp.name+'" style="height:230px"><figcaption>'+sp.name+(k==='general'?' — stillwater':' — today\u2019s target')+'</figcaption></figure>'+
+  '<figure><img src="'+SPECIES_IMG[sp.img]+'" alt="'+sp.name+'" style="height:clamp(200px,32vw,340px)"></figure>'+
   '<div style="display:flex;align-items:center;gap:18px;flex-wrap:wrap"><div class="big">'+sp.name.toUpperCase()+' <span class="lime" style="color:var(--lime)">'+(scores[k]??'—')+'</span></div>'+
   '<button class="act" onclick="targetSpecies(\''+k+'\')">Target '+sp.name.toLowerCase()+'</button></div>'+
   card('Best water','Plateau '+sp.plateau[0]+'–'+sp.plateau[1]+'°C'+(d?' · today est. '+d.water.toFixed(1)+'°C '+(d.waterTrend<=-0.5?'falling':d.waterTrend>=0.5?'rising':'steady'):'')+
@@ -659,10 +659,10 @@ function renderGuide(){
   card('Your data','Venues, catches, slings, clubs and checklist are stored in this browser only — nothing is uploaded. Export a backup from Log to move to another phone or keep a copy. Clearing browser data wipes it.')+
   card('Fish care','Wet hands and mat, support the fish horizontally, keep it low over the mat, unhook quickly and return it promptly. Rest barbel and pike in the net before release.')+
   card('Honest science','Weights are evidence-graded priors, not a fitted catch model. Pressure and solunar effects are weak. The water-temperature estimate is the main uncertainty. Weather: Open-Meteo (free, no API key), modelled — not direct Met Office, and no severe-weather warnings.')+
-  kicker('Colour key')+
+  '<div class="card">'+kicker('Colour key')+
   '<p><span style="color:var(--blue)">●</span> Blue — primary / score / wind<br>'+
   '<span style="color:var(--rasp)">●</span> Raspberry — accent / best window / headline<br>'+
-  '<span style="color:var(--lime)">●</span> Lime — verdict / positive / helping</p>';
+  '<span style="color:var(--lime)">●</span> Lime — verdict / positive / helping</p></div>';
 }
 
 /* ---------- Clubs ---------- */
@@ -687,9 +687,8 @@ function renderClubs(){
     .filter(c=>c.dist<=state.clubRadius)
     .sort((a,b)=>a.dist-b.dist);
   let html=secHead('Clubs & waters','Members-only first')+
-  '<input id="clubSearch" placeholder="Search postcode or town…">'+
-  '<button class="act blue" onclick="searchClubs()">Search</button>'+
-  '<div class="chips">'+[5,10,15,25,40].map(r=>'<button class="chip'+(state.clubRadius===r?' on':'')+'" onclick="state.clubRadius='+r+';saveAll();render()">'+r+' mi'+(state.clubRadius===r?' ✓':'')+'</button>').join('')+'</div>'+
+  '<div class="searchrow"><input id="clubSearch" placeholder="Search postcode or town…"><button class="act blue" onclick="searchClubs()">Search</button></div>'+
+  '<div class="chips">'+[5,10,15,25,40].map(r=>'<button class="chip'+(state.clubRadius===r?' lime-on':'')+'" onclick="state.clubRadius='+r+';saveAll();render()">'+r+' mi'+(state.clubRadius===r?' ✓':'')+'</button>').join('')+'</div>'+
   '<p class="sub">From: '+esc(origin.label)+' — search box starts empty. Catalogue snapshot checked '+(state.clubsChecked||'2026-12-13')+' — verify prices and rules before travelling.</p>'+
   '<div class="chips">'+['All',...CLUB_GROUPS].map(g=>'<button class="chip'+(state.clubGroup===g?' on':'')+'" onclick="state.clubGroup=\''+g+'\';render()">'+g+'</button>').join('')+'</div>';
   let any=false;
@@ -697,11 +696,11 @@ function renderClubs(){
     if(state.clubGroup!=='All'&&state.clubGroup!==g)return;
     const rows=clubs.filter(c=>c.group===g); if(!rows.length)return; any=true;
     html+=kicker(g==='Members only'?'Members-only lakes':g);
-    html+=rows.map(c=>'<button class="clubrow" onclick="state.clubDetail=\''+c.id+'\';render()"><span class="mi">'+c.dist.toFixed(1)+' mi</span><b>'+esc(c.name)+'</b><br><span class="sub">'+esc(c.waters||'')+'</span></button>').join('');
+    html+=rows.map(c=>'<button class="clubrow" onclick="state.clubDetail=\''+c.id+'\';render()"><span><b>'+esc(c.name)+'</b><br><span class="sub">'+esc(c.waters||'')+'</span></span><span class="mi">'+c.dist.toFixed(1)+' mi</span></button>').join('');
   });
   if(!any)html+='<div class="card"><p>No catalogue clubs within '+state.clubRadius+' miles of '+esc(origin.label)+'.</p><button class="act" onclick="state.clubRadius=40;saveAll();render()">Widen to 40 miles</button></div>';
   if(state.foundNearby&&state.foundNearby.length){
-    html+=kicker('Found nearby','rasp');
+    html+=kicker('Found nearby');
     html+=state.foundNearby.map((p,i)=>'<div class="clubrow"><span class="mi">'+p.dist.toFixed(1)+' mi</span><b>'+esc(p.name)+'</b><br><span class="sub">'+esc(p.label||'')+'</span><br>'+
       '<button class="chip" onclick="addFoundVenue('+i+')">+ Add as venue</button> <button class="chip" onclick="saveFoundClub('+i+')">Save as club</button></div>').join('');
   }
@@ -798,13 +797,13 @@ function renderLog(){
     const sorted=[...state.catches].sort((a,b)=>b.date.localeCompare(a.date));
     html+=sorted.map(c=>{
       const open=state.expandedCatch===c.id, s=c.snapshot;
-      let card='<div class="card catchcard" onclick="toggleCatch(\''+c.id+'\')"><h3>'+esc(c.species)+'</h3>'+
+      let card='<div class="card catchcard" onclick="toggleCatch(\''+c.id+'\')"><div class="pad"><h3>'+esc(c.species)+'</h3>'+
       '<div class="pills"><span class="tagpill">'+esc(fmtDate(new Date(c.date+'T12:00:00')).replace(/ \d{4}$/,' '+c.date.slice(0,4)))+'</span>'+
       (c.venue?'<span class="tagpill">'+esc(c.venue)+'</span>':'')+(c.method?'<span class="tagpill">'+esc(c.method)+'</span>':'')+
       (c.bait?'<span class="tagpill">'+esc(c.bait)+'</span>':'')+'</div>';
       if(s&&!open){
         card+='<div class="cond">CONDITIONS THAT DAY&nbsp;&nbsp;AUTO</div>'+
-        '<div class="mini"><div class="big" style="font-size:40px">'+s.score+'</div><div>Water est. '+s.water.toFixed(1)+'°C '+(s.trend<=-0.5?'falling':s.trend>=0.5?'rising':'steady')+'<br><span class="sub">Best window '+esc(s.bestWindow)+'</span></div></div>';
+        '<div class="mini"><div class="big">'+s.score+'</div><div>Water est. '+s.water.toFixed(1)+'°C '+(s.trend<=-0.5?'falling':s.trend>=0.5?'rising':'steady')+'<br><span class="sub">Best window '+esc(s.bestWindow)+'</span></div></div>';
       }
       if(open){
         card+='<figure><img src="'+SPECIES_IMG[catchImage(c.species)]+'" alt="'+esc(c.species)+'"><figcaption>'+esc(c.species)+'</figcaption></figure>'+
@@ -818,7 +817,7 @@ function renderLog(){
         '<button class="act blue" onclick="event.stopPropagation();openCatchForm(\''+c.id+'\')">Edit</button>'+
         '<button class="act" onclick="event.stopPropagation();deleteCatch(\''+c.id+'\')">Delete</button>';
       }
-      return card+'</div>';
+      return card+'</div></div>';
     }).join('');
     // stats
     const bySpecies={};state.catches.forEach(c=>{bySpecies[c.species]=(bySpecies[c.species]||0)+1;});
@@ -829,7 +828,7 @@ function renderLog(){
     '<p><b>'+state.catches.length+'</b> catches logged</p>'+
     Object.entries(bySpecies).map(([s,n])=>'<p>'+esc(s)+': '+n+(pbs[s]?' · PB '+lbOz(pbs[s].weightLb):'')+'</p>').join('')+
     kicker('Catches by month')+
-    Object.entries(byMonth).sort().map(([m,n])=>'<div class="factor"><div class="row"><span>'+m+'</span><span>'+n+'</span></div><div class="track"><div class="fill" style="width:'+(n/maxM*100)+'%;background:var(--lime)"></div></div></div>').join('')+
+    Object.entries(byMonth).sort().map(([m,n])=>'<div class="factor"><div class="flabel">'+m+'</div><div class="track"><div class="fill" style="width:'+(n/maxM*100)+'%;background:var(--lime)"></div></div><div class="out">'+n+'</div></div>').join('')+
     '</div>';
   }
   html+='<button class="act" onclick="openCatchForm()">+ Log a catch</button>'+
