@@ -566,17 +566,15 @@ function dayStrip(){
     const dd=dayData(o); if(!dd)return '';
     const sc=scoreDay(dd,state.species,o).score;
     const dt=dayDate(o);
-    const dow=o===0?'Today':dt.toLocaleDateString('en-GB',{weekday:'short'});
+    const dow=dt.toLocaleDateString('en-GB',{weekday:'short'});
     const sel=o===state.dayOffset;
-    const label=dow+' '+dt.getDate()+' '+dt.toLocaleDateString('en-GB',{month:'short'})+', score '+sc+
+    const label=(o===0?'Today, ':'')+dow+' '+dt.getDate()+' '+dt.toLocaleDateString('en-GB',{month:'short'})+', score '+sc+
       ', water '+fmt1(dd.water)+' degrees, '+Math.round(dd.cloudMean)+'% cloud, wind '+Math.round(dd.windMean)+
       ' mph, air '+Math.round(dd.tempMin)+' to '+Math.round(dd.tempMax)+' degrees, rain '+dd.rainMm+' millimetres';
-    return '<button type="button" class="day-tile'+(sel?' sel':'')+(o===0?' is-today':'')+'" '+
+    return '<button type="button" class="day-tile'+(sel?' sel':'')+'" '+
       'aria-pressed="'+sel+'" aria-label="'+esc(label)+'" onclick="pickStripDay('+o+')">'+
-      '<span class="day-dow">'+dow+'</span>'+
-      '<span class="day-date">'+dt.getDate()+' '+dt.toLocaleDateString('en-GB',{month:'short'})+'</span>'+
+      '<span class="day-dow">'+dow+' '+dt.getDate()+' '+dt.toLocaleDateString('en-GB',{month:'short'})+'</span>'+
       miniRing(sc)+
-      (o===0?'<span class="today-tag">Today</span>':'<span class="today-tag ghost-tag" aria-hidden="true">Today</span>')+
       tileSummary(fmt1(dd.water)+'°',Math.round(dd.cloudMean)+'%',Math.round(dd.windMean)+' mph',
         Math.round(dd.tempMin)+'→'+Math.round(dd.tempMax)+'°',dd.rainMm+' mm')+
       '</button>';
