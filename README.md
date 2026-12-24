@@ -21,9 +21,15 @@ reference.
 
 Sections: Today · Weigh (lb + oz) · Species · Guide · Clubs & waters · Log · PBs.
 
-Log fish for Aaron or Arthur: Everyone / Aaron / Arthur columns filter the
-stats and sessions, and each session splits into an Aaron half and an Arthur
-half. Ghost carp and F1 carp are their own log types. The PBs page is a
+Log fish for Aaron (blue) or Arthur (orange) — the site is two-tone blue and
+orange with neutrals only, and a great (85–94) or exceptional (95+) score
+turns orange. Everyone / Aaron / Arthur columns filter the stats and
+sessions, and each session splits into an Aaron half and an Arthur half.
+Every session has a **Recap** button: a head-to-head for that session with
+counts, species split, biggest fish, estimated totals, predicted score vs
+what actually happened, conditions and the best photo, plus a **Share
+recap** button that makes a PNG image of it — all from your own catches in
+your browser. Ghost carp and F1 carp are their own log types. The PBs page is a
 trophy wall plus species rows, updating itself from weighed fish merged with
 PB-only records you add there (angler, species, exact weight lb/oz and/or
 length cm, photos, optional venue/date/notes — editable and deletable, and

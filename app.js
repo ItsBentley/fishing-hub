@@ -132,6 +132,21 @@ const SPECIES={
 const SPECIES_KEYS=Object.keys(SPECIES);
 const VERDICTS=[[95,'Exceptional','EXCEPTIONAL'],[85,'Great day','GREAT DAY'],[65,'Good day','GOOD DAY'],[45,'Fair — a real chance','FAIR — A REAL CHANCE'],[25,'Hard going — go fine, go patient','HARD GOING — GO FINE, GO PATIENT'],[0,'Better to wait for a better day','BETTER TO WAIT FOR A BETTER DAY']];
 const verdictFor=s=>VERDICTS.find(v=>s>=v[0]);
+/* Score bands, two-tone blue + orange: muted neutral, then blues, then
+   orange. Great 85–94 is the lighter orange #ff8a33 (dark text on a filled
+   band); Exceptional 95+ is the deeper #f96d00 (white text). Aaron is blue,
+   Arthur is orange; everything else is neutral. */
+const SCORE_BANDS=[
+  {min:95,range:'95+',label:'Exceptional',hex:'#f96d00',text:'#fff'},
+  {min:85,range:'85–94',label:'Great day',hex:'#ff8a33',text:'#241100'},
+  {min:65,range:'65–84',label:'Good day',hex:'#6fc0ff',text:'#06263f'},
+  {min:45,range:'45–64',label:'Fair',hex:'#3d9bff',text:'#fff'},
+  {min:25,range:'25–44',label:'Hard going',hex:'#4a7fb5',text:'#fff'},
+  {min:0,range:'Under 25',label:'Better to wait',hex:'#64798d',text:'#fff'}];
+const bandFor=s=>SCORE_BANDS.find(b=>s>=b.min)||SCORE_BANDS[SCORE_BANDS.length-1];
+const bandColour=s=>bandFor(s).hex;
+const bandHex=s=>bandFor(s).hex;
+const bandText=s=>bandFor(s).text;
 
 /* ---------- state ---------- */
 let state={
@@ -530,8 +545,8 @@ function dialSVG(score){
   const ang=2*Math.PI*frac;
   const dx=100+r*Math.sin(ang),dy=100-r*Math.cos(ang);
   return '<svg viewBox="0 0 200 200"><circle cx="100" cy="100" r="'+r+'" fill="none" stroke="rgba(120,180,240,.16)" stroke-width="13"/>'+
-  '<circle cx="100" cy="100" r="'+r+'" fill="none" stroke="#3d9bff" stroke-width="13" stroke-linecap="round" stroke-dasharray="'+c+'" stroke-dashoffset="'+(c*(1-frac))+'" style="filter:drop-shadow(0 0 10px rgba(61,155,255,.55))"/></svg>'+
-  '<div style="position:absolute;left:'+(dx/2)+'%;top:'+(dy/2)+'%;width:27px;height:27px;border-radius:50%;background:var(--rasp);border:3px solid #050f1c;transform:translate(-50%,-50%)"></div>';
+  '<circle cx="100" cy="100" r="'+r+'" fill="none" stroke="'+bandHex(score)+'" stroke-width="13" stroke-linecap="round" stroke-dasharray="'+c+'" stroke-dashoffset="'+(c*(1-frac))+'" style="filter:drop-shadow(0 0 10px '+bandHex(score)+'8c)"/></svg>'+
+  '<div style="position:absolute;left:'+(dx/2)+'%;top:'+(dy/2)+'%;width:27px;height:27px;border-radius:50%;background:'+bandHex(score)+';border:3px solid #050f1c;transform:translate(-50%,-50%)"></div>';
 }
 function ticker(v,sp){
   const items=['FISH SMARTER','<span class="r">BLANK LESS</span>','STILLWATER','<span class="r">CARP · PERCH · PIKE · TENCH · ROACH</span>','BANKSIDE HUB'];
@@ -539,7 +554,7 @@ function ticker(v,sp){
   return '<div class="ticker"><div class="track">'+set+set+'</div></div>';
 }
 const FACTOR_LABELS={water:'Water temperature',light:'Light / cloud',wind:'Wind',air:'Air & trend',rain:'Rain',season:'Season',pressure:'Pressure'};
-const FACTOR_COLOURS=['var(--rasp)','var(--blue)','var(--lime)'];
+const FACTOR_COLOURS=['var(--orange)','var(--blue)','var(--neutral)'];
 function factorBars(sc,d){
   const notes={water:d.water.toFixed(1)+'°C est',light:Math.round(d.cloudMean)+'% cloud',wind:Math.round(d.windMean)+' mph · gusting '+Math.round(d.gustMax),air:Math.round(d.tempMin)+'° → '+Math.round(d.tempMax)+'°',rain:d.rainMm+' mm · '+d.rainProb+'% chance',season:fmtDate(dayDate(state.dayOffset)).replace(/ \d{4}$/,''),pressure:d.pressure+' hPa'};
   return '<div class="score-bars">'+Object.keys(FACTOR_LABELS).map((k,i)=>{
@@ -896,9 +911,9 @@ function hourGraph(d){
     lane('Temperature °C',h=>'<div class="val">'+Math.round(h.temp)+'°</div><div class="barv" style="height:'+Math.max(4,(h.temp-tMin)/Math.max(1,tMax-tMin)*44)+'px"></div>')+
     lane('Rain chance %',h=>'<div class="val">'+(h.prob??0)+'%</div><div class="barv" style="height:'+Math.max(2,(h.prob??0)/100*40)+'px;background:#6fc0ff"></div>')+
     lane('Wind mph',h=>'<div class="val">'+Math.round(h.wind)+'</div><div class="barv" style="height:'+Math.max(2,h.wind/30*40)+'px;background:var(--dim)"></div>')+
-    lane('Gusts mph',h=>'<div class="val" style="color:var(--rasp)">'+Math.round(h.gust)+'</div><div class="barv" style="height:'+Math.max(2,h.gust/50*40)+'px;background:var(--rasp)"></div>')+
+    lane('Gusts mph',h=>'<div class="val" style="color:var(--orange)">'+Math.round(h.gust)+'</div><div class="barv" style="height:'+Math.max(2,h.gust/50*40)+'px;background:var(--orange)"></div>')+
     '<p class="hour-legend">Shaded columns = best window '+d.bestWindow.start+'–'+d.bestWindow.end+' · sunrise '+d.sunrise+' · sunset '+d.sunset+'</p></div>';
-  return '<div class="hour-graph"><p class="hour-legend">Temperature line · blue bars = rain chance % · arrows = wind · pink bars = gusts · dashed = sunrise/sunset</p>'+lanes+'</div>';
+  return '<div class="hour-graph"><p class="hour-legend">Temperature line · blue bars = rain chance % · arrows = wind · orange bars = gusts · dashed = sunrise/sunset</p>'+lanes+'</div>';
 }
 function secHead(title,sub){
   const t=title.replace(/(\S+)$/,'<span class="last">$1</span>');
@@ -908,8 +923,7 @@ function secHead(title,sub){
    Picked design: full-width 7-day mini-ring strip between ticker and tiles,
    hourly rectangle tiles below. Every tile summary is exactly, in order:
    water temp, light/cloud, wind, air temp, rain. Real Open-Meteo data. */
-const bandColour=s=>s>=65?'var(--lime)':s>=45?'var(--blue)':s>=25?'#ffb400':'var(--rasp)';
-const bandHex=s=>s>=65?'#a6e34d':s>=45?'#3d9bff':s>=25?'#ffb400':'#ff4d7e';
+/* bandColour/bandHex/bandText live with SCORE_BANDS near VERDICTS above. */
 function miniRing(score){
   const r=21,c=2*Math.PI*r,frac=clamp(score,0,100)/100;
   return '<span class="mini-ring"><svg viewBox="0 0 52 52" aria-hidden="true">'+
@@ -1069,7 +1083,7 @@ function venueCompareHTML(sp){
     const ring=r.score==null?'<span class="compare-ring none">—</span>'
       :'<span class="compare-ring" style="--ring:'+bandColour(r.score)+';--frac:'+(r.score/100)+'"><b>'+r.score+'</b></span>';
     const chips=r.score==null?''
-      :'<span class="chips compare-chips"><span class="chip on">'+esc(r.verdict)+'</span>'+
+      :'<span class="chips compare-chips"><span class="chip on" style="background:'+bandHex(r.score)+';border-color:'+bandHex(r.score)+';color:'+bandText(r.score)+'">'+esc(r.verdict)+'</span>'+
        '<span class="chip">High '+r.high+'°</span><span class="chip">Water '+r.water.toFixed(1)+'°</span>'+
        '<span class="chip">Rain '+r.rain+' mm</span><span class="chip">Wind '+r.wind+' mph</span></span>';
     return '<button class="compare-row'+(current?' current':'')+'" onclick="selectVenue(\''+r.venue.id+'\')" '+
@@ -1119,7 +1133,7 @@ function renderToday(){
     '<p class="hero-bet">A low score means hard going, not impossible.</p>'+
     '<p class="hero-week">Best of the next 7 for '+esc(sp.name)+': '+(bestDay===0?'today':fmtDate(dayDate(bestDay)))+' ('+weekScores[bestDay]+')</p>'+
     '<div class="hero-pills"><div class="datechip"><span class="dot"></span>'+fmtDate(dayDate(state.dayOffset))+' · '+esc(v.name)+'</div>'+refreshPillHTML()+'</div></div>'+
-    '<div class="dialwrap"><div class="dial">'+dialSVG(sc.score)+'<div class="centre"><div class="score">'+sc.score+'</div><div class="of">Score / 100</div><div class="verd">'+esc(verd[1].replace(/ —.*/,'').replace(' for a better day',''))+'</div></div></div></div></div>';
+    '<div class="dialwrap"><div class="dial">'+dialSVG(sc.score)+'<div class="centre"><div class="score">'+sc.score+'</div><div class="of">Score / 100</div><div class="verd" style="color:'+bandColour(sc.score)+'">'+esc(verd[1].replace(/ —.*/,'').replace(' for a better day',''))+'</div></div></div></div></div>';
   /* 2 ticker */
   html+=ticker(v,sp);
   /* 2b day strip + hourly row, between ticker and tiles */
@@ -1135,35 +1149,35 @@ function renderToday(){
   const peakPct=clamp((d.tempMax+5)/35*100,0,100);
   const pTrend=d.pressureDelta<=-2?'falling':d.pressureDelta>=2?'rising':'steady';
   html+='<div class="equal-cards">';
-  html+='<div class="card window-card"><div class="card-head">'+kicker('Best window')+'</div>'+'<div class="window-time">'+d.bestWindow.start+' – '+d.bestWindow.end+'</div><p>'+esc(d.bestWindowNote)+'</p><div class="gauge"><div class="bar"><div class="fill" style="left:'+(+d.bestWindow.start.slice(0,2)/24*100)+'%;width:'+(2/24*100)+'%;background:var(--rasp)"></div></div><div class="scale"><span>Dawn '+d.sunrise+'</span><span>Best '+d.bestWindow.start+'–'+d.bestWindow.end+'</span><span>Dusk '+d.sunset+'</span></div></div></div>';
+  html+='<div class="card window-card"><div class="card-head">'+kicker('Best window')+'</div>'+'<div class="window-time">'+d.bestWindow.start+' – '+d.bestWindow.end+'</div><p>'+esc(d.bestWindowNote)+'</p><div class="gauge"><div class="bar"><div class="fill" style="left:'+(+d.bestWindow.start.slice(0,2)/24*100)+'%;width:'+(2/24*100)+'%;background:var(--orange)"></div></div><div class="scale"><span>Dawn '+d.sunrise+'</span><span>Best '+d.bestWindow.start+'–'+d.bestWindow.end+'</span><span>Dusk '+d.sunset+'</span></div></div></div>';
   html+='<div class="card"><div class="card-head">'+kicker('Water temperature · last 4 weeks')+'</div>'+'<div class="big">'+d.water.toFixed(1)+'<span class="unit"> °C est</span></div>'+
     '<p>'+(trendWord[0].toUpperCase()+trendWord.slice(1))+' · '+(d.waterTrend>0?'+':'')+d.waterTrend.toFixed(1)+'°C vs 3 days ago'+(d.waterTrend<=-0.5?' — cooling water slows the fish down':'')+'</p>'+
     '<p>'+(below>0?below.toFixed(1)+'°C below the '+sp.name.toLowerCase()+' plateau ('+plo+'–'+phi+'°C) — expect slower feeding.':d.water>phi?'Above the '+sp.name.toLowerCase()+' plateau ('+plo+'–'+phi+'°C) — fish early and late.':'Inside the '+sp.name.toLowerCase()+' plateau ('+plo+'–'+phi+'°C) — feeding water.')+'</p>'+
-    '<div class="gauge"><div class="bar"><div class="fill" style="left:'+(plo/30*100)+'%;width:'+((phi-plo)/30*100)+'%;background:var(--lime)"></div><div class="mark" style="left:'+(d.water/30*100)+'%"></div></div>'+
+    '<div class="gauge"><div class="bar"><div class="fill" style="left:'+(plo/30*100)+'%;width:'+((phi-plo)/30*100)+'%;background:var(--orange)"></div><div class="mark" style="left:'+(d.water/30*100)+'%"></div></div>'+
     '<div class="scale"><span>0°C</span><span class="mid">'+plo+'–'+phi+'°C plateau</span><span>30°C</span></div>'+
     '<svg viewBox="0 0 300 76" style="width:100%;height:96px;display:block;margin-top:10px"><polyline points="'+pts+'" fill="none" stroke="#3d9bff" stroke-width="2.5" stroke-linejoin="round"/></svg>'+
     '<div class="scale"><span>'+fmtDate(hist[0].date).replace(/ \d{4}$/,'')+'</span><span>last 28 days · ranged '+hMin.toFixed(1)+'–'+hMax.toFixed(1)+'°C</span><span>'+fmtDate(hist[hist.length-1].date).replace(/ \d{4}$/,'')+'</span></div></div></div>';
-  html+='<div class="card"><div class="card-head">'+kicker('Sunrise · Sunset')+'</div>'+'<div class="big">'+d.sunrise+' <span class="unit">→</span> <span style="color:var(--lime)">'+d.sunset+'</span></div>'+
-    '<p>Dawn and dusk are prime times. Moon: '+m.name+', '+m.illum+'% lit.</p><div class="gauge"><div class="bar"><div class="fill" style="left:'+((+d.sunrise.slice(0,2)+ +d.sunrise.slice(3)/60)/24*100)+'%;width:'+(((+d.sunset.slice(0,2)+ +d.sunset.slice(3)/60)-(+d.sunrise.slice(0,2)+ +d.sunrise.slice(3)/60))/24*100)+'%;background:linear-gradient(90deg,var(--blue),var(--lime))"></div></div><div class="scale"><span>Sunrise '+d.sunrise+'</span><span>Daylight</span><span>Sunset '+d.sunset+'</span></div></div></div>';
-  html+='<div class="card"><div class="card-head">'+kicker('Air temperature')+'</div>'+'<div class="big">'+Math.round(d.tempMin)+'° <span class="unit">→</span> <span style="color:var(--rasp)">'+Math.round(d.tempMax)+'°</span></div>'+
+  html+='<div class="card"><div class="card-head">'+kicker('Sunrise · Sunset')+'</div>'+'<div class="big">'+d.sunrise+' <span class="unit">→</span> <span style="color:var(--orange)">'+d.sunset+'</span></div>'+
+    '<p>Dawn and dusk are prime times. Moon: '+m.name+', '+m.illum+'% lit.</p><div class="gauge"><div class="bar"><div class="fill" style="left:'+((+d.sunrise.slice(0,2)+ +d.sunrise.slice(3)/60)/24*100)+'%;width:'+(((+d.sunset.slice(0,2)+ +d.sunset.slice(3)/60)-(+d.sunrise.slice(0,2)+ +d.sunrise.slice(3)/60))/24*100)+'%;background:linear-gradient(90deg,var(--blue),var(--orange))"></div></div><div class="scale"><span>Sunrise '+d.sunrise+'</span><span>Daylight</span><span>Sunset '+d.sunset+'</span></div></div></div>';
+  html+='<div class="card"><div class="card-head">'+kicker('Air temperature')+'</div>'+'<div class="big">'+Math.round(d.tempMin)+'° <span class="unit">→</span> <span style="color:var(--orange)">'+Math.round(d.tempMax)+'°</span></div>'+
     '<p>'+esc(CODE_WORDS[d.code]||'—')+(d.feels!=null?' · feels like '+Math.round(d.feels)+'° now':'')+' · about '+Math.round(d.cloudMean)+'% cloud</p>'+
-    '<div class="gauge"><div class="bar"><div class="fill" style="width:100%;background:linear-gradient(90deg,var(--blue),var(--rasp))"></div><div class="mark" style="left:'+peakPct+'%"></div></div>'+
+    '<div class="gauge"><div class="bar"><div class="fill" style="width:100%;background:linear-gradient(90deg,var(--blue),var(--orange))"></div><div class="mark" style="left:'+peakPct+'%"></div></div>'+
     '<div class="scale"><span>-5°</span><span>'+Math.round(d.tempMax)+'° peak</span><span>30°</span></div></div></div>';
   html+='</div><div class="equal-cards">';
   html+='<div class="card"><div class="card-head">'+kicker('Wind · '+compass(d.dir))+helpPill(sc.subs.wind)+'</div>'+
     '<div class="big"><span class="blue">'+Math.round(d.windMean)+'</span><span class="unit"> mph → </span>gusting '+Math.round(d.gustMax)+'</div>'+
     '<p>Session average (07:00–18:00) from the '+compass(d.dir)+(d.current?'; right now '+Math.round(d.current.wind)+' mph, gusting '+Math.round(d.current.gust)+' mph':'')+'. Fish the downwind bank — the '+opposite(d.dir)+' shore, where the wind pushes the food.</p>'+
-    '<div class="gauge"><div class="bar"><div class="fill" style="width:'+clamp(d.windMean/40*100,0,100)+'%;background:linear-gradient(90deg,var(--blue),var(--lime))"></div><div class="mark" style="left:'+clamp(d.gustMax/40*100,0,100)+'%"></div></div>'+
+    '<div class="gauge"><div class="bar"><div class="fill" style="width:'+clamp(d.windMean/40*100,0,100)+'%;background:linear-gradient(90deg,var(--blue),var(--orange))"></div><div class="mark" style="left:'+clamp(d.gustMax/40*100,0,100)+'%"></div></div>'+
     '<div class="scale"><span>0 mph</span><span>gusting '+Math.round(d.gustMax)+' mph</span><span>40 mph</span></div></div></div>';
   html+='<div class="card"><div class="card-head">'+kicker('Rain')+helpPill(sc.subs.rain)+'</div>'+
-    '<div class="big"><span style="color:var(--rasp)">'+d.rainMm+'</span><span class="unit"> mm → </span>'+d.rainProb+'%<span class="unit"> chance</span></div>'+
+    '<div class="big"><span style="color:var(--orange)">'+d.rainMm+'</span><span class="unit"> mm → </span>'+d.rainProb+'%<span class="unit"> chance</span></div>'+
     '<p>'+(d.rainMm<0.5?'Dry all day — no rain to speak of. No colour going in, so keep loose feed minimal.':d.rainMm<4?'Light rain — a bit of colour and ripple can help; feed little and often.':'Proper rain — coloured water can switch fish on, but mind the banks and gusts.')+'</p>'+
-    '<div class="gauge"><div class="bar"><div class="fill" style="width:'+d.rainProb+'%;background:linear-gradient(90deg,var(--blue),var(--rasp))"></div></div>'+
+    '<div class="gauge"><div class="bar"><div class="fill" style="width:'+d.rainProb+'%;background:linear-gradient(90deg,var(--blue),var(--orange))"></div></div>'+
     '<div class="scale"><span>Dry</span><span>'+d.rainProb+'% chance</span><span>Certain</span></div></div></div>';
   html+='<div class="card"><div class="card-head">'+kicker('Pressure')+helpPill(sc.subs.pressure)+'</div>'+
     '<div class="big blue">'+d.pressure+'<span class="unit"> hPa</span></div>'+
     '<p>'+(pTrend[0].toUpperCase()+pTrend.slice(1))+' ('+(d.pressureDelta>0?'+':'')+d.pressureDelta+' hPa through the day). '+(pTrend==='falling'?'Falling pressure often gets fish moving before a front.':pTrend==='rising'?'Rising pressure can make fish cautious — fish fine.':'Steady and settled.')+'</p>'+
-    '<div class="gauge"><div class="bar"><div class="fill" style="width:'+clamp((d.pressure-960)/80*100,0,100)+'%;background:linear-gradient(90deg,var(--blue),var(--lime))"></div><div class="mark" style="left:'+((1013-960)/80*100)+'%;background:#fff"></div></div>'+
+    '<div class="gauge"><div class="bar"><div class="fill" style="width:'+clamp((d.pressure-960)/80*100,0,100)+'%;background:linear-gradient(90deg,var(--lake-deep),var(--neutral))"></div><div class="mark" style="left:'+((1013-960)/80*100)+'%;background:#fff"></div></div>'+
     '<div class="scale"><span>960 hPa</span><span>1013</span><span>1040 hPa</span></div></div></div>';
   html+='<div class="card"><div class="card-head">'+kicker('Forecast')+'</div>'+
     (d.current?'<div class="big blue">'+Math.round(d.current.temp)+'°C<span class="unit"> now</span></div><p>Right now, modelled for the water and labelled as such. Wind now '+Math.round(d.current.wind)+' mph, gusting '+Math.round(d.current.gust)+' mph · pressure '+Math.round(d.current.pressure)+' hPa.</p>':'')+
@@ -1247,7 +1261,7 @@ function renderWeigh(){
   '<button class="act blue" onclick="addSling()">+ Save sling</button>'+
   state.slings.map(s=>'<div class="check"><span class="sling-ic">'+icon('scales',21)+'</span><label>'+esc(s.name)+' — '+lbOz(s.weightLb)+'</label><button class="rm" onclick="deleteSling(\''+s.id+'\')">Delete</button></div>').join('')+
   '</div>'+
-  '<div class="card">'+kicker('Fish weight')+'<div class="big lime" id="fishResult">'+lbOz(fish)+'</div>'+
+  '<div class="card">'+kicker('Fish weight')+'<div class="big orange" id="fishResult">'+lbOz(fish)+'</div>'+
   '<p class="sub" id="fishWorking">'+(gross?'Gross '+lbOz(gross)+' − sling '+lbOz(slingW)+' = '+lbOz(fish)+' ('+(fish*0.453592).toFixed(2)+' kg).':'Enter the gross weight to see the fish weight.')+' lb AND oz everywhere — entry, sling, result, log.</p></div>'+
   '<button class="act" onclick="saveWeighToLog()">Save to catch log →</button>';
 }
@@ -1286,7 +1300,7 @@ function renderSpecies(){
   return secHead('Species',dayLabel)+
   '<div class="speciesgrid">'+SPECIES_KEYS.map(k=>{const sp=SPECIES[k];
     return '<div class="spcard" onclick="state.speciesDetail=\''+k+'\';render()"><img src='+SPECIES_IMG[sp.img]+' alt="'+sp.name+'">'+
-    '<div class="row"><b>'+sp.name+'</b><span class="sc">'+(scores[k]??'—')+'</span></div></div>';}).join('')+'</div>'+
+    '<div class="row"><b>'+sp.name+'</b><span class="sc" style="color:'+(scores[k]!=null?bandColour(scores[k]):'var(--dim)')+'">'+(scores[k]??'—')+'</span></div></div>';}).join('')+'</div>'+
   '<p class="prov">Scores for '+esc(dayLabel.toLowerCase())+' at '+(venue()?esc(venue().name):'your venue')+'. Tap a fish for full detail.</p>';
 }
 function renderSpeciesDetail(k){
@@ -1296,7 +1310,7 @@ function renderSpeciesDetail(k){
   const card=(t,body)=>'<div class="card">'+kicker(t)+'<p>'+esc(body)+'</p></div>';
   return kicker('Species detail · '+sp.name)+
   '<figure><img src='+SPECIES_IMG[sp.img]+' alt="'+sp.name+'" style="height:clamp(200px,32vw,340px)"></figure>'+
-  '<div style="display:flex;align-items:center;gap:18px;flex-wrap:wrap"><div class="big">'+sp.name.toUpperCase()+' <span class="lime" style="color:var(--lime)">'+(scores[k]??'—')+'</span></div>'+
+  '<div style="display:flex;align-items:center;gap:18px;flex-wrap:wrap"><div class="big">'+sp.name.toUpperCase()+' <span style="color:'+(scores[k]!=null?bandColour(scores[k]):'var(--dim)')+'">'+(scores[k]??'—')+'</span></div>'+
   '<button class="act" onclick="targetSpecies(\''+k+'\')">Target '+sp.name.toLowerCase()+'</button></div>'+
   card('Best water','Plateau '+sp.plateau[0]+'–'+sp.plateau[1]+'°C'+(d?' · today est. '+d.water.toFixed(1)+'°C '+(d.waterTrend<=-0.5?'falling':d.waterTrend>=0.5?'rising':'steady'):'')+
     ' · Logged by you: '+mine.length+(pb?' · PB '+lbOz(pb.weightLb):''))+
@@ -1322,14 +1336,17 @@ function renderGuide(){
   card('Best window','The two highest-scoring consecutive hours between 06:00 and 20:00 for the fish you have picked — each hour is scored with the full formula, and the best window is simply when you are most likely to catch. Put your best effort there.')+
   card('Finding waters','Clubs searches live OpenStreetMap waters (unverified) anywhere you look — search by postcode or town and pick a radius; distances recompute from where you search. Nothing is hard-stored: star a water, or a saved venue, to keep it in Favourites at the top of Clubs. Check access and permission before going.')+
   card('Estimated weights','If you enter a weight, that exact weight counts towards personal bests. If you leave it blank, you can add an estimated range instead — shown as a pill on the fish photo and never counted as a PB. The session card totals them by midpoint next to the species pills (exact total when every fish was weighed). Set your net-ring or mat size once in Log so photo estimates have a known-size reference; without a reference, leave the estimate blank.')+
-  card('Anglers & PBs','Log fish for Aaron or Arthur. Everyone / Aaron / Arthur columns at the top of Log filter the stats, sessions and water chart; each session tile splits into an Aaron half and an Arthur half with their own counts and totals. The PBs page updates itself from weighed fish and PB-only records you add there (exact weight lb/oz or length cm, with a photo) — biggest per person per species, weight and length separately, estimates never count. F1 carp is its own log type (small mouth, no or tiny barbules, deeper bronze-gold body), scored and pictured as carp.')+
+  card('Anglers & PBs','Log fish for Aaron or Arthur. Everyone / Aaron / Arthur columns at the top of Log filter the stats, sessions and water chart; each session tile splits into an Aaron half and an Arthur half with their own counts and totals, and its Recap button opens the head-to-head for that session — counts, species split, biggest fish, estimated totals, predicted score vs what actually happened, conditions and best photo, with a Share recap button that makes a PNG image of it. The PBs page updates itself from weighed fish and PB-only records you add there (exact weight lb/oz or length cm, with a photo) — biggest per person per species, weight and length separately, estimates never count. F1 carp is its own log type (small mouth, no or tiny barbules, deeper bronze-gold body), scored and pictured as carp.')+
   card('Your data','Venues, favourites, catches, slings and checklist are stored in this browser only — nothing is uploaded. Export a backup from Log to move to another phone or keep a copy. Clearing browser data wipes it.')+
   card('Fish care','Wet hands and mat, support the fish horizontally, keep it low over the mat, unhook quickly and return it promptly. Rest barbel and pike in the net before release.')+
   card('Honest science','Weights are evidence-graded priors, not a fitted catch model. Pressure and solunar effects are weak. The water-temperature estimate is the main uncertainty. Weather: Open-Meteo (free, no API key), modelled — not direct Met Office, and no severe-weather warnings.')+
   '<div class="card">'+kicker('Colour key')+
-  '<p><span class="swatch" style="background:var(--blue)"></span> Blue — primary / score / wind<br>'+
-  '<span class="swatch" style="background:var(--rasp)"></span> Raspberry — accent / best window / headline<br>'+
-  '<span class="swatch" style="background:var(--lime)"></span> Lime — verdict / positive / helping</p></div>';
+  '<p><span class="swatch" style="background:var(--blue)"></span> Blue — Aaron, and the score up to a good day<br>'+
+  '<span class="swatch" style="background:var(--orange)"></span> Orange — Arthur, best window and headline accents; a great or exceptional score turns orange<br>'+
+  '<span class="swatch" style="background:var(--neutral)"></span> Neutrals — everything else</p>'+
+  '<div class="band-strip" role="img" aria-label="Score bands: under 25 better to wait, 25 to 44 hard going, 45 to 64 fair, 65 to 84 good day, 85 to 94 great day, 95 plus exceptional">'+
+  [...SCORE_BANDS].reverse().map(b=>'<span class="band-seg" style="background:'+b.hex+';color:'+b.text+'"><b>'+b.range+'</b>'+b.label+'</span>').join('')+
+  '</div></div>';
 }
 
 /* ---------- Clubs & waters ----------
@@ -1353,7 +1370,7 @@ function renderClubs(){
   }
   html+='<div id="foundWaters">'+kicker('Nearby waters — unverified')+'</div>'+
   '<div class="searchrow"><input id="clubSearch" placeholder="Search postcode or town…" onkeydown="if(event.key===\'Enter\')searchClubs()"><button class="act blue" onclick="searchClubs()">Search</button></div>'+
-  '<div class="chips">'+[5,10,15,25,40].map(r=>'<button class="chip'+(state.clubRadius===r?' lime-on':'')+'" onclick="setClubRadius('+r+')">'+r+' mi'+(state.clubRadius===r?'<span class="tick"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m4 12.5 5 5L20 6.5"/></svg></span>':'')+'</button>').join('')+'</div>'+
+  '<div class="chips">'+[5,10,15,25,40].map(r=>'<button class="chip'+(state.clubRadius===r?' orange-on':'')+'" onclick="setClubRadius('+r+')">'+r+' mi'+(state.clubRadius===r?'<span class="tick"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m4 12.5 5 5L20 6.5"/></svg></span>':'')+'</button>').join('')+'</div>'+
   '<p class="sub">From: '+esc(origin.label)+' — search box starts empty. Live from OpenStreetMap ('+state.clubRadius+' miles): waters, not checked clubs — no membership, price or rules info. Check access and permission before going. © OpenStreetMap contributors (ODbL).</p>';
   if(state.foundStatus==='loading'){
     html+='<div class="card"><p>Searching OpenStreetMap waters near '+esc(origin.label)+'… usually a few seconds.'+(state.foundAttempt>1?' The map service was busy, retrying…':'')+'</p></div>';
@@ -1621,6 +1638,295 @@ window.saveWeightReference=()=>{
   if(!saveAll()){const el=$('#refStatus');if(el)el.textContent='Could not save — browser storage is full.';return;}
   render();
 };
+/* ---------- session recap: Option 2 head-to-head ----------
+   Every session in Log gets a Recap button. It opens Aaron vs Arthur for
+   that session only — counts, species split, biggest fish, estimated
+   totals, predicted score vs what actually happened, conditions and the
+   best photo — all worked out live from that session's catches in this
+   browser. Share recap draws the same recap to a PNG image. */
+function sessionSnapshot(fish){
+  // Snapshot from the most-caught species that day (its score labels the
+  // Score tile); the other conditions are the same day's either way.
+  const counts=new Map();
+  fish.forEach(c=>counts.set(c.species,(counts.get(c.species)||0)+1));
+  let snapCatch=null,snapCount=-1;
+  fish.forEach(c=>{if(c.snapshot&&counts.get(c.species)>snapCount){snapCatch=c;snapCount=counts.get(c.species);}});
+  return{snapCatch,s:snapCatch?snapCatch.snapshot:null};
+}
+const catchWeightValue=c=>{
+  if(c.weightLb>0)return{lb:+c.weightLb,exact:true};
+  const e=cleanEstimate(c.estimatedWeight);
+  return e?{lb:(e.lowLb+e.highLb)/2,exact:false}:null;
+};
+function recapAngler(fish,name,pbWinners){
+  const mine=fish.filter(c=>anglerOf(c)===name);
+  const counts=new Map();
+  mine.forEach(c=>counts.set(c.species,(counts.get(c.species)||0)+1));
+  const species=[...counts.entries()].sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0]));
+  let biggest=null,biggestValue=null;
+  mine.forEach(c=>{const v=catchWeightValue(c);
+    if(v&&(!biggestValue||v.lb>biggestValue.lb||(v.lb===biggestValue.lb&&v.exact&&!biggestValue.exact))){
+      biggest=c;biggestValue=v;}});
+  const isPb=c=>!!(c&&c.weightLb>0&&pbWinners[pbKey(c)]&&pbWinners[pbKey(c)].id===c.id);
+  let knownTotal=0,knownCount=0,anyEstimated=false;
+  mine.forEach(c=>{const v=catchWeightValue(c);
+    if(v){knownTotal+=v.lb;knownCount++;if(!v.exact)anyEstimated=true;}});
+  let totalLabel='';
+  if(mine.length&&knownCount===mine.length)totalLabel=sessionTotalLabel(mine);
+  else if(knownCount)totalLabel='est. total ~'+fmtLb(knownTotal)+' so far ('+knownCount+' of '+mine.length+' weighed/estimated)';
+  else if(mine.length)totalLabel='No weights or estimates yet';
+  return{name,fish:mine,count:mine.length,species,biggest,biggestValue,
+    biggestIsPb:isPb(biggest),pbCount:mine.filter(isPb).length,
+    knownTotal,knownCount,anyEstimated,totalLabel};
+}
+function sessionRecapData(sess){
+  const pbWinners=pbWeightWinners();
+  const aaron=recapAngler(sess.fish,'Aaron',pbWinners);
+  const arthur=recapAngler(sess.fish,'Arthur',pbWinners);
+  const{snapCatch,s}=sessionSnapshot(sess.fish);
+  const byWeight=[...sess.fish].sort((a,b)=>
+    ((catchWeightValue(b)||{}).lb||0)-((catchWeightValue(a)||{}).lb||0));
+  const bestPhotoCatch=byWeight.find(c=>photosOf(c).length)||byWeight[0]||null;
+  return{aaron,arthur,snapCatch,snapshot:s,bestPhotoCatch,
+    bestPhotoIsReal:!!(bestPhotoCatch&&photosOf(bestPhotoCatch).length),
+    totalFish:sess.fish.length,pbCount:aaron.pbCount+arthur.pbCount};
+}
+function findSession(key){
+  const fish=state.catches.filter(c=>
+    encodeURIComponent(c.venue||'No venue')+'|'+encodeURIComponent(c.date)===key);
+  if(!fish.length)return null;
+  return{key,venue:fish[0].venue||'No venue',date:fish[0].date,fish};
+}
+const recapBiggestLabel=r=>r.biggest?
+  r.biggest.species+' · '+(r.biggestValue.exact?lbOz(r.biggestValue.lb):'est. ~'+fmtLb(r.biggestValue.lb))+
+  (r.biggestIsPb?' · PB':''):'No weighed or estimated fish';
+window.openRecap=(key,anchor)=>{
+  if(anchor&&sheetKind==='recap'&&sheetAnchor===anchor&&$('#sheet').classList.contains('open')){closeSheets();return;}
+  const sess=findSession(key); if(!sess)return;
+  const d=sessionRecapData(sess);
+  const num=(v,fix)=>v==null||isNaN(+v)?'—':(+v).toFixed(fix||0);
+  const dateLabel=fmtDate(new Date(sess.date+'T12:00:00'));
+  const verdict=d.aaron.count===d.arthur.count?
+    'Level pegging — '+d.aaron.count+' fish each':
+    (d.aaron.count>d.arthur.count?'Aaron':'Arthur')+' takes it '+
+      Math.max(d.aaron.count,d.arthur.count)+'–'+Math.min(d.aaron.count,d.arthur.count);
+  const col=r=>'<div class="recap-col '+r.name.toLowerCase()+'">'+
+    '<div class="recap-name">'+r.name+'</div>'+
+    '<div class="recap-count">'+r.count+'<span> fish</span></div>'+
+    (r.species.length?'<ul class="recap-species">'+r.species.map(([sp,n])=>
+      '<li><b>'+n+'×</b> '+esc(sp)+'</li>').join('')+'</ul>':'<p class="sub">No fish</p>')+
+    '<p class="recap-biggest"><small>Biggest</small>'+esc(recapBiggestLabel(r))+'</p>'+
+    (r.totalLabel?'<p class="recap-total">'+esc(r.totalLabel)+'</p>':'')+'</div>';
+  let html=kicker('Session recap · Head-to-head')+
+    '<h2 class="recap-title">'+esc(sess.venue)+'</h2>'+
+    '<p class="sub">'+esc(dateLabel)+' · '+d.totalFish+' fish'+
+      (d.pbCount?' · '+d.pbCount+' PB'+(d.pbCount>1?'s':''):'')+'</p>'+
+    '<p class="recap-verdict">'+esc(verdict)+'</p>'+
+    '<div class="recap-cols">'+col(d.aaron)+col(d.arthur)+'</div>';
+  const s=d.snapshot;
+  html+='<div class="recap-vs"><div><small>Predicted</small>'+
+    (s&&s.score!=null?
+      '<b style="color:'+bandColour(s.score)+'">'+num(s.score)+'</b>'+
+      '<span>'+esc(verdictFor(s.score)[1].replace(/ —.*/,'').replace(' for a better day',''))+
+      (/carp/i.test(d.snapCatch.species)?' · Carp score':' · '+esc(d.snapCatch.species)+' score')+'</span>'
+      :'<b>—</b><span>No predicted score saved</span>')+
+    '</div><div class="recap-vs-mid">vs</div><div><small>Actual</small>'+
+    '<b>'+d.totalFish+' fish</b><span>'+
+      (d.pbCount?d.pbCount+' PB'+(d.pbCount>1?'s':'')+' landed':'No PB this session')+'</span></div></div>';
+  if(s){
+    const trend=s.trend<=-0.5?'falling':s.trend>=0.5?'rising':'steady';
+    const tile=(cls,label,value)=>'<div class="condtile '+cls+'"><small>'+label+'</small><div class="condval">'+value+'</div></div>';
+    html+='<div class="cond">Conditions that day</div><div class="condtiles">'+
+      tile('c-orange','Score','<b style="color:'+(s.score!=null?bandColour(s.score):'inherit')+'">'+num(s.score)+'</b> '+esc(/carp/i.test(d.snapCatch.species)?'Carp':d.snapCatch.species))+
+      tile('c-blue','Water temp','<b>'+num(s.water,1)+'°</b> '+trend)+
+      tile('c-neutral','Light / cloud','<b>'+num(s.cloud)+'%</b> cloud')+
+      tile('c-blue','Wind','<b>'+num(s.wind)+' mph</b>'+(s.dir?' '+esc(s.dir):'')+(s.gust!=null?' · gusts '+num(s.gust):''))+
+      tile('c-orange','Air temp','<b>'+num(s.airPeak)+'°</b> peak')+
+      tile('c-neutral','Rain','<b>'+num(s.rainMm,1)+'mm</b>'+(s.rainProb!=null?' · '+num(s.rainProb)+'%':''))+
+      '</div>';
+  }else{
+    html+='<p class="sub">No conditions snapshot for this session.</p>';
+  }
+  if(d.bestPhotoCatch){
+    const c=d.bestPhotoCatch,v=catchWeightValue(c);
+    const pill=v?(v.exact?'<span class="weight-pill exact'+((d.aaron.biggest===c&&d.aaron.biggestIsPb)||(d.arthur.biggest===c&&d.arthur.biggestIsPb)?' pb':'')+'">'+esc(lbOz(v.lb))+(((d.aaron.biggest===c&&d.aaron.biggestIsPb)||(d.arthur.biggest===c&&d.arthur.biggestIsPb))?' · PB':'')+'</span>'
+      :'<span class="weight-pill estimate">'+esc(estimateLabel(c))+'</span>'):'';
+    html+='<div class="cond">Best photo</div><div class="recap-photo" id="recapPhoto">'+
+      fishPhotoHTML(photosOf(c),c.species,pill)+
+      '<p class="sub">'+esc(c.species)+' · '+anglerOf(c)+
+      (d.bestPhotoIsReal?'':' · no photo logged, species picture shown')+'</p></div>';
+  }
+  html+='<button type="button" class="act" onclick="shareRecap(\''+key+'\',this)">Share recap</button>'+
+    '<button type="button" class="ghost" onclick="closeSheets()">Close</button>'+
+    '<p class="sub" id="recapStatus" role="status"></p>';
+  openSheetHTML(html,anchor,'recap');
+};
+/* Draw the recap as a shareable PNG (1080×1440). Blue for Aaron, orange
+   for Arthur, neutrals elsewhere; best photo across the top. */
+async function drawRecapPNG(sess,d,photoSrc){
+  try{await Promise.race([document.fonts.ready,new Promise(r=>setTimeout(r,800))]);}catch(e){}
+  let img=null;
+  if(photoSrc){
+    img=await new Promise(resolve=>{
+      const im=new Image();
+      const done=v=>resolve(v);
+      im.onload=()=>done(im); im.onerror=()=>done(null);
+      setTimeout(()=>done(null),4000);
+      if(/^https?:/.test(photoSrc))im.crossOrigin='anonymous';
+      im.src=photoSrc;
+    });
+  }
+  const W=1080,H=1440,cv=document.createElement('canvas');
+  cv.width=W;cv.height=H;
+  const x=cv.getContext('2d');
+  const BLUE='#3d9bff',ORANGE='#ff8a33',DIM='#9db8d2',WHITE='#ffffff';
+  const grad=x.createLinearGradient(0,0,0,H);
+  grad.addColorStop(0,'#0b2239');grad.addColorStop(1,'#050f1c');
+  x.fillStyle=grad;x.fillRect(0,0,W,H);
+  const glow=(cx,cy,r,colour)=>{const g=x.createRadialGradient(cx,cy,0,cx,cy,r);
+    g.addColorStop(0,colour);g.addColorStop(1,'rgba(0,0,0,0)');x.fillStyle=g;x.fillRect(0,0,W,H);};
+  glow(120,60,560,'rgba(61,155,255,.30)');
+  glow(1020,220,520,'rgba(255,138,51,.24)');
+  const rr=(a,b,w,h,r)=>{x.beginPath();x.moveTo(a+r,b);x.arcTo(a+w,b,a+w,b+h,r);
+    x.arcTo(a+w,b+h,a,b+h,r);x.arcTo(a,b+h,a,b,r);x.arcTo(a,b,a+w,b,r);x.closePath();};
+  const fit=(text,maxW)=>{if(x.measureText(text).width<=maxW)return text;
+    let t=text;while(t.length>1&&x.measureText(t+'…').width>maxW)t=t.slice(0,-1);return t+'…';};
+  const M=64,CW=W-2*M;
+  let y=92;
+  x.fillStyle=ORANGE;x.font='700 34px "Barlow Condensed", sans-serif';
+  x.fillText('// SESSION RECAP · HEAD-TO-HEAD',M,y);y+=26;
+  let titleSize=104;
+  x.font='italic 800 '+titleSize+'px "Barlow Condensed", sans-serif';
+  while(titleSize>52&&x.measureText(sess.venue.toUpperCase()).width>CW){
+    titleSize-=6;x.font='italic 800 '+titleSize+'px "Barlow Condensed", sans-serif';}
+  x.fillStyle=WHITE;y+=titleSize*.92;
+  x.fillText(fit(sess.venue.toUpperCase(),CW),M,y);y+=52;
+  x.font='600 38px Barlow, sans-serif';x.fillStyle=DIM;
+  x.fillText(fmtDate(new Date(sess.date+'T12:00:00'))+' · '+d.totalFish+' fish'+
+    (d.pbCount?' · '+d.pbCount+' PB'+(d.pbCount>1?'s':''):''),M,y);y+=58;
+  const verdict=d.aaron.count===d.arthur.count?
+    'Level pegging — '+d.aaron.count+' fish each':
+    (d.aaron.count>d.arthur.count?'Aaron':'Arthur')+' takes it '+
+      Math.max(d.aaron.count,d.arthur.count)+'–'+Math.min(d.aaron.count,d.arthur.count);
+  x.font='italic 800 52px "Barlow Condensed", sans-serif';
+  x.fillStyle=d.aaron.count===d.arthur.count?WHITE:(d.aaron.count>d.arthur.count?BLUE:ORANGE);
+  x.fillText(fit(verdict.toUpperCase(),CW),M,y);y+=34;
+  // best photo
+  const photoH=318;
+  rr(M,y,CW,photoH,28);x.save();x.clip();
+  if(img){
+    const scale=Math.max(CW/img.width,photoH/img.height);
+    const w=img.width*scale,h=img.height*scale;
+    x.drawImage(img,M+(CW-w)/2,y+(photoH-h)/2,w,h);
+  }else{
+    x.fillStyle='#0e2a47';x.fillRect(M,y,CW,photoH);
+  }
+  x.restore();
+  if(d.bestPhotoCatch){
+    const c=d.bestPhotoCatch,v=catchWeightValue(c);
+    const cap=c.species+' · '+anglerOf(c)+
+      (v?' · '+(v.exact?lbOz(v.lb):'est. ~'+fmtLb(v.lb)):'');
+    x.font='700 32px Barlow, sans-serif';
+    const capW=Math.min(CW-32,x.measureText(cap).width+44);
+    rr(M+16,y+photoH-66,capW,50,25);x.fillStyle='rgba(5,15,28,.78)';x.fill();
+    x.fillStyle=WHITE;x.fillText(fit(cap,capW-40),M+38,y+photoH-32);
+  }
+  y+=photoH+28;
+  // head-to-head columns
+  const colW=(CW-24)/2,colH=424;
+  [[d.aaron,BLUE,M],[d.arthur,ORANGE,M+colW+24]].forEach(([r,colour,cx])=>{
+    rr(cx,y,colW,colH,24);x.fillStyle='rgba(7,26,46,.82)';x.fill();
+    x.strokeStyle='rgba(120,180,240,.28)';x.lineWidth=2;x.stroke();
+    x.fillStyle=colour;x.fillRect(cx+24,y,colW-48,8);
+    let cy=y+72;
+    x.font='italic 800 54px "Barlow Condensed", sans-serif';x.fillStyle=colour;
+    x.fillText(r.name.toUpperCase(),cx+28,cy);cy+=118;
+    x.fillStyle=WHITE;x.font='italic 800 128px "Barlow Condensed", sans-serif';
+    x.fillText(String(r.count),cx+28,cy);
+    const countW=x.measureText(String(r.count)).width;
+    x.font='700 40px Barlow, sans-serif';x.fillStyle=DIM;
+    x.fillText('fish',cx+44+countW,cy);cy+=56;
+    x.font='600 34px Barlow, sans-serif';
+    const lines=r.species.slice(0,4).map(([sp,n])=>n+'× '+sp);
+    if(r.species.length>4)lines.push('+'+(r.species.length-4)+' more species');
+    if(!lines.length)lines.push('No fish');
+    lines.forEach(line=>{x.fillStyle='#d9e9f7';x.fillText(fit(line,colW-56),cx+28,cy);cy+=44;});
+    cy=y+colH-104;
+    x.font='700 26px Barlow, sans-serif';x.fillStyle=DIM;x.fillText('BIGGEST',cx+28,cy);cy+=42;
+    x.font='700 34px Barlow, sans-serif';x.fillStyle=WHITE;
+    x.fillText(fit(recapBiggestLabel(r),colW-56),cx+28,cy);cy+=46;
+    x.font='700 34px Barlow, sans-serif';x.fillStyle=colour;
+    x.fillText(fit(r.totalLabel||'',colW-56),cx+28,cy);
+  });
+  y+=colH+28;
+  // predicted vs actual
+  const vsH=158;
+  rr(M,y,CW,vsH,24);x.fillStyle='rgba(7,26,46,.82)';x.fill();
+  x.strokeStyle='rgba(120,180,240,.28)';x.lineWidth=2;x.stroke();
+  const s=d.snapshot;
+  x.font='700 26px Barlow, sans-serif';x.fillStyle=DIM;
+  x.fillText('PREDICTED',M+32,y+48);x.fillText('ACTUAL',M+CW-32-x.measureText('ACTUAL').width,y+48);
+  x.font='italic 800 76px "Barlow Condensed", sans-serif';
+  x.fillStyle=s&&s.score!=null?bandHex(s.score):DIM;
+  x.fillText(s&&s.score!=null?String(Math.round(s.score)):'—',M+32,y+122);
+  x.font='600 32px Barlow, sans-serif';x.fillStyle=DIM;
+  const predLabel=s&&s.score!=null?
+    verdictFor(s.score)[1].replace(/ —.*/,'').replace(' for a better day',''):'No score saved';
+  x.fillText(fit(predLabel,330),M+150,y+122);
+  x.font='italic 800 52px "Barlow Condensed", sans-serif';x.fillStyle=ORANGE;
+  x.fillText('VS',W/2-x.measureText('VS').width/2,y+104);
+  x.font='italic 800 76px "Barlow Condensed", sans-serif';x.fillStyle=WHITE;
+  const actual=d.totalFish+' fish'+(d.pbCount?' + '+d.pbCount+' PB':'');
+  x.fillText(actual,M+CW-32-x.measureText(actual).width,y+122);
+  y+=vsH+30;
+  if(s){
+    const num=(v,fix)=>v==null||isNaN(+v)?'—':(+v).toFixed(fix||0);
+    const trend=s.trend<=-0.5?'falling':s.trend>=0.5?'rising':'steady';
+    x.font='600 32px Barlow, sans-serif';x.fillStyle=DIM;
+    x.fillText(fit('Water '+num(s.water,1)+'° '+trend+' · '+num(s.cloud)+'% cloud · wind '+
+      num(s.wind)+' mph'+(s.dir?' '+s.dir:'')+' · air '+num(s.airPeak)+'° · rain '+
+      num(s.rainMm,1)+'mm',CW),M,y);y+=48;
+  }
+  x.font='italic 800 40px "Barlow Condensed", sans-serif';x.fillStyle=WHITE;
+  x.fillText('BANKSIDE HUB',M,H-56);
+  x.fillStyle=ORANGE;
+  const foot='Fish smarter, blank less.';
+  x.font='600 32px Barlow, sans-serif';
+  x.fillText(foot,M+CW-x.measureText(foot).width,H-56);
+  return new Promise(resolve=>cv.toBlob(resolve,'image/png'));
+}
+window.shareRecap=async(key,btn)=>{
+  const sess=findSession(key); if(!sess)return;
+  const status=$('#recapStatus');
+  const original=btn?btn.textContent:'';
+  if(btn){btn.disabled=true;btn.textContent='Making image…';}
+  if(status)status.textContent='';
+  try{
+    const d=sessionRecapData(sess);
+    const imgEl=document.querySelector('#recapPhoto img.active')||
+      document.querySelector('#recapPhoto img');
+    const blob=await drawRecapPNG(sess,d,imgEl?imgEl.src:null);
+    if(!blob)throw new Error('Could not make the recap image.');
+    const slug=sess.venue.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')||'session';
+    const file=new File([blob],'bankside-recap-'+slug+'-'+sess.date+'.png',{type:'image/png'});
+    if(navigator.canShare&&navigator.canShare({files:[file]})){
+      await navigator.share({files:[file],title:'Bankside session recap',
+        text:sess.venue+' — Aaron '+d.aaron.count+' vs Arthur '+d.arthur.count});
+      if(status)status.textContent='Recap shared.';
+    }else{
+      const url=URL.createObjectURL(blob);
+      const a=document.createElement('a');
+      a.href=url;a.download=file.name;document.body.appendChild(a);a.click();a.remove();
+      setTimeout(()=>URL.revokeObjectURL(url),4000);
+      if(status)status.textContent='Recap image downloaded — share it from your downloads.';
+    }
+  }catch(err){
+    if(err&&err.name==='AbortError'){if(status)status.textContent='';}
+    else if(status)status.textContent='Could not share the recap image — '+(err&&err.message?err.message:'try again.');
+  }finally{
+    if(btn){btn.disabled=false;btn.textContent=original;}
+  }
+};
 function renderLog(){
   let html=secHead('Catch log','Your catches, your browser');
   if(!state.catches.length){
@@ -1653,14 +1959,7 @@ function renderLog(){
     const num=(v,fix)=>v==null||isNaN(+v)?'—':(+v).toFixed(fix||0);
     html+=[...sessions.values()].filter(sess=>filt==='everyone'||sess.fish.some(c=>anglerOf(c)===filt)).map(sess=>{
       const open=state.expandedSession===sess.key;
-      const counts=new Map();
-      sess.fish.forEach(c=>counts.set(c.species,(counts.get(c.species)||0)+1));
-      // Session snapshot: from the most-caught species that day (its score
-      // labels the Score tile); other conditions are the same day's either way.
-      let snapCatch=null,snapCount=-1;
-      sess.fish.forEach(c=>{if(c.snapshot&&counts.get(c.species)>snapCount){snapCatch=c;snapCount=counts.get(c.species);}});
-      const s=snapCatch?snapCatch.snapshot:null;
-      const pillCols=['blue','lime','rasp'];
+      const{snapCatch,s}=sessionSnapshot(sess.fish);
       let card='<div class="card catchcard sessioncard" id="sess-'+sess.key+'" role="button" tabindex="0" aria-expanded="'+open+'" onclick="toggleSession(\''+sess.key+'\')" onkeydown="if(event.key===\'Enter\'||event.key===\' \'){event.preventDefault();toggleSession(\''+sess.key+'\')}"><div class="pad">'+
       '<div class="session-head"><h3>'+esc(sess.venue)+'</h3><span class="session-date">'+esc(fmtDate(new Date(sess.date+'T12:00:00')).replace(/ \d{4}$/,''))+'</span></div>'+
       '<p class="sub session-count">'+sess.fish.length+' fish'+(sessionTotalLabel(sess.fish)?' · '+esc(sessionTotalLabel(sess.fish)):'')+'</p>'+
@@ -1668,19 +1967,20 @@ function renderLog(){
         const mine=sess.fish.filter(c=>anglerOf(c)===name);
         const mc=new Map();mine.forEach(c=>mc.set(c.species,(mc.get(c.species)||0)+1));
         return '<div class="session-half '+name.toLowerCase()+(filt!=='everyone'&&filt!==name?' dim':'')+'"><div class="half-head"><b>'+name+'</b><span>'+mine.length+' fish</span></div>'+
-        (mine.length?'<div class="pills session-pills">'+[...mc.entries()].map(([sp,n],i)=>'<span class="tagpill sp-'+pillCols[i%3]+'">'+n+'× '+esc(sp)+'</span>').join('')+
+        (mine.length?'<div class="pills session-pills">'+[...mc.entries()].map(([sp,n],i)=>'<span class="tagpill sp-'+(name==='Aaron'?'blue':'orange')+'">'+n+'× '+esc(sp)+'</span>').join('')+
         (sessionTotalLabel(mine)?'<span class="tagpill total">'+esc(sessionTotalLabel(mine))+'</span>':'')+'</div>':'<p class="sub">No fish</p>')+'</div>';
-      }).join('')+'</div>';
+      }).join('')+'</div>'+
+      '<div class="recap-row"><button type="button" class="recap-btn" aria-label="Session recap, Aaron versus Arthur, '+esc(sess.venue)+'" onclick="event.stopPropagation();openRecap(\''+sess.key+'\',this)" onkeydown="event.stopPropagation()">Recap · Aaron vs Arthur</button></div>';
       if(s){
         const trend=s.trend<=-0.5?'falling':s.trend>=0.5?'rising':'steady';
         const tile=(cls,label,value)=>'<div class="condtile '+cls+'"><small>'+label+'</small><div class="condval">'+value+'</div></div>';
         card+='<div class="cond">Conditions that day</div><div class="condtiles">'+
-        tile('c-rasp','Score','<b>'+num(s.score)+'</b> '+esc(scoreLabel(snapCatch.species)))+
+        tile('c-orange','Score','<b style="color:'+(s.score!=null?bandColour(s.score):'inherit')+'">'+num(s.score)+'</b> '+esc(scoreLabel(snapCatch.species)))+
         tile('c-blue','Water temp','<b>'+num(s.water,1)+'°</b> '+trend)+
-        tile('c-lime','Light / cloud','<b>'+num(s.cloud)+'%</b> cloud')+
+        tile('c-neutral','Light / cloud','<b>'+num(s.cloud)+'%</b> cloud')+
         tile('c-blue','Wind','<b>'+num(s.wind)+' mph</b>'+(s.dir?' '+esc(s.dir):'')+(s.gust!=null?' · gusts '+num(s.gust):''))+
-        tile('c-rasp','Air temp','<b>'+num(s.airPeak)+'°</b> peak')+
-        tile('c-lime','Rain','<b>'+num(s.rainMm,1)+'mm</b>'+(s.rainProb!=null?' · '+num(s.rainProb)+'%':''))+
+        tile('c-orange','Air temp','<b>'+num(s.airPeak)+'°</b> peak')+
+        tile('c-neutral','Rain','<b>'+num(s.rainMm,1)+'mm</b>'+(s.rainProb!=null?' · '+num(s.rainProb)+'%':''))+
         '</div>';
       }else{
         card+='<p class="sub">No conditions snapshot for this session.</p>';
@@ -1716,11 +2016,11 @@ function renderLog(){
     const maxM=Math.max(...Object.values(byMonth));
     const bestMonth=Object.entries(byMonth).sort((a,b)=>b[1]-a[1]||b[0].localeCompare(a[0]))[0];
     const monthName=m=>new Date(m+'-15T12:00:00').toLocaleDateString('en-GB',{month:'short',year:'numeric'});
-    const spCols=['blue','rasp','lime'];
+    const spCols=['blue','orange','neutral'];
     html+='<div class="card statscard">'+
     '<div class="stats-head"><h3>Your stats &amp; personal bests</h3>'+
     '<button type="button" class="logfish-pill" aria-expanded="false" onclick="openCatchForm(null,this)">+ Log a fish</button></div>'+
-    '<div class="stats-hero"><div><div class="stats-kick rasp">Catches logged</div>'+
+    '<div class="stats-hero"><div><div class="stats-kick orange">Catches logged</div>'+
     '<div class="stats-total">'+filtered.length+' <span>catches</span></div></div>'+
     '<div class="stats-best"><div class="stats-kick blue">Best month</div><b>'+esc(monthName(bestMonth[0]))+'</b>'+
     '<span>'+bestMonth[1]+' fish</span></div></div>'+
@@ -1747,7 +2047,7 @@ function renderLog(){
       const dots=sessList.map(sess=>{
         const i=hist.findIndex(x=>isoDay(x.date)===sess.date); if(i<0)return'';
         const latest=sess===sessList[0];
-        return '<circle cx="'+X(i).toFixed(1)+'" cy="'+Y(hist[i].water).toFixed(1)+'" r="5" fill="'+(latest?'#a6e34d':'#ff4d7e')+'" stroke="#050f1c" stroke-width="1.5"/>';
+        return '<circle cx="'+X(i).toFixed(1)+'" cy="'+Y(hist[i].water).toFixed(1)+'" r="5" fill="'+(latest?'#ff8a33':'#3d9bff')+'" stroke="#050f1c" stroke-width="1.5"/>';
       }).join('');
       chart='<svg class="water-chart" viewBox="0 0 320 84" role="img" aria-label="Water temperature, last 4 weeks">'+
         '<polyline points="'+pts+'" fill="none" stroke="#3d9bff" stroke-width="3" stroke-linejoin="round"/>'+dots+'</svg>'+
@@ -1806,7 +2106,7 @@ window.openCatchForm=(id,anchor)=>{
   '<label>Photos</label><div id="cPhotoBox">'+catchPhotoBoxHTML(c?photosOf(c):[])+'</div>'+
   ['venue','method','bait'].map(f=>(state.remembered[f]||[]).length?'<p class="sub">Remembered '+f+': '+
     state.remembered[f].map(v=>esc(v)+' <a href="#" onclick="forgetValue(\''+f+'\',\''+esc(v).replace(/'/g,"\\'")+'\');return false">×</a>').join(' · ')+'</p>':'').join('')+
-  '<button class="act lime" onclick="saveCatch()">'+(c?'Save changes':'Add to the log')+'</button>'+
+  '<button class="act orange" onclick="saveCatch()">'+(c?'Save changes':'Add to the log')+'</button>'+
   '<button class="act" onclick="closeSheets()">Cancel</button>',anchor,'catch');
 };
 function photoBoxHTML(photos,kind){
@@ -1898,7 +2198,7 @@ function renderPBs(){
   const records=state.pbRecords.filter(r=>inScope(r.angler));
   let html=secHead('Personal bests','Weighed fish & PB records');
   html+='<div class="pb-head"><div class="chips pb-filter">'+[['all','All'],['Aaron','Aaron'],['Arthur','Arthur']].map(([k,label])=>
-    '<button class="chip'+(filt===k?' lime-on':'')+'" aria-pressed="'+(filt===k)+'" onclick="setPbFilter(\''+k+'\')">'+label+'</button>').join('')+'</div>'+
+    '<button class="chip'+(filt===k?' orange-on':'')+'" aria-pressed="'+(filt===k)+'" onclick="setPbFilter(\''+k+'\')">'+label+'</button>').join('')+'</div>'+
     '<button type="button" class="logfish-pill" aria-expanded="false" onclick="openPbRecordForm(null,this)">+ Add PB</button></div>';
   const metaLine=e=>[e.venue,e.date?fmtDate(new Date(e.date+'T12:00:00')):''].filter(Boolean).join(' · ');
   if(!winners.length){
@@ -1906,7 +2206,7 @@ function renderPBs(){
     html+='<div class="card pb-empty">'+icon('trophy',44)+'<h3>No PBs yet</h3>'+
     '<p class="sub">'+(logged?logged+' fish logged, none weighed yet.':'No fish logged yet.')+
     ' Log a fish with an exact weight, or add a PB record (weight lb/oz or length cm, photo optional) and the biggest of each type lands here automatically. Estimated weights never count.</p>'+
-    '<button class="act lime" onclick="openPbRecordForm(null,this)">Add a PB record</button> '+
+    '<button class="act orange" onclick="openPbRecordForm(null,this)">Add a PB record</button> '+
     '<button class="act blue" onclick="goSection(\'log\')">Log a fish</button></div>';
   }else{
     html+=kicker('Trophy wall')+'<div class="pb-wall">'+winners.map(e=>
@@ -1986,7 +2286,7 @@ window.openPbRecordForm=(id,anchor)=>{
   '<label>Date (optional)</label><input id="pbDate" type="date" value="'+(r?r.date:'')+'">'+
   '<label>Notes (optional)</label><textarea id="pbNotes" rows="2">'+esc(r?r.notes:'')+'</textarea>'+
   '<label>Photos</label><div id="pbPhotoBox">'+pbPhotoBoxHTML(r?photosOf(r):[])+'</div>'+
-  '<button class="act lime" onclick="savePbRecord()">'+(r?'Save changes':'Add PB record')+'</button>'+
+  '<button class="act orange" onclick="savePbRecord()">'+(r?'Save changes':'Add PB record')+'</button>'+
   '<button class="act" onclick="closeSheets()">Cancel</button>',anchor,'pbrecord');
 };
 window.savePbRecord=()=>{
@@ -2121,13 +2421,13 @@ window.openSheet=(kind,anchor)=>{
     const scores=[0,1,2,3,4,5,6].map(o=>{const dd=state.weather?dayData(o):null;return dd?scoreDay(dd,state.species,o).score:null;});
     openSheetHTML(kicker('Pick a day · '+SPECIES[state.species].name+' score')+
     [0,1,2,3,4,5,6].map(o=>{const d=dayDate(o);
-      return '<button class="pickrow'+(o===state.dayOffset?' on':'')+'" onclick="pickDay('+o+')"><span>'+(o===0?'Today ':d.toLocaleDateString('en-GB',{weekday:'short'})+' ')+d.getDate()+(o===state.dayOffset?'<span class="tick"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m4 12.5 5 5L20 6.5"/></svg></span>':'')+'</span><span class="sc">'+(scores[o]??'—')+'</span></button>';}).join('')+
+      return '<button class="pickrow'+(o===state.dayOffset?' on':'')+'" onclick="pickDay('+o+')"><span>'+(o===0?'Today ':d.toLocaleDateString('en-GB',{weekday:'short'})+' ')+d.getDate()+(o===state.dayOffset?'<span class="tick"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m4 12.5 5 5L20 6.5"/></svg></span>':'')+'</span><span class="sc" style="color:'+(scores[o]!=null?bandColour(scores[o]):'var(--dim)')+'">'+(scores[o]??'—')+'</span></button>';}).join('')+
     '<p class="sub">7 days only. Each day shows that day\u2019s score for the picked species.</p>',anchor,'day');
   }
   if(kind==='species'){
     const scores=speciesScores();
     openSheetHTML(kicker('Target species')+
-    SPECIES_KEYS.map(k=>'<button class="pickrow'+(k===state.species?' on':'')+'" onclick="pickSpecies(\''+k+'\')"><span>'+SPECIES[k].name+(k===state.species?'<span class="tick"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m4 12.5 5 5L20 6.5"/></svg></span>':'')+'</span><span class="sc">'+(scores[k]??'—')+'</span></button>').join('')+
+    SPECIES_KEYS.map(k=>'<button class="pickrow'+(k===state.species?' on':'')+'" onclick="pickSpecies(\''+k+'\')"><span>'+SPECIES[k].name+(k===state.species?'<span class="tick"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m4 12.5 5 5L20 6.5"/></svg></span>':'')+'</span><span class="sc" style="color:'+(scores[k]!=null?bandColour(scores[k]):'var(--dim)')+'">'+(scores[k]??'—')+'</span></button>').join('')+
     '<p class="sub">General is the default, neutral misty-lake image.</p>',anchor,'species');
   }
   if(kind==='venue'){ if(!vp)vpInit(); renderVenueSheet(anchor); }
