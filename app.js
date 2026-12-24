@@ -1517,7 +1517,8 @@ function renderLog(){
   if(!state.catches.length){
     html+='<figure><img src='+SPECIES_IMG.general+' alt="Stillwater at dawn" style="height:220px"></figure>'+
     '<h1 class="headline">NO CATCHES <span class="last">YET</span></h1>'+
-    '<p class="sub">Log starts empty until you log something. No seeded fish.</p>';
+    '<p class="sub">Log starts empty until you log something. No seeded fish.</p>'+
+    '<button type="button" class="logfish-pill" aria-expanded="false" onclick="openCatchForm(null,this)">+ Log a fish</button>';
   }else{
     // Session log: one tile per venue + date. Conditions once on the tile
     // (Score + the five main score factors); tapping the whole tile expands
@@ -1590,7 +1591,9 @@ function renderLog(){
     const monthName=m=>new Date(m+'-15T12:00:00').toLocaleDateString('en-GB',{month:'short',year:'numeric'});
     const spCols=['blue','rasp','lime'];
     html+='<div class="card statscard">'+
-    '<div class="stats-hero"><div><div class="stats-kick rasp">Your stats</div>'+
+    '<div class="stats-head"><h3>Your stats &amp; personal bests</h3>'+
+    '<button type="button" class="logfish-pill" aria-expanded="false" onclick="openCatchForm(null,this)">+ Log a fish</button></div>'+
+    '<div class="stats-hero"><div><div class="stats-kick rasp">Catches logged</div>'+
     '<div class="stats-total">'+state.catches.length+' <span>catches</span></div></div>'+
     '<div class="stats-best"><div class="stats-kick blue">Best month</div><b>'+esc(monthName(bestMonth[0]))+'</b>'+
     '<span>'+bestMonth[1]+' fish</span></div></div>'+
@@ -1635,8 +1638,7 @@ function renderLog(){
       '<b>'+esc(fmtDate(new Date(sess.date+'T12:00:00')).replace(/ \d{4}$/,''))+'</b>'+
       '<span>'+esc(sess.venue)+' · '+sess.fish.length+' fish</span></button>').join('')+'</div></div>';
   }
-  html+='<button class="act" onclick="openCatchForm(null,this)">+ Log a catch</button>'+
-  '<div class="card">'+kicker('Backup')+'<p class="sub">Your log and catch photos live in this browser only. Export a backup file (photos included) to keep it safe or move it to another phone.</p>'+
+  html+='<div class="card">'+kicker('Backup')+'<p class="sub">Your log and catch photos live in this browser only. Export a backup file (photos included) to keep it safe or move it to another phone.</p>'+
   '<button class="act blue" onclick="exportData()">Export backup</button>'+
   '<label class="act blue" style="display:inline-block;cursor:pointer">Import backup<input type="file" accept=".json" class="hidden" onchange="importData(this)"></label></div>';
   return html;
@@ -1648,11 +1650,14 @@ window.deleteCatch=id=>{if(!confirm('Delete this catch?'))return;state.catches=s
 let editingCatch=null;
 let pendingCatchPhoto=undefined; // undefined = unchanged, null = remove, string = new photo
 window.openCatchForm=(id,anchor)=>{
+  // The + Log a fish pill toggles its form: tap again (or the scrim) closes.
+  if(!id&&anchor&&sheetKind==='catch'&&sheetAnchor===anchor&&$('#sheet').classList.contains('open')){closeSheets();return;}
   editingCatch=id||null;pendingCatchPhoto=undefined;
+  if(anchor&&anchor.classList.contains('logfish-pill'))anchor.setAttribute('aria-expanded','true');
   const c=id?state.catches.find(x=>x.id===id):null;
   const lb=c&&c.weightLb?Math.floor(c.weightLb):'', oz=c&&c.weightLb?Math.round((c.weightLb-Math.floor(c.weightLb))*16):'';
   const dl=(field)=>'<datalist id="dl-'+field+'">'+(state.remembered[field]||[]).map(v=>'<option value="'+esc(v)+'">').join('')+'</datalist>';
-  openSheetHTML(kicker(c?'Edit catch':'Log a catch')+
+  openSheetHTML(kicker(c?'Edit catch':'Log a fish')+
   '<label>Species</label><input id="cSpecies" list="dl-species" value="'+esc(c?c.species:'')+'" placeholder="Common carp"><datalist id="dl-species">'+
     ['Common carp','Mirror carp','Ghost carp','Roach','Bream','Skimmer','Perch','Pike','Tench','Chub','Barbel','Zander'].map(s=>'<option value="'+s+'">').join('')+'</datalist>'+
   '<label>Date</label><input id="cDate" type="date" value="'+(c?c.date:isoDay(new Date()))+'">'+
@@ -1823,7 +1828,7 @@ window.openSheetHTML=(html,anchor,kind)=>{
   requestAnimationFrame(positionSheet);
 };
 window.closeSheets=()=>{$('#sheet').classList.remove('open');sheetKind=null;sheetAnchor=null;
-  $$('.pill').forEach(p=>{p.classList.remove('open');p.setAttribute('aria-expanded','false');});vp=null;};
+  $$('.pill,.logfish-pill').forEach(p=>{p.classList.remove('open');p.setAttribute('aria-expanded','false');});vp=null;};
 window.addEventListener('resize',positionSheet);
 window.addEventListener('scroll',()=>{if(sheetKind)positionSheet();},{passive:true,capture:true});
 window.setDrawer=open=>{$('#drawer').classList.toggle('open',open);const b=$('#burger');b.classList.toggle('open',open);b.setAttribute('aria-expanded',open);};

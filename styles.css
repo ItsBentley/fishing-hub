@@ -475,6 +475,10 @@ h1.headline{font-size:clamp(42px,10vw,64px);text-wrap:balance}.hero-sub{font-siz
 .catch-photo{margin:8px 0}
 
 /* compact stats + water (improved mockup, 2026-12-24) */
+.statscard .stats-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;padding-bottom:10px;margin-bottom:12px;border-bottom:2px solid;border-image:linear-gradient(90deg,var(--rasp),var(--blue)) 1}
+.statscard .stats-head h3{font-family:'Barlow Condensed';font-style:italic;font-weight:800;font-size:27px;line-height:1.05;text-transform:uppercase;margin:0;min-width:0}
+.logfish-pill{flex:none;background:var(--lime);color:#14260a;border:0;border-radius:999px;padding:9px 16px;font-family:Barlow;font-size:15px;font-weight:800;white-space:nowrap;min-height:40px}
+.logfish-pill:hover{background:#b8ef63}
 .statscard .stats-hero{display:flex;justify-content:space-between;align-items:flex-end;gap:14px}
 .stats-kick{font-size:11px;font-weight:800;letter-spacing:.14em;text-transform:uppercase}
 .stats-kick.rasp{color:var(--rasp)}.stats-kick.blue{color:var(--blue)}
