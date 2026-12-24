@@ -331,6 +331,7 @@ figcaption{color:var(--dim);margin-top:7px;font-size:14px}
 .tagpill.sp-blue{border-color:var(--blue)}
 .tagpill.sp-lime{border-color:var(--lime)}
 .tagpill.sp-rasp{border-color:var(--rasp)}
+.tagpill.total{border-color:var(--lime);color:var(--lime);background:rgba(166,227,77,.12)}
 .sessioncard .cond{color:var(--dim);margin:14px 0 8px}
 .condtiles{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .condtile{background:rgba(7,26,46,.72);border:1px solid rgba(120,180,240,.16);border-left:4px solid var(--blue);border-radius:14px;padding:10px 12px;min-width:0}

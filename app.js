@@ -171,6 +171,20 @@ const cleanWeightReference=v=>{const type=v&&['net','mat'].includes(v.type)?v.ty
   const sizeIn=v?+v.sizeIn:NaN;return type&&isFinite(sizeIn)&&sizeIn>0&&sizeIn<=200?{type,sizeIn}:{type:'',sizeIn:null};};
 const fmtLb=v=>{const n=Math.round(+v*10)/10;return (Number.isInteger(n)?n:n.toFixed(1))+' lb';};
 const estimateLabel=c=>{const e=cleanEstimate(c&&c.estimatedWeight);return e?'est. '+fmtLb(e.lowLb).replace(' lb','')+'–'+fmtLb(e.highLb):'';};
+/* Session total pill: exact sum when every fish was weighed; otherwise
+   exact weights + estimate midpoints, labelled estimated. No pill when
+   any fish has neither — a partial total would mislead. */
+const sessionTotalLabel=fish=>{
+  if(!fish||!fish.length)return'';
+  let total=0,estimated=false;
+  for(const c of fish){
+    if(c.weightLb>0){total+=+c.weightLb;continue;}
+    const e=cleanEstimate(c.estimatedWeight);
+    if(!e)return'';
+    estimated=true;total+=(e.lowLb+e.highLb)/2;
+  }
+  return estimated?'est. total ~'+fmtLb(total):'total '+lbOz(total);
+};
 const weightReferenceLabel=()=>{const r=cleanWeightReference(state.weightReference);
   return r.type?r.sizeIn+'″ '+(r.type==='net'?'net ring':'mat'):'';};
 const haversine=(a,b,c,d)=>{const R=3958.8,t=x=>x*Math.PI/180;const h=Math.sin(t(c-a)/2)**2+Math.cos(t(a))*Math.cos(t(c))*Math.sin(t(d-b)/2)**2;return 2*R*Math.asin(Math.sqrt(h));};
@@ -1247,7 +1261,7 @@ function renderGuide(){
   card('Depth zones','Shallows warm first and fish well on bright, warm days. The drop-off is the safe middle ground. Deep water changes temperature slowest, so it is where fish sit out cold snaps.')+
   card('Best window','The two highest-scoring consecutive hours between 06:00 and 20:00 for the fish you have picked — each hour is scored with the full formula, and the best window is simply when you are most likely to catch. Put your best effort there.')+
   card('Finding waters','Clubs searches live OpenStreetMap waters (unverified) anywhere you look — search by postcode or town and pick a radius; distances recompute from where you search. Nothing is hard-stored: star a water, or a saved venue, to keep it in Favourites at the top of Clubs. Check access and permission before going.')+
-  card('Estimated weights','If you enter a weight, that exact weight counts towards personal bests. If you leave it blank, you can add an estimated range instead — shown as a pill on the fish photo and never counted as a PB. Set your net-ring or mat size once in Log so photo estimates have a known-size reference; without a reference, leave the estimate blank.')+
+  card('Estimated weights','If you enter a weight, that exact weight counts towards personal bests. If you leave it blank, you can add an estimated range instead — shown as a pill on the fish photo and never counted as a PB. The session card totals them by midpoint next to the species pills (exact total when every fish was weighed). Set your net-ring or mat size once in Log so photo estimates have a known-size reference; without a reference, leave the estimate blank.')+
   card('Your data','Venues, favourites, catches, slings and checklist are stored in this browser only — nothing is uploaded. Export a backup from Log to move to another phone or keep a copy. Clearing browser data wipes it.')+
   card('Fish care','Wet hands and mat, support the fish horizontally, keep it low over the mat, unhook quickly and return it promptly. Rest barbel and pike in the net before release.')+
   card('Honest science','Weights are evidence-graded priors, not a fitted catch model. Pressure and solunar effects are weak. The water-temperature estimate is the main uncertainty. Weather: Open-Meteo (free, no API key), modelled — not direct Met Office, and no severe-weather warnings.')+
@@ -1579,7 +1593,8 @@ function renderLog(){
       let card='<div class="card catchcard sessioncard" id="sess-'+sess.key+'" role="button" tabindex="0" aria-expanded="'+open+'" onclick="toggleSession(\''+sess.key+'\')" onkeydown="if(event.key===\'Enter\'||event.key===\' \'){event.preventDefault();toggleSession(\''+sess.key+'\')}"><div class="pad">'+
       '<div class="session-head"><h3>'+esc(sess.venue)+'</h3><span class="session-date">'+esc(fmtDate(new Date(sess.date+'T12:00:00')).replace(/ \d{4}$/,''))+'</span></div>'+
       '<p class="sub session-count">'+sess.fish.length+' fish</p>'+
-      '<div class="pills session-pills">'+[...counts.entries()].map(([sp,n],i)=>'<span class="tagpill sp-'+pillCols[i%3]+'">'+n+'× '+esc(sp)+'</span>').join('')+'</div>';
+      '<div class="pills session-pills">'+[...counts.entries()].map(([sp,n],i)=>'<span class="tagpill sp-'+pillCols[i%3]+'">'+n+'× '+esc(sp)+'</span>').join('')+
+      (sessionTotalLabel(sess.fish)?'<span class="tagpill total">'+esc(sessionTotalLabel(sess.fish))+'</span>':'')+'</div>';
       if(s){
         const trend=s.trend<=-0.5?'falling':s.trend>=0.5?'rising':'steady';
         const tile=(cls,label,value)=>'<div class="condtile '+cls+'"><small>'+label+'</small><div class="condval">'+value+'</div></div>';
