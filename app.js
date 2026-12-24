@@ -1541,7 +1541,7 @@ function renderLog(){
       sess.fish.forEach(c=>{if(c.snapshot&&counts.get(c.species)>snapCount){snapCatch=c;snapCount=counts.get(c.species);}});
       const s=snapCatch?snapCatch.snapshot:null;
       const pillCols=['blue','lime','rasp'];
-      let card='<div class="card catchcard sessioncard" role="button" tabindex="0" aria-expanded="'+open+'" onclick="toggleSession(\''+sess.key+'\')" onkeydown="if(event.key===\'Enter\'||event.key===\' \'){event.preventDefault();toggleSession(\''+sess.key+'\')}"><div class="pad">'+
+      let card='<div class="card catchcard sessioncard" id="sess-'+sess.key+'" role="button" tabindex="0" aria-expanded="'+open+'" onclick="toggleSession(\''+sess.key+'\')" onkeydown="if(event.key===\'Enter\'||event.key===\' \'){event.preventDefault();toggleSession(\''+sess.key+'\')}"><div class="pad">'+
       '<div class="session-head"><h3>'+esc(sess.venue)+'</h3><span class="session-date">'+esc(fmtDate(new Date(sess.date+'T12:00:00')).replace(/ \d{4}$/,''))+'</span></div>'+
       '<p class="sub session-count">'+sess.fish.length+' fish</p>'+
       '<div class="pills session-pills">'+[...counts.entries()].map(([sp,n],i)=>'<span class="tagpill sp-'+pillCols[i%3]+'">'+n+'× '+esc(sp)+'</span>').join('')+'</div>';
@@ -1573,17 +1573,64 @@ function renderLog(){
       }
       return card+'</div></div>';
     }).join('');
-    // stats
+    // Compact stats (improved mockup): hero total + best month, species
+    // cards (count + best venue, PB when weighed), slim month bars.
     const bySpecies={};state.catches.forEach(c=>{bySpecies[c.species]=(bySpecies[c.species]||0)+1;});
     const pbs={};state.catches.filter(c=>c.weightLb).forEach(c=>{if(!pbs[c.species]||c.weightLb>pbs[c.species].weightLb)pbs[c.species]=c;});
+    const bestVenue={}; // most catches of that species; tie -> biggest fish there
+    Object.keys(bySpecies).forEach(sp=>{
+      const per={};
+      state.catches.filter(c=>c.species===sp).forEach(c=>{const vn=c.venue||'No venue';
+        if(!per[vn])per[vn]={venue:vn,n:0,big:0};per[vn].n++;per[vn].big=Math.max(per[vn].big,c.weightLb||0);});
+      bestVenue[sp]=Object.values(per).sort((a,b)=>b.n-a.n||b.big-a.big)[0];
+    });
     const byMonth={};state.catches.forEach(c=>{const m=c.date.slice(0,7);byMonth[m]=(byMonth[m]||0)+1;});
     const maxM=Math.max(...Object.values(byMonth));
-    html+='<div class="card">'+kicker('Your log in numbers')+
-    '<p><b>'+state.catches.length+'</b> catches logged</p>'+
-    Object.entries(bySpecies).map(([s,n])=>'<p>'+esc(s)+': '+n+(pbs[s]?' · PB '+lbOz(pbs[s].weightLb):'')+'</p>').join('')+
-    kicker('Catches by month')+
-    Object.entries(byMonth).sort().map(([m,n])=>'<div class="factor"><div class="flabel">'+m+'</div><div class="track"><div class="fill" style="width:'+(n/maxM*100)+'%;background:var(--lime)"></div></div><div class="out">'+n+'</div></div>').join('')+
-    '</div>';
+    const bestMonth=Object.entries(byMonth).sort((a,b)=>b[1]-a[1]||b[0].localeCompare(a[0]))[0];
+    const monthName=m=>new Date(m+'-15T12:00:00').toLocaleDateString('en-GB',{month:'short',year:'numeric'});
+    const spCols=['blue','rasp','lime'];
+    html+='<div class="card statscard">'+
+    '<div class="stats-hero"><div><div class="stats-kick rasp">Your stats</div>'+
+    '<div class="stats-total">'+state.catches.length+' <span>catches</span></div></div>'+
+    '<div class="stats-best"><div class="stats-kick blue">Best month</div><b>'+esc(monthName(bestMonth[0]))+'</b>'+
+    '<span>'+bestMonth[1]+' fish</span></div></div>'+
+    '<div class="species-cards">'+Object.entries(bySpecies).sort((a,b)=>b[1]-a[1]).map(([sp,n],i)=>
+      '<div class="species-card sc-'+spCols[i%3]+'"><b>'+esc(sp)+'</b><div class="species-n">'+bestVenue[sp].n+'</div>'+
+      '<small>'+esc(bestVenue[sp].venue)+(pbs[sp]?' · PB '+lbOz(pbs[sp].weightLb):'')+'</small></div>').join('')+'</div>'+
+    (Object.keys(pbs).length?'':'<p class="sub stats-note">Personal bests appear on the species cards once you weigh a fish.</p>')+
+    '<div class="month-bars">'+Object.entries(byMonth).sort().map(([m,n])=>
+      '<div class="month-row"><span>'+esc(monthName(m))+'</span>'+
+      '<div class="month-track"><div class="month-fill" style="width:'+Math.max(4,n/maxM*100)+'%"></div></div>'+
+      '<b>'+n+'</b></div>').join('')+'</div></div>';
+    // Compact water card: chart + session tiles (2-col), never a pill per fish.
+    const sessList=[...sessions.values()].sort((a,b)=>a.date.localeCompare(b.date));
+    const wd=state.weather?dayData(0):null;
+    const hist=wd&&wd.history?wd.history:[];
+    let chart='';
+    if(hist.length>1){
+      const hMin=Math.min(...hist.map(x=>x.water)),hMax=Math.max(...hist.map(x=>x.water));
+      const X=i=>8+i/(hist.length-1)*304, Y=w=>72-((w-hMin)/Math.max(1,hMax-hMin))*56;
+      const pts=hist.map((x,i)=>X(i).toFixed(1)+','+Y(x.water).toFixed(1)).join(' ');
+      const dots=sessList.map(sess=>{
+        const i=hist.findIndex(x=>isoDay(x.date)===sess.date); if(i<0)return'';
+        const latest=sess===sessList[sessList.length-1];
+        return '<circle cx="'+X(i).toFixed(1)+'" cy="'+Y(hist[i].water).toFixed(1)+'" r="5" fill="'+(latest?'#a6e34d':'#ff4d7e')+'" stroke="#050f1c" stroke-width="1.5"/>';
+      }).join('');
+      chart='<svg class="water-chart" viewBox="0 0 320 84" role="img" aria-label="Water temperature, last 4 weeks">'+
+        '<polyline points="'+pts+'" fill="none" stroke="#3d9bff" stroke-width="3" stroke-linejoin="round"/>'+dots+'</svg>'+
+        '<div class="scale"><span>'+esc(fmtDate(hist[0].date).replace(/ \d{4}$/,''))+'</span>'+
+        '<span>last 4 weeks · '+hMin.toFixed(1)+'–'+hMax.toFixed(1)+'°C</span>'+
+        '<span>'+esc(fmtDate(hist[hist.length-1].date).replace(/ \d{4}$/,''))+'</span></div>';
+    }else{
+      chart='<p class="sub">Water chart loads with the forecast — your sessions are below.</p>';
+    }
+    html+='<div class="card watercard"><div class="water-head"><h3>Water temp</h3>'+
+    (venue()?'<span class="water-pill">'+esc(venue().name)+(wd?' · '+wd.water.toFixed(1)+'°':'')+'</span>':'')+'</div>'+
+    chart+
+    '<div class="session-tiles">'+sessList.map((sess,i)=>
+      '<button type="button" class="session-tile'+(i===sessList.length-1?' latest':'')+'" onclick="openSession(\''+sess.key+'\')">'+
+      '<b>'+esc(fmtDate(new Date(sess.date+'T12:00:00')).replace(/ \d{4}$/,''))+'</b>'+
+      '<span>'+esc(sess.venue)+' · '+sess.fish.length+' fish</span></button>').join('')+'</div></div>';
   }
   html+='<button class="act" onclick="openCatchForm(null,this)">+ Log a catch</button>'+
   '<div class="card">'+kicker('Backup')+'<p class="sub">Your log and catch photos live in this browser only. Export a backup file (photos included) to keep it safe or move it to another phone.</p>'+
@@ -1592,6 +1639,8 @@ function renderLog(){
   return html;
 }
 window.toggleSession=key=>{state.expandedSession=state.expandedSession===key?null:key;render();};
+window.openSession=key=>{state.expandedSession=key;render();
+  const el=document.getElementById('sess-'+key);if(el)el.scrollIntoView({behavior:'smooth',block:'start'});};
 window.deleteCatch=id=>{if(!confirm('Delete this catch?'))return;state.catches=state.catches.filter(c=>c.id!==id);saveAll();render();};
 let editingCatch=null;
 let pendingCatchPhoto=undefined; // undefined = unchanged, null = remove, string = new photo

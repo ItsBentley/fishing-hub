@@ -473,3 +473,34 @@ h1.headline{font-size:clamp(42px,10vw,64px);text-wrap:balance}.hero-sub{font-siz
 .action-link:hover{color:#fff;text-decoration:underline}
 @media(max-width:640px){.spot{padding:20px 0 18px}.spot .medal{width:46px;height:46px}.spot b.title{font-size:30px}.spot .num{font-size:42px}.spot-suggestion{font-size:17.5px}}
 .catch-photo{margin:8px 0}
+
+/* compact stats + water (improved mockup, 2026-12-24) */
+.statscard .stats-hero{display:flex;justify-content:space-between;align-items:flex-end;gap:14px}
+.stats-kick{font-size:11px;font-weight:800;letter-spacing:.14em;text-transform:uppercase}
+.stats-kick.rasp{color:var(--rasp)}.stats-kick.blue{color:var(--blue)}
+.stats-total{font-family:'Barlow Condensed';font-style:italic;font-weight:800;font-size:56px;line-height:1}
+.stats-total span{font-size:18px;color:var(--dim);font-style:normal}
+.stats-best{text-align:right}.stats-best b{display:block;font-family:'Barlow Condensed';font-style:italic;font-weight:800;font-size:26px;line-height:1.1}
+.stats-best span{color:var(--dim);font-size:14px}
+.species-cards{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:14px}
+@media(max-width:430px){.species-cards{grid-template-columns:repeat(2,1fr)}}
+.species-card{background:rgba(7,26,46,.72);border:1px solid rgba(120,180,240,.16);border-top:4px solid var(--blue);border-radius:16px;padding:10px 12px;min-width:0}
+.species-card.sc-rasp{border-top-color:var(--rasp)}.species-card.sc-lime{border-top-color:var(--lime)}
+.species-card b{display:block;font-family:'Barlow Condensed';font-style:italic;font-weight:800;font-size:19px;text-transform:uppercase;overflow-wrap:anywhere}
+.species-n{font-family:'Barlow Condensed';font-weight:800;font-size:34px;line-height:1.05}
+.species-card small{color:var(--dim);font-size:13px;overflow-wrap:anywhere}
+.stats-note{margin:10px 0 0}
+.month-bars{margin-top:14px;display:grid;gap:6px}
+.month-row{display:grid;grid-template-columns:86px 1fr 28px;gap:10px;align-items:center;font-size:13.5px;color:var(--dim)}
+.month-row b{color:var(--text);text-align:right}
+.month-track{height:12px;border-radius:99px;background:rgba(120,180,240,.14);overflow:hidden}
+.month-fill{height:100%;border-radius:99px;background:linear-gradient(90deg,var(--rasp),var(--blue))}
+.watercard .water-head{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.watercard h3{font-family:'Barlow Condensed';font-style:italic;font-weight:800;font-size:30px;margin:0;text-transform:uppercase}
+.water-pill{flex:none;background:var(--blue);color:#fff;border-radius:999px;padding:4px 12px;font-size:13px;font-weight:800}
+.water-chart{width:100%;height:92px;display:block;margin-top:6px}
+.session-tiles{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}
+.session-tile{text-align:left;background:rgba(7,26,46,.72);border:1px solid rgba(120,180,240,.18);border-radius:14px;padding:10px 12px;color:var(--text);font:inherit;cursor:pointer;min-width:0}
+.session-tile.latest{border-color:var(--lime)}
+.session-tile b{display:block;font-family:'Barlow Condensed';font-style:italic;font-weight:800;font-size:20px}
+.session-tile span{color:var(--dim);font-size:13.5px;overflow-wrap:anywhere}
