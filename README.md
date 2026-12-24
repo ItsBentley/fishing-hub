@@ -26,8 +26,8 @@ stats and sessions, and each session splits into an Aaron half and an Arthur
 half. Ghost carp and F1 carp are their own log types. The PBs page is a
 trophy wall plus species rows, updating itself from weighed fish merged with
 PB-only records you add there (angler, species, exact weight lb/oz and/or
-length cm, photo, optional venue/date/notes — editable and deletable, and
-carried in the export/import backup). Biggest per person per species wins,
+length cm, photos, optional venue/date/notes — editable and deletable, and
+carried in the export/import backup). Catches and PB records can hold several photos — little dots in the corner of the card flick between them. Biggest per person per species wins,
 weight and length separately; estimates never count. All of it comes from
 your own browser; nothing is seeded or shared.
 

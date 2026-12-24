@@ -559,3 +559,14 @@ h1.headline{font-size:clamp(42px,10vw,64px);text-wrap:balance}.hero-sub{font-siz
 .pb-record-row p{margin:2px 0 0}
 .pb-record-actions{display:flex;gap:8px;flex:none}
 @media(max-width:560px){.pb-record-row{flex-direction:column}.pb-record-actions{flex-wrap:wrap}}
+
+/* multi-photo carousel: dots in corner */
+.fish-photo .carousel-img{display:none}
+.fish-photo .carousel-img.active{display:block}
+.photo-dots{position:absolute;right:10px;bottom:10px;z-index:3;display:flex;gap:6px;background:rgba(4,18,34,.55);padding:6px 8px;border-radius:999px}
+.photo-dot{width:10px;height:10px;border-radius:50%;border:0;padding:0;background:rgba(255,255,255,.45);cursor:pointer}
+.photo-dot.on{background:var(--lime)}
+.photo-thumbs{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}
+.photo-thumb{position:relative;margin:0;width:96px}
+.photo-thumb img{width:96px;height:96px;object-fit:cover;border-radius:12px;display:block}
+.photo-remove{position:absolute;top:4px;right:4px;width:26px;height:26px;border-radius:50%;border:0;background:rgba(4,18,34,.8);color:#fff;font-size:17px;line-height:1;cursor:pointer}

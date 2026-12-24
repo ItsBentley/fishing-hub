@@ -194,6 +194,19 @@ const pbMapFor=list=>{const m={};(list||[]).filter(c=>c.weightLb>0).forEach(c=>{
    optional venue/date/notes). Stored in this browser only, never seeded.
    They merge with weighed catches: biggest per person per species wins,
    weight and length tracked separately. Estimates never count. */
+function cleanPhotos(v){const out=[];const add=x=>{if(validCatchPhoto(x)&&!out.includes(x))out.push(x);};
+  if(v&&Array.isArray(v.photos))v.photos.forEach(add); if(v)add(v.photo); return out.slice(0,10);}
+const photosOf=v=>cleanPhotos(v);
+function fishPhotoHTML(photos,species,pill){
+  const list=(photos&&photos.length)?photos:null;
+  const imgs=list?list.map((ph,i)=>'<img class="carousel-img'+(i===0?' active':'')+'" src="'+esc(ph)+'" alt="'+esc(species)+' photo '+(i+1)+'">').join('')
+    :'<img class="carousel-img active" src='+SPECIES_IMG[catchImage(species)]+' alt="'+esc(species)+'">';
+  const dots=list&&list.length>1?'<span class="photo-dots">'+list.map((_,i)=>'<button type="button" class="photo-dot'+(i===0?' on':'')+'" aria-label="Photo '+(i+1)+' of '+list.length+'" onclick="event.stopPropagation();showPhoto(this,'+i+')"></button>').join('')+'</span>':'';
+  return '<figure class="fish-photo">'+imgs+(pill||'')+dots+'</figure>';
+}
+window.showPhoto=(btn,i)=>{const fig=btn.closest('.fish-photo');if(!fig)return;
+  fig.querySelectorAll('.carousel-img').forEach((im,j)=>im.classList.toggle('active',j===i));
+  fig.querySelectorAll('.photo-dot').forEach((d,j)=>d.classList.toggle('on',j===i));};
 const cleanPbRecord=v=>{
   if(!v||typeof v!=='object')return null;
   const species=String(v.species||'').trim().slice(0,80); if(!species)return null;
@@ -202,7 +215,7 @@ const cleanPbRecord=v=>{
   if(!weightLb&&!lengthCm)return null;
   const date=/^\d{4}-\d{2}-\d{2}$/.test(v.date||'')?v.date:'';
   return{id:String(v.id||uid()),angler:v.angler==='Arthur'?'Arthur':'Aaron',species,weightLb,lengthCm,
-    photo:validCatchPhoto(v.photo)?v.photo:null,
+    photos:cleanPhotos(v),photo:cleanPhotos(v)[0]||null,
     venue:String(v.venue||'').trim().slice(0,120),date,notes:String(v.notes||'').trim().slice(0,500)};
 };
 const pbMeasureLabel=e=>e.weightLb>0?lbOz(e.weightLb):Math.round(e.lengthCm*10)/10+' cm';
@@ -211,13 +224,13 @@ const pbMeasureLabel=e=>e.weightLb>0?lbOz(e.weightLb):Math.round(e.lengthCm*10)/
 function pbEntries(){
   const out=[];
   state.catches.filter(c=>c.weightLb>0).forEach(c=>out.push({kind:'catch',id:c.id,angler:anglerOf(c),
-    species:c.species,measure:'weight',weightLb:+c.weightLb,lengthCm:null,photo:c.photo||null,
+    species:c.species,measure:'weight',weightLb:+c.weightLb,lengthCm:null,photo:photosOf(c)[0]||null,photos:photosOf(c),
     venue:c.venue||'',date:c.date||'',method:c.method||'',bait:c.bait||'',notes:c.notes||''}));
   state.pbRecords.forEach(r=>{
     if(r.weightLb>0)out.push({kind:'record',id:r.id,angler:r.angler,species:r.species,measure:'weight',
-      weightLb:r.weightLb,lengthCm:null,photo:r.photo,venue:r.venue,date:r.date,method:'',bait:'',notes:r.notes});
+      weightLb:r.weightLb,lengthCm:null,photo:photosOf(r)[0]||null,photos:photosOf(r),venue:r.venue,date:r.date,method:'',bait:'',notes:r.notes});
     if(r.lengthCm>0)out.push({kind:'record',id:r.id,angler:r.angler,species:r.species,measure:'length',
-      weightLb:null,lengthCm:r.lengthCm,photo:r.photo,venue:r.venue,date:r.date,method:'',bait:'',notes:r.notes});
+      weightLb:null,lengthCm:r.lengthCm,photo:photosOf(r)[0]||null,photos:photosOf(r),venue:r.venue,date:r.date,method:'',bait:'',notes:r.notes});
   });
   return out;
 }
@@ -1674,10 +1687,9 @@ function renderLog(){
       }
       if(open){
         card+='<div class="session-fish">'+sess.fish.filter(c=>filt==='everyone'||anglerOf(c)===filt).map(c=>
-          '<div class="fishcard"><figure class="fish-photo"><img src="'+(validCatchPhoto(c.photo)?esc(c.photo):SPECIES_IMG[catchImage(c.species)])+'" alt="'+esc(c.species)+'">'+
+          '<div class="fishcard">'+fishPhotoHTML(photosOf(c),c.species,
           (c.weightLb>0?'<span class="weight-pill exact'+(exactPbs[pbKey(c)]&&exactPbs[pbKey(c)].id===c.id?' pb':'')+'">'+esc(lbOz(c.weightLb))+(exactPbs[pbKey(c)]&&exactPbs[pbKey(c)].id===c.id?' · PB':'')+'</span>'
-            :estimateLabel(c)?'<span class="weight-pill estimate">'+esc(estimateLabel(c))+'</span>':'')+
-          '</figure>'+
+            :estimateLabel(c)?'<span class="weight-pill estimate">'+esc(estimateLabel(c))+'</span>':''))+
           '<div class="fishpad"><h4>'+esc(c.species)+' <span class="angler-tag '+anglerOf(c).toLowerCase()+'">'+anglerOf(c)+'</span></h4>'+
           ((c.method||c.bait)?'<p class="sub">'+[c.method,c.bait].filter(Boolean).map(esc).join(' · ')+'</p>':'')+
           (c.water?'<p class="sub">'+esc(c.water)+'</p>':'')+
@@ -1765,11 +1777,11 @@ window.openSession=key=>{state.expandedSession=key;render();
   const el=document.getElementById('sess-'+key);if(el)el.scrollIntoView({behavior:'smooth',block:'start'});};
 window.deleteCatch=id=>{if(!confirm('Delete this catch?'))return;state.catches=state.catches.filter(c=>c.id!==id);saveAll();render();};
 let editingCatch=null;
-let pendingCatchPhoto=undefined; // undefined = unchanged, null = remove, string = new photo
+let pendingCatchPhotos=undefined; // undefined = unchanged, array = full photo list
 window.openCatchForm=(id,anchor)=>{
   // The + Log a fish pill toggles its form: tap again (or the scrim) closes.
   if(!id&&anchor&&sheetKind==='catch'&&sheetAnchor===anchor&&$('#sheet').classList.contains('open')){closeSheets();return;}
-  editingCatch=id||null;pendingCatchPhoto=undefined;
+  editingCatch=id||null;pendingCatchPhotos=undefined;
   if(anchor&&anchor.classList.contains('logfish-pill'))anchor.setAttribute('aria-expanded','true');
   const c=id?state.catches.find(x=>x.id===id):null;
   const lb=c&&c.weightLb?Math.floor(c.weightLb):'', oz=c&&c.weightLb?Math.round((c.weightLb-Math.floor(c.weightLb))*16):'';
@@ -1791,28 +1803,34 @@ window.openCatchForm=(id,anchor)=>{
   '<label>Method</label><input id="cMethod" list="dl-method" value="'+esc(c?c.method:'')+'" placeholder="Bomb">'+dl('method')+
   '<label>Bait</label><input id="cBait" list="dl-bait" value="'+esc(c?c.bait:'')+'" placeholder="6mm Cell Pellet">'+dl('bait')+
   '<label>Notes</label><textarea id="cNotes" rows="2">'+esc(c?c.notes:'')+'</textarea>'+
-  '<label>Photo</label><div id="cPhotoBox">'+catchPhotoBoxHTML(c&&validCatchPhoto(c.photo)?c.photo:null)+'</div>'+
+  '<label>Photos</label><div id="cPhotoBox">'+catchPhotoBoxHTML(c?photosOf(c):[])+'</div>'+
   ['venue','method','bait'].map(f=>(state.remembered[f]||[]).length?'<p class="sub">Remembered '+f+': '+
     state.remembered[f].map(v=>esc(v)+' <a href="#" onclick="forgetValue(\''+f+'\',\''+esc(v).replace(/'/g,"\\'")+'\');return false">×</a>').join(' · ')+'</p>':'').join('')+
   '<button class="act lime" onclick="saveCatch()">'+(c?'Save changes':'Add to the log')+'</button>'+
   '<button class="act" onclick="closeSheets()">Cancel</button>',anchor,'catch');
 };
-function catchPhotoBoxHTML(photo){
-  return (photo?'<figure class="catch-photo"><img src="'+esc(photo)+'" alt="Your catch photo"></figure>':'<p class="sub">No photo yet — the species picture shows instead.</p>')+
-  '<label class="act blue" style="display:inline-block;cursor:pointer">'+(photo?'Replace photo':'Add photo')+
-  '<input type="file" accept="image/*" class="hidden" onchange="pickCatchPhoto(this)"></label>'+
-  (photo?' <button type="button" class="act" onclick="removeCatchPhoto()">Remove photo</button>':'')+
-  '<p class="sub" id="cPhotoStatus"></p>';
+function photoBoxHTML(photos,kind){
+  const pick=kind==='catch'?'pickCatchPhoto':'pickPbPhoto', rem=kind==='catch'?'removeCatchPhoto':'removePbPhoto';
+  return (photos.length?'<div class="photo-thumbs">'+photos.map((ph,i)=>'<figure class="photo-thumb"><img src="'+esc(ph)+'" alt="Photo '+(i+1)+'"><button type="button" class="photo-remove" aria-label="Remove photo '+(i+1)+'" onclick="'+rem+'('+i+')">×</button></figure>').join('')+'</div>'
+    :'<p class="sub">No photos yet — the species picture shows instead.</p>')+
+  '<label class="act blue" style="display:inline-block;cursor:pointer">'+(photos.length?'Add another photo':'Add photos')+
+  '<input type="file" accept="image/*" multiple class="hidden" onchange="'+pick+'(this)"></label>'+
+  '<p class="sub" id="'+(kind==='catch'?'cPhotoStatus':'pbPhotoStatus')+'">'+(photos.length>1?'Dots on the card flick between photos.':'')+'</p>';
 }
+function catchPhotoBoxHTML(photos){return photoBoxHTML(photos,'catch');}
 window.pickCatchPhoto=async input=>{
-  const f=input.files&&input.files[0];if(!f)return;
-  const status=$('#cPhotoStatus');if(status)status.textContent='Preparing photo…';
+  const files=[...(input.files||[])];if(!files.length)return;
+  const status=$('#cPhotoStatus');if(status)status.textContent='Preparing photos…';
   try{
-    pendingCatchPhoto=await downscaleCatchPhoto(f);
-    const box=$('#cPhotoBox');if(box)box.innerHTML=catchPhotoBoxHTML(pendingCatchPhoto);
+    if(pendingCatchPhotos===undefined){const c=editingCatch?state.catches.find(x=>x.id===editingCatch):null;pendingCatchPhotos=c?photosOf(c):[];}
+    for(const f of files){if(pendingCatchPhotos.length>=10)break;pendingCatchPhotos.push(await downscaleCatchPhoto(f));}
+    const box=$('#cPhotoBox');if(box)box.innerHTML=catchPhotoBoxHTML(pendingCatchPhotos);
   }catch(e){ if(status)status.textContent='Could not read that photo — try another.'; }
 };
-window.removeCatchPhoto=()=>{pendingCatchPhoto=null;const box=$('#cPhotoBox');if(box)box.innerHTML=catchPhotoBoxHTML(null);};
+window.removeCatchPhoto=i=>{
+  if(pendingCatchPhotos===undefined){const c=editingCatch?state.catches.find(x=>x.id===editingCatch):null;pendingCatchPhotos=c?photosOf(c):[];}
+  pendingCatchPhotos.splice(i,1);
+  const box=$('#cPhotoBox');if(box)box.innerHTML=catchPhotoBoxHTML(pendingCatchPhotos);};
 window.forgetValue=(f,v)=>{state.remembered[f]=state.remembered[f].filter(x=>x!==v);saveAll();openCatchForm(editingCatch);};
 window.saveCatch=()=>{
   const species=$('#cSpecies').value.trim(); if(!species)return alert('What species?');
@@ -1828,8 +1846,8 @@ window.saveCatch=()=>{
   }
   const data={species,angler:$('#cAngler').value==='Arthur'?'Arthur':'Aaron',date,weightLb,estimatedWeight,venue:$('#cVenue').value.trim(),water:$('#cWater').value,
     method:$('#cMethod').value.trim(),bait:$('#cBait').value.trim(),notes:$('#cNotes').value.trim()};
-  if(pendingCatchPhoto!==undefined)data.photo=pendingCatchPhoto;
-  else if(!editingCatch)data.photo=null;
+  if(pendingCatchPhotos!==undefined){data.photos=pendingCatchPhotos;data.photo=pendingCatchPhotos[0]||null;}
+  else if(!editingCatch){data.photos=[];data.photo=null;}
   ['venue','method','bait'].forEach(f=>{if(data[f]&&!state.remembered[f].includes(data[f]))state.remembered[f].push(data[f]);});
   const prevCatches=JSON.stringify(state.catches);
   if(editingCatch){
@@ -1843,10 +1861,10 @@ window.saveCatch=()=>{
     alert('Could not save — this browser\u2019s storage is full (catch photos take space). Export a backup, then remove a photo or two and try again.');
     return;
   }
-  pendingCatchPhoto=undefined;closeSheets();render();
+  pendingCatchPhotos=undefined;closeSheets();render();
 };
 window.exportData=()=>{
-  const blob=new Blob([JSON.stringify({app:'bankside-hub',version:5,exportedAt:new Date().toISOString(),
+  const blob=new Blob([JSON.stringify({app:'bankside-hub',version:6,exportedAt:new Date().toISOString(),
     venues:state.venues,catches:state.catches,pbRecords:state.pbRecords,slings:state.slings,remembered:state.remembered,
     checklist:state.checklist,favourites:state.favourites,species:state.species,weightReference:state.weightReference},null,2)],{type:'application/json'});
   const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='bankside-backup.json';a.click();
@@ -1856,7 +1874,7 @@ window.importData=input=>{
   f.text().then(t=>{try{const j=JSON.parse(t);
     if(j.app!=='bankside-hub')throw new Error('not a Bankside backup');
     if(!confirm('Replace this browser\u2019s Bankside data with the backup?'))return;
-    state.venues=j.venues||[];state.catches=(j.catches||[]).map(c=>({...c,angler:anglerOf(c),weightLb:c.weightLb>0?+c.weightLb:null,estimatedWeight:c.weightLb>0?null:cleanEstimate(c.estimatedWeight),photo:validCatchPhoto(c.photo)?c.photo:null}));
+    state.venues=j.venues||[];state.catches=(j.catches||[]).map(c=>({...c,angler:anglerOf(c),weightLb:c.weightLb>0?+c.weightLb:null,estimatedWeight:c.weightLb>0?null:cleanEstimate(c.estimatedWeight),photos:cleanPhotos(c),photo:cleanPhotos(c)[0]||null}));
     state.pbRecords=(Array.isArray(j.pbRecords)?j.pbRecords:[]).map(cleanPbRecord).filter(Boolean);
     state.weightReference=cleanWeightReference(j.weightReference);state.slings=j.slings||[];
     state.remembered=j.remembered||{venue:[],method:[],bait:[]};state.checklist=j.checklist||{};
@@ -1892,12 +1910,10 @@ function renderPBs(){
     '<button class="act blue" onclick="goSection(\'log\')">Log a fish</button></div>';
   }else{
     html+=kicker('Trophy wall')+'<div class="pb-wall">'+winners.map(e=>
-      '<div class="pb-card"><figure class="fish-photo"><img src="'+(validCatchPhoto(e.photo)?esc(e.photo):'+SPECIES_IMG[catchImage(e.species)]+')+'" alt="'+esc(e.species)+'">'+
-      '<span class="weight-pill exact pb">'+esc(pbMeasureLabel(e))+' · PB</span></figure>'+
+      '<div class="pb-card">'+fishPhotoHTML(e.photos||photosOf(e),e.species,'<span class="weight-pill exact pb">'+esc(pbMeasureLabel(e))+' · PB</span>')+
       '<div class="fishpad"><h4>'+esc(e.species)+' <span class="angler-tag '+e.angler.toLowerCase()+'">'+e.angler+'</span></h4>'+
       '<p class="sub">'+esc(metaLine(e)||(e.kind==='record'?'PB record':'No venue'))+'</p>'+
       ((e.method||e.bait)?'<p class="sub">'+[e.method,e.bait].filter(Boolean).map(esc).join(' · ')+'</p>':'')+
-      (e.kind==='record'?'<button class="act blue" onclick="openPbRecordForm(\''+e.id+'\',this)">Edit PB</button>':'')+
       '</div></div>').join('')+'</div>';
   }
   // Species rows: every logged or PB-record species, PB per person side by side.
@@ -1927,7 +1943,7 @@ function renderPBs(){
   if(records.length){
     html+=kicker('PB records')+'<div class="card pb-rows">'+records.map(r=>
       '<div class="pb-record-row"><div><b>'+esc(r.species)+'</b> <span class="angler-tag '+r.angler.toLowerCase()+'">'+r.angler+'</span>'+
-      '<p class="sub">'+[r.weightLb?lbOz(r.weightLb):'',r.lengthCm?pbMeasureLabel({lengthCm:r.lengthCm}):'',r.venue,r.date?fmtDate(new Date(r.date+'T12:00:00')):''].filter(Boolean).map(esc).join(' · ')+(r.photo?' · photo added':' · no photo yet')+'</p></div>'+
+      '<p class="sub">'+[r.weightLb?lbOz(r.weightLb):'',r.lengthCm?pbMeasureLabel({lengthCm:r.lengthCm}):'',r.venue,r.date?fmtDate(new Date(r.date+'T12:00:00')):''].filter(Boolean).map(esc).join(' · ')+(photosOf(r).length?' · '+photosOf(r).length+' photo'+(photosOf(r).length>1?'s':'')+' added':' · no photo yet')+'</p></div>'+
       '<div class="pb-record-actions"><button class="act blue" onclick="openPbRecordForm(\''+r.id+'\',this)">Edit</button>'+
       '<button class="act" onclick="deletePbRecord(\''+r.id+'\')">Delete</button></div></div>').join('')+'</div>';
   }
@@ -1936,26 +1952,24 @@ function renderPBs(){
 }
 window.setPbFilter=k=>{state.pbFilter=k;render();};
 let editingPbRecord=null;
-let pendingPbPhoto=undefined; // undefined = unchanged, null = remove, string = new photo
-function pbPhotoBoxHTML(photo){
-  return (photo?'<figure class="catch-photo"><img src="'+esc(photo)+'" alt="Your PB photo"></figure>':'<p class="sub">No photo yet — the species picture shows instead. Add one whenever you like.</p>')+
-  '<label class="act blue" style="display:inline-block;cursor:pointer">'+(photo?'Replace photo':'Add photo')+
-  '<input type="file" accept="image/*" class="hidden" onchange="pickPbPhoto(this)"></label>'+
-  (photo?' <button type="button" class="act" onclick="removePbPhoto()">Remove photo</button>':'')+
-  '<p class="sub" id="pbPhotoStatus"></p>';
-}
+let pendingPbPhotos=undefined;
+function pbPhotoBoxHTML(photos){return photoBoxHTML(photos,'pb');}
 window.pickPbPhoto=async input=>{
-  const f=input.files&&input.files[0];if(!f)return;
-  const status=$('#pbPhotoStatus');if(status)status.textContent='Preparing photo…';
+  const files=[...(input.files||[])];if(!files.length)return;
+  const status=$('#pbPhotoStatus');if(status)status.textContent='Preparing photos…';
   try{
-    pendingPbPhoto=await downscaleCatchPhoto(f);
-    const box=$('#pbPhotoBox');if(box)box.innerHTML=pbPhotoBoxHTML(pendingPbPhoto);
+    if(pendingPbPhotos===undefined){const r=editingPbRecord?state.pbRecords.find(x=>x.id===editingPbRecord):null;pendingPbPhotos=r?photosOf(r):[];}
+    for(const f of files){if(pendingPbPhotos.length>=10)break;pendingPbPhotos.push(await downscaleCatchPhoto(f));}
+    const box=$('#pbPhotoBox');if(box)box.innerHTML=pbPhotoBoxHTML(pendingPbPhotos);
   }catch(e){ if(status)status.textContent='Could not read that photo — try another.'; }
 };
-window.removePbPhoto=()=>{pendingPbPhoto=null;const box=$('#pbPhotoBox');if(box)box.innerHTML=pbPhotoBoxHTML(null);};
+window.removePbPhoto=i=>{
+  if(pendingPbPhotos===undefined){const r=editingPbRecord?state.pbRecords.find(x=>x.id===editingPbRecord):null;pendingPbPhotos=r?photosOf(r):[];}
+  pendingPbPhotos.splice(i,1);
+  const box=$('#pbPhotoBox');if(box)box.innerHTML=pbPhotoBoxHTML(pendingPbPhotos);};
 window.openPbRecordForm=(id,anchor)=>{
   if(!id&&anchor&&sheetKind==='pbrecord'&&sheetAnchor===anchor&&$('#sheet').classList.contains('open')){closeSheets();return;}
-  editingPbRecord=id||null;pendingPbPhoto=undefined;
+  editingPbRecord=id||null;pendingPbPhotos=undefined;
   if(anchor&&anchor.classList.contains('logfish-pill'))anchor.setAttribute('aria-expanded','true');
   const r=id?state.pbRecords.find(x=>x.id===id):null;
   const lb=r&&r.weightLb?Math.floor(r.weightLb):'', oz=r&&r.weightLb?Math.round((r.weightLb-Math.floor(r.weightLb))*16):'';
@@ -1971,7 +1985,7 @@ window.openPbRecordForm=(id,anchor)=>{
   '<label>Venue (optional)</label><input id="pbVenue" value="'+esc(r?r.venue:'')+'">'+
   '<label>Date (optional)</label><input id="pbDate" type="date" value="'+(r?r.date:'')+'">'+
   '<label>Notes (optional)</label><textarea id="pbNotes" rows="2">'+esc(r?r.notes:'')+'</textarea>'+
-  '<label>Photo</label><div id="pbPhotoBox">'+pbPhotoBoxHTML(r&&validCatchPhoto(r.photo)?r.photo:null)+'</div>'+
+  '<label>Photos</label><div id="pbPhotoBox">'+pbPhotoBoxHTML(r?photosOf(r):[])+'</div>'+
   '<button class="act lime" onclick="savePbRecord()">'+(r?'Save changes':'Add PB record')+'</button>'+
   '<button class="act" onclick="closeSheets()">Cancel</button>',anchor,'pbrecord');
 };
@@ -1986,8 +2000,8 @@ window.savePbRecord=()=>{
   if(!weightLb&&!lengthCm)return alert('Enter a weight (lb/oz) or a length (cm) for this PB.');
   const data={species,angler:$('#pbAngler').value==='Arthur'?'Arthur':'Aaron',weightLb,lengthCm,
     venue:$('#pbVenue').value.trim(),date:$('#pbDate').value||'',notes:$('#pbNotes').value.trim()};
-  if(pendingPbPhoto!==undefined)data.photo=pendingPbPhoto;
-  else if(!editingPbRecord)data.photo=null;
+  if(pendingPbPhotos!==undefined){data.photos=pendingPbPhotos;data.photo=pendingPbPhotos[0]||null;}
+  else if(!editingPbRecord){data.photos=[];data.photo=null;}
   const prev=JSON.stringify(state.pbRecords);
   if(editingPbRecord){
     const r=state.pbRecords.find(x=>x.id===editingPbRecord);if(!r)return;
@@ -2000,7 +2014,7 @@ window.savePbRecord=()=>{
     alert('Could not save — this browser\u2019s storage is full (photos take space). Export a backup from Log, then remove a photo or two and try again.');
     return;
   }
-  pendingPbPhoto=undefined;closeSheets();render();
+  pendingPbPhotos=undefined;closeSheets();render();
 };
 window.deletePbRecord=id=>{if(!confirm('Delete this PB record?'))return;
   state.pbRecords=state.pbRecords.filter(r=>r.id!==id);saveAll();render();};
