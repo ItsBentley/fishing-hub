@@ -148,7 +148,7 @@ let state={
   checklist:store.get('checklist',{}),
   weather:null, weatherAt:null, weatherErr:null, weatherRefreshing:false, weatherRefreshErr:null, compareRows:null, compareKey:null, compareLoading:false,
   clubOrigin:null, clubRadius:store.get('clubRadius',25),
-  speciesDetail:null, expandedCatch:null,
+  speciesDetail:null, expandedSession:null,
   foundNearby:null, foundStatus:'idle', foundError:null, foundFor:null, foundAttempt:1
 };
 if(!SPECIES[state.species])state.species='general';
@@ -1519,28 +1519,57 @@ function renderLog(){
     '<h1 class="headline">NO CATCHES <span class="last">YET</span></h1>'+
     '<p class="sub">Log starts empty until you log something. No seeded fish.</p>';
   }else{
-    const sorted=[...state.catches].sort((a,b)=>b.date.localeCompare(a.date));
-    html+=sorted.map(c=>{
-      const open=state.expandedCatch===c.id, s=c.snapshot;
-      let card='<div class="card catchcard" onclick="toggleCatch(\''+c.id+'\')"><div class="pad"><h3>'+esc(c.species)+'</h3>'+
-      '<div class="pills"><span class="tagpill">'+esc(fmtDate(new Date(c.date+'T12:00:00')).replace(/ \d{4}$/,' '+c.date.slice(0,4)))+'</span>'+
-      (c.venue?'<span class="tagpill">'+esc(c.venue)+'</span>':'')+(c.method?'<span class="tagpill">'+esc(c.method)+'</span>':'')+
-      (c.bait?'<span class="tagpill">'+esc(c.bait)+'</span>':'')+'</div>';
-      if(s&&!open){
-        card+='<div class="cond">CONDITIONS THAT DAY&nbsp;&nbsp;AUTO</div>'+
-        '<div class="mini"><div class="big">'+s.score+'</div><div>Water est. '+s.water.toFixed(1)+'°C '+(s.trend<=-0.5?'falling':s.trend>=0.5?'rising':'steady')+'<br><span class="sub">Best window '+esc(s.bestWindow)+'</span></div></div>';
+    // Session log: one tile per venue + date. Conditions once on the tile
+    // (Score + the five main score factors); tapping the whole tile expands
+    // it to the individual fish, each with its own photo/method/bait.
+    const sessions=new Map();
+    [...state.catches].sort((a,b)=>b.date.localeCompare(a.date)).forEach(c=>{
+      const venueName=c.venue||'No venue';
+      const key=encodeURIComponent(venueName)+'|'+encodeURIComponent(c.date);
+      if(!sessions.has(key))sessions.set(key,{key,venue:venueName,date:c.date,fish:[]});
+      sessions.get(key).fish.push(c);
+    });
+    const scoreLabel=sp=>/carp/i.test(sp)?'Carp':sp;
+    const num=(v,fix)=>v==null||isNaN(+v)?'—':(+v).toFixed(fix||0);
+    html+=[...sessions.values()].map(sess=>{
+      const open=state.expandedSession===sess.key;
+      const counts=new Map();
+      sess.fish.forEach(c=>counts.set(c.species,(counts.get(c.species)||0)+1));
+      // Session snapshot: from the most-caught species that day (its score
+      // labels the Score tile); other conditions are the same day's either way.
+      let snapCatch=null,snapCount=-1;
+      sess.fish.forEach(c=>{if(c.snapshot&&counts.get(c.species)>snapCount){snapCatch=c;snapCount=counts.get(c.species);}});
+      const s=snapCatch?snapCatch.snapshot:null;
+      const pillCols=['blue','lime','rasp'];
+      let card='<div class="card catchcard sessioncard" role="button" tabindex="0" aria-expanded="'+open+'" onclick="toggleSession(\''+sess.key+'\')" onkeydown="if(event.key===\'Enter\'||event.key===\' \'){event.preventDefault();toggleSession(\''+sess.key+'\')}"><div class="pad">'+
+      '<div class="session-head"><h3>'+esc(sess.venue)+'</h3><span class="session-date">'+esc(fmtDate(new Date(sess.date+'T12:00:00')).replace(/ \d{4}$/,''))+'</span></div>'+
+      '<p class="sub session-count">'+sess.fish.length+' fish</p>'+
+      '<div class="pills session-pills">'+[...counts.entries()].map(([sp,n],i)=>'<span class="tagpill sp-'+pillCols[i%3]+'">'+n+'× '+esc(sp)+'</span>').join('')+'</div>';
+      if(s){
+        const trend=s.trend<=-0.5?'falling':s.trend>=0.5?'rising':'steady';
+        const tile=(cls,label,value)=>'<div class="condtile '+cls+'"><small>'+label+'</small><div class="condval">'+value+'</div></div>';
+        card+='<div class="cond">Conditions that day</div><div class="condtiles">'+
+        tile('c-rasp','Score','<b>'+num(s.score)+'</b> '+esc(scoreLabel(snapCatch.species)))+
+        tile('c-blue','Water temp','<b>'+num(s.water,1)+'°</b> '+trend)+
+        tile('c-lime','Light / cloud','<b>'+num(s.cloud)+'%</b> cloud')+
+        tile('c-blue','Wind','<b>'+num(s.wind)+' mph</b>'+(s.dir?' '+esc(s.dir):'')+(s.gust!=null?' · gusts '+num(s.gust):''))+
+        tile('c-rasp','Air temp','<b>'+num(s.airPeak)+'°</b> peak')+
+        tile('c-lime','Rain','<b>'+num(s.rainMm,1)+'mm</b>'+(s.rainProb!=null?' · '+num(s.rainProb)+'%':''))+
+        '</div>';
+      }else{
+        card+='<p class="sub">No conditions snapshot for this session.</p>';
       }
       if(open){
-        card+='<figure><img src="'+(validCatchPhoto(c.photo)?esc(c.photo):SPECIES_IMG[catchImage(c.species)])+'" alt="'+esc(c.species)+'"><figcaption>'+esc(c.species)+(validCatchPhoto(c.photo)?' · your photo':'')+'</figcaption></figure>'+
-        '<p>'+esc(fmtDate(new Date(c.date+'T12:00:00')))+(c.venue?' · '+esc(c.venue):'')+(c.water?' · '+esc(c.water):'')+(c.method?' · '+esc(c.method):'')+(c.bait?' · '+esc(c.bait):'')+'</p>'+
-        (c.weightLb?'<p>Weight: <b>'+lbOz(c.weightLb)+'</b> ('+(c.weightLb*0.453592).toFixed(2)+' kg)</p>':'')+
-        (c.notes?'<p class="sub">'+esc(c.notes)+'</p>':'')+
-        (s?'<div class="cond">CONDITIONS THAT DAY&nbsp;&nbsp;AUTO</div><p>Score '+s.score+' · Water est. '+s.water.toFixed(1)+'°C · Best window '+esc(s.bestWindow)+'<br>'+
-          'Air peak '+s.airPeak+'°C · Wind '+s.wind+' mph gusting '+s.gust+' ('+esc(s.dir)+') · Pressure '+s.pressure+' hPa<br>'+
-          'Rain '+s.rainMm+' mm / '+s.rainProb+'% · Cloud '+s.cloud+'% · Sunrise '+s.sunrise+' · Sunset '+s.sunset+'<br>'+
-          '<span class="sub">'+esc(s.provenance)+'</span></p>':'<p class="sub">No conditions snapshot for this catch.</p>')+
-        '<button class="act blue" onclick="event.stopPropagation();openCatchForm(\''+c.id+'\',this)">Edit</button>'+
-        '<button class="act" onclick="event.stopPropagation();deleteCatch(\''+c.id+'\')">Delete</button>';
+        card+='<div class="session-fish">'+sess.fish.map(c=>
+          '<div class="fishcard"><figure><img src="'+(validCatchPhoto(c.photo)?esc(c.photo):SPECIES_IMG[catchImage(c.species)])+'" alt="'+esc(c.species)+'"></figure>'+
+          '<div class="fishpad"><h4>'+esc(c.species)+'</h4>'+
+          ((c.method||c.bait)?'<p class="sub">'+[c.method,c.bait].filter(Boolean).map(esc).join(' · ')+'</p>':'')+
+          (c.weightLb?'<p>Weight: <b>'+lbOz(c.weightLb)+'</b> ('+(c.weightLb*0.453592).toFixed(2)+' kg)</p>':'')+
+          (c.water?'<p class="sub">'+esc(c.water)+'</p>':'')+
+          (c.notes?'<p class="sub">'+esc(c.notes)+'</p>':'')+
+          '<button class="act blue" onclick="event.stopPropagation();openCatchForm(\''+c.id+'\',this)">Edit</button>'+
+          '<button class="act" onclick="event.stopPropagation();deleteCatch(\''+c.id+'\')">Delete</button>'+
+          '</div></div>').join('')+'</div>';
       }
       return card+'</div></div>';
     }).join('');
@@ -1562,7 +1591,7 @@ function renderLog(){
   '<label class="act blue" style="display:inline-block;cursor:pointer">Import backup<input type="file" accept=".json" class="hidden" onchange="importData(this)"></label></div>';
   return html;
 }
-window.toggleCatch=id=>{state.expandedCatch=state.expandedCatch===id?null:id;render();};
+window.toggleSession=key=>{state.expandedSession=state.expandedSession===key?null:key;render();};
 window.deleteCatch=id=>{if(!confirm('Delete this catch?'))return;state.catches=state.catches.filter(c=>c.id!==id);saveAll();render();};
 let editingCatch=null;
 let pendingCatchPhoto=undefined; // undefined = unchanged, null = remove, string = new photo

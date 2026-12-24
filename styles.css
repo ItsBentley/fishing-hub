@@ -322,6 +322,31 @@ figcaption{color:var(--dim);margin-top:7px;font-size:14px}
 .catchcard{cursor:pointer;padding:0;overflow:hidden}
 .catchcard .pad{padding:22px}
 .catchcard h3{font-family:'Barlow Condensed';font-style:italic;font-weight:800;font-size:36px;margin:0;text-transform:uppercase}
+/* session log tiles: venue + date, species pills, condition tiles */
+.sessioncard:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+.session-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+.session-date{flex:none;background:var(--rasp);color:#fff;border-radius:999px;padding:5px 12px;font-size:12.5px;font-weight:800;margin-top:6px}
+.session-count{margin:2px 0 0}
+.session-pills{margin:8px 0 4px}
+.tagpill.sp-blue{border-color:var(--blue)}
+.tagpill.sp-lime{border-color:var(--lime)}
+.tagpill.sp-rasp{border-color:var(--rasp)}
+.sessioncard .cond{color:var(--dim);margin:14px 0 8px}
+.condtiles{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.condtile{background:rgba(7,26,46,.72);border:1px solid rgba(120,180,240,.16);border-left:4px solid var(--blue);border-radius:14px;padding:10px 12px;min-width:0}
+.condtile.c-rasp{border-left-color:var(--rasp)}
+.condtile.c-blue{border-left-color:var(--blue)}
+.condtile.c-lime{border-left-color:var(--lime)}
+.condtile small{display:block;color:var(--dim);font-size:11px;font-weight:800;letter-spacing:.12em;text-transform:uppercase}
+.condval{font-size:15px;color:var(--dim);margin-top:2px;overflow-wrap:anywhere}
+.condval b{font-family:'Barlow Condensed';font-style:italic;font-weight:800;font-size:26px;color:var(--text);letter-spacing:.01em}
+.session-fish{border-top:1px solid var(--line);margin-top:16px;padding-top:14px;display:grid;gap:12px}
+.fishcard{background:rgba(7,26,46,.72);border:1px solid rgba(120,180,240,.16);border-radius:16px;overflow:hidden}
+.fishcard figure{margin:0}
+.fishcard figure img{height:190px;border-radius:0;box-shadow:none}
+.fishpad{padding:12px 14px}
+.fishpad h4{font-family:'Barlow Condensed';font-style:italic;font-weight:800;font-size:27px;margin:0;text-transform:uppercase}
+.fishpad p{margin:4px 0}
 .cond{color:var(--lime);font-family:'Barlow Condensed';font-weight:800;letter-spacing:.12em;text-transform:uppercase;font-size:13px}
 .mini{display:flex;gap:18px;align-items:center}
 .prov{text-align:center;color:var(--faint);font-size:12px;margin-top:26px;line-height:1.6}
