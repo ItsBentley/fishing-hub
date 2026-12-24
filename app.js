@@ -1552,7 +1552,7 @@ window.openCatchForm=(id,anchor)=>{
   const dl=(field)=>'<datalist id="dl-'+field+'">'+(state.remembered[field]||[]).map(v=>'<option value="'+esc(v)+'">').join('')+'</datalist>';
   openSheetHTML(kicker(c?'Edit catch':'Log a catch')+
   '<label>Species</label><input id="cSpecies" list="dl-species" value="'+esc(c?c.species:'')+'" placeholder="Common carp"><datalist id="dl-species">'+
-    ['Common carp','Mirror carp','Roach','Bream','Skimmer','Perch','Pike','Tench','Chub','Barbel','Zander'].map(s=>'<option value="'+s+'">').join('')+'</datalist>'+
+    ['Common carp','Mirror carp','Ghost carp','Roach','Bream','Skimmer','Perch','Pike','Tench','Chub','Barbel','Zander'].map(s=>'<option value="'+s+'">').join('')+'</datalist>'+
   '<label>Date</label><input id="cDate" type="date" value="'+(c?c.date:isoDay(new Date()))+'">'+
   '<div class="grid2"><div><label>Weight lb (optional)</label><input id="cLb" inputmode="decimal" value="'+lb+'"></div>'+
   '<div><label>Weight oz</label><input id="cOz" inputmode="decimal" value="'+oz+'"></div></div>'+
