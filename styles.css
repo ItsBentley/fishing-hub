@@ -516,3 +516,39 @@ h1.headline{font-size:clamp(42px,10vw,64px);text-wrap:balance}.hero-sub{font-siz
 .weight-pill.exact{background:var(--blue)}
 .weight-pill.exact.pb{background:var(--lime);color:#14260a}
 .reference-card .grid2{margin-top:8px}
+
+/* Angler split (Option C) + PBs page */
+.angler-cols{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px}
+.angler-col{text-align:left;background:rgba(7,26,46,.72);border:1px solid rgba(120,180,240,.18);border-top:4px solid var(--lime);border-radius:16px;padding:10px 12px;color:var(--text);font:inherit;cursor:pointer;min-width:0}
+.angler-col.aaron{border-top-color:var(--blue)}.angler-col.arthur{border-top-color:var(--rasp)}
+.angler-col.on{outline:2px solid var(--lime);outline-offset:-2px}
+.angler-col small{display:block;font-size:11px;font-weight:800;letter-spacing:.14em;text-transform:uppercase;color:var(--dim)}
+.angler-col b{display:block;font-family:'Barlow Condensed';font-style:italic;font-weight:800;font-size:38px;line-height:1.05}
+.angler-col span{color:var(--dim);font-size:13px}
+.session-halves{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
+@media(max-width:430px){.session-halves{grid-template-columns:1fr}}
+.session-half{border:1px solid rgba(120,180,240,.18);border-left:4px solid var(--blue);border-radius:14px;padding:10px 12px;min-width:0}
+.session-half.arthur{border-left-color:var(--rasp)}
+.session-half.dim{opacity:.45}
+.half-head{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.half-head b{font-family:'Barlow Condensed';font-style:italic;font-weight:800;font-size:21px;text-transform:uppercase}
+.session-half.aaron .half-head b{color:var(--blue)}.session-half.arthur .half-head b{color:var(--rasp)}
+.half-head span{color:var(--dim);font-size:13.5px;font-weight:700}
+.angler-tag{font-size:12px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;border:1px solid var(--blue);color:var(--blue);border-radius:999px;padding:2px 9px;vertical-align:middle}
+.angler-tag.arthur{border-color:var(--rasp);color:var(--rasp)}
+.pb-filter{margin:6px 0 14px}
+.pb-wall{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px;margin-bottom:18px}
+.pb-card{background:rgba(7,26,46,.72);border:1px solid rgba(166,227,77,.35);border-radius:16px;overflow:hidden}
+.pb-card figure{margin:0}.pb-card figure img{height:190px;border-radius:0;box-shadow:none;width:100%;object-fit:cover}
+.pb-card .fish-photo{position:relative}
+.pb-empty{text-align:left}.pb-empty svg{color:var(--lime)}
+.pb-rows{padding-top:6px;padding-bottom:6px}
+.pb-row{border-top:1px solid var(--line);padding:10px 2px}
+.pb-row:first-child{border-top:0}
+.pb-row summary{display:flex;justify-content:space-between;gap:12px;cursor:pointer;list-style:none}
+.pb-row summary::-webkit-details-marker{display:none}
+.pb-row summary b{font-family:'Barlow Condensed';font-style:italic;font-weight:800;font-size:21px;text-transform:uppercase}
+.pb-row summary span{color:var(--dim);font-size:14px;font-weight:700}
+.pb-row-detail{display:flex;gap:18px;flex-wrap:wrap;margin-top:8px}
+.pb-row-detail p{flex-basis:100%;margin:2px 0 0}
+.aaron-text{color:var(--blue)}.arthur-text{color:var(--rasp)}

@@ -19,7 +19,14 @@ estimated range can be shown as a pill on the fish photo instead; estimates
 never count as PBs. Set your net-ring or mat size once in Log as the photo
 reference.
 
-Sections: Today · Weigh (lb + oz) · Species · Guide · Clubs & waters · Log.
+Sections: Today · Weigh (lb + oz) · Species · Guide · Clubs & waters · Log · PBs.
+
+Log fish for Aaron or Arthur: Everyone / Aaron / Arthur columns filter the
+stats and sessions, and each session splits into an Aaron half and an Arthur
+half. Ghost carp and F1 carp are their own log types. The PBs page is a
+trophy wall plus species rows, updating itself from weighed fish only —
+biggest per person per species; estimates never count. All of it comes from
+your own browser log; nothing is seeded or shared.
 
 Clubs & waters is a live nearby-waters search (OpenStreetMap, unverified)
 plus your own Favourites — star a water or a saved venue to keep it there.
