@@ -142,6 +142,7 @@ let state={
   venueId:store.get('venueId',null),
   spot:store.get('spot',null), /* current unsaved spot (postcode/town, map pin, current location) */
   catches:store.get('catches',[]),
+  pbRecords:store.get('pbRecords',[]),
   slings:store.get('slings',[]),
   favourites:store.get('favourites',[]),
   remembered:store.get('remembered',{venue:[],method:[],bait:[]}),
@@ -156,7 +157,7 @@ if(!SPECIES[state.species])state.species='general';
 const venue=()=>state.venues.find(v=>v.id===state.venueId)||
   (state.venueId==='__spot'&&state.spot?{id:'__spot',name:state.spot.name||'Current spot',lat:+state.spot.lat,lon:+state.spot.lon}:null);
 function saveAll(){store.set('species',state.species);store.set('venues',state.venues);store.set('venueId',state.venueId);store.set('spot',state.spot);
-  const catchesSaved=store.set('catches',state.catches);store.set('slings',state.slings);store.set('remembered',state.remembered);
+  const catchesSaved=store.set('catches',state.catches)&&store.set('pbRecords',state.pbRecords);store.set('slings',state.slings);store.set('remembered',state.remembered);
   store.set('checklist',state.checklist);store.set('favourites',state.favourites);store.set('weightReference',state.weightReference);
   try{localStorage.removeItem('bankside.clubs');}catch(e){}
   try{localStorage.removeItem('bankside.clubOrigin');}catch(e){}store.set('clubRadius',state.clubRadius);return catchesSaved;}
@@ -188,6 +189,48 @@ const sessionTotalLabel=fish=>{
 const anglerOf=c=>c&&c.angler==='Arthur'?'Arthur':'Aaron';
 const pbKey=c=>anglerOf(c)+'|'+c.species;
 const pbMapFor=list=>{const m={};(list||[]).filter(c=>c.weightLb>0).forEach(c=>{const k=pbKey(c);if(!m[k]||c.weightLb>m[k].weightLb)m[k]=c;});return m;};
+/* PB-only records: personal bests kept without a catch-log entry (e.g. from
+   an old note — species, angler, exact weight lb/oz and/or length cm, photo,
+   optional venue/date/notes). Stored in this browser only, never seeded.
+   They merge with weighed catches: biggest per person per species wins,
+   weight and length tracked separately. Estimates never count. */
+const cleanPbRecord=v=>{
+  if(!v||typeof v!=='object')return null;
+  const species=String(v.species||'').trim().slice(0,80); if(!species)return null;
+  const weightLb=+v.weightLb>0&&+v.weightLb<=500?+v.weightLb:null;
+  const lengthCm=+v.lengthCm>0&&+v.lengthCm<=500?+v.lengthCm:null;
+  if(!weightLb&&!lengthCm)return null;
+  const date=/^\d{4}-\d{2}-\d{2}$/.test(v.date||'')?v.date:'';
+  return{id:String(v.id||uid()),angler:v.angler==='Arthur'?'Arthur':'Aaron',species,weightLb,lengthCm,
+    photo:validCatchPhoto(v.photo)?v.photo:null,
+    venue:String(v.venue||'').trim().slice(0,120),date,notes:String(v.notes||'').trim().slice(0,500)};
+};
+const pbMeasureLabel=e=>e.weightLb>0?lbOz(e.weightLb):Math.round(e.lengthCm*10)/10+' cm';
+/* Unified PB entries from weighed catches + PB-only records. A record with
+   both weight and length yields one entry per measure. */
+function pbEntries(){
+  const out=[];
+  state.catches.filter(c=>c.weightLb>0).forEach(c=>out.push({kind:'catch',id:c.id,angler:anglerOf(c),
+    species:c.species,measure:'weight',weightLb:+c.weightLb,lengthCm:null,photo:c.photo||null,
+    venue:c.venue||'',date:c.date||'',method:c.method||'',bait:c.bait||'',notes:c.notes||''}));
+  state.pbRecords.forEach(r=>{
+    if(r.weightLb>0)out.push({kind:'record',id:r.id,angler:r.angler,species:r.species,measure:'weight',
+      weightLb:r.weightLb,lengthCm:null,photo:r.photo,venue:r.venue,date:r.date,method:'',bait:'',notes:r.notes});
+    if(r.lengthCm>0)out.push({kind:'record',id:r.id,angler:r.angler,species:r.species,measure:'length',
+      weightLb:null,lengthCm:r.lengthCm,photo:r.photo,venue:r.venue,date:r.date,method:'',bait:'',notes:r.notes});
+  });
+  return out;
+}
+const pbValue=e=>e.measure==='length'?e.lengthCm:e.weightLb;
+const pbWinnerMap=entries=>{const m={};(entries||[]).forEach(e=>{
+  const k=e.angler+'|'+e.species+'|'+e.measure;
+  if(!m[k]||pbValue(e)>pbValue(m[k]))m[k]=e;});return m;};
+/* Weight winners keyed angler|species, for log pills / counts. Records
+   merge in, so a bigger PB-only fish takes the PB pill off a logged catch. */
+const pbWeightWinners=anglers=>{const m={};
+  pbEntries().filter(e=>e.measure==='weight'&&(!anglers||anglers.includes(e.angler)))
+    .forEach(e=>{const k=e.angler+'|'+e.species;if(!m[k]||e.weightLb>m[k].weightLb)m[k]=e;});
+  return m;};
 const weightReferenceLabel=()=>{const r=cleanWeightReference(state.weightReference);
   return r.type?r.sizeIn+'″ '+(r.type==='net'?'net ring':'mat'):'';};
 const haversine=(a,b,c,d)=>{const R=3958.8,t=x=>x*Math.PI/180;const h=Math.sin(t(c-a)/2)**2+Math.cos(t(a))*Math.cos(t(c))*Math.sin(t(d-b)/2)**2;return 2*R*Math.asin(Math.sqrt(h));};
@@ -1266,7 +1309,7 @@ function renderGuide(){
   card('Best window','The two highest-scoring consecutive hours between 06:00 and 20:00 for the fish you have picked — each hour is scored with the full formula, and the best window is simply when you are most likely to catch. Put your best effort there.')+
   card('Finding waters','Clubs searches live OpenStreetMap waters (unverified) anywhere you look — search by postcode or town and pick a radius; distances recompute from where you search. Nothing is hard-stored: star a water, or a saved venue, to keep it in Favourites at the top of Clubs. Check access and permission before going.')+
   card('Estimated weights','If you enter a weight, that exact weight counts towards personal bests. If you leave it blank, you can add an estimated range instead — shown as a pill on the fish photo and never counted as a PB. The session card totals them by midpoint next to the species pills (exact total when every fish was weighed). Set your net-ring or mat size once in Log so photo estimates have a known-size reference; without a reference, leave the estimate blank.')+
-  card('Anglers & PBs','Log fish for Aaron or Arthur. Everyone / Aaron / Arthur columns at the top of Log filter the stats, sessions and water chart; each session tile splits into an Aaron half and an Arthur half with their own counts and totals. The PBs page updates itself from weighed fish only — biggest weighed fish per person per species, estimates never count. F1 carp is its own log type (small mouth, no or tiny barbules, deeper bronze-gold body), scored and pictured as carp.')+
+  card('Anglers & PBs','Log fish for Aaron or Arthur. Everyone / Aaron / Arthur columns at the top of Log filter the stats, sessions and water chart; each session tile splits into an Aaron half and an Arthur half with their own counts and totals. The PBs page updates itself from weighed fish and PB-only records you add there (exact weight lb/oz or length cm, with a photo) — biggest per person per species, weight and length separately, estimates never count. F1 carp is its own log type (small mouth, no or tiny barbules, deeper bronze-gold body), scored and pictured as carp.')+
   card('Your data','Venues, favourites, catches, slings and checklist are stored in this browser only — nothing is uploaded. Export a backup from Log to move to another phone or keep a copy. Clearing browser data wipes it.')+
   card('Fish care','Wet hands and mat, support the fish horizontally, keep it low over the mat, unhook quickly and return it promptly. Rest barbel and pike in the net before release.')+
   card('Honest science','Weights are evidence-graded priors, not a fitted catch model. Pressure and solunar effects are weak. The water-temperature estimate is the main uncertainty. Weather: Open-Meteo (free, no API key), modelled — not direct Met Office, and no severe-weather warnings.')+
@@ -1509,6 +1552,7 @@ function catchImage(species){
   return'general';
 }
 const validCatchPhoto=v=>typeof v==='string'&&/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(v);
+state.pbRecords=(Array.isArray(state.pbRecords)?state.pbRecords:[]).map(cleanPbRecord).filter(Boolean);
 async function downscaleCatchPhoto(file){
   let bmp=null,url=null;
   try{ bmp=await createImageBitmap(file,{imageOrientation:'from-image'}); }
@@ -1582,11 +1626,11 @@ function renderLog(){
       if(!sessions.has(key))sessions.set(key,{key,venue:venueName,date:c.date,fish:[]});
       sessions.get(key).fish.push(c);
     });
-    const exactPbs=pbMapFor(state.catches);
+    const exactPbs=pbWeightWinners();
     const filt=state.anglerFilter;
     const filtered=filt==='everyone'?state.catches:state.catches.filter(c=>anglerOf(c)===filt);
     const sessOf=list=>{const m=new Set();list.forEach(c=>m.add((c.venue||'No venue')+'|'+c.date));return m.size;};
-    const colBtn=(key,label,list,cls)=>'<button type="button" class="angler-col '+cls+(filt===key?' on':'')+'" aria-pressed="'+(filt===key)+'" onclick="setAnglerFilter(\''+key+'\')"><small>'+label+'</small><b>'+list.length+'</b><span>'+sessOf(list)+' sessions · '+Object.keys(pbMapFor(list)).length+' PBs</span></button>';
+    const colBtn=(key,label,list,cls)=>'<button type="button" class="angler-col '+cls+(filt===key?' on':'')+'" aria-pressed="'+(filt===key)+'" onclick="setAnglerFilter(\''+key+'\')"><small>'+label+'</small><b>'+list.length+'</b><span>'+sessOf(list)+' sessions · '+Object.keys(pbWinnerMap(pbEntries().filter(e=>key==='everyone'||e.angler===key))).length+' PBs</span></button>';
     html+='<div class="card angler-card">'+kicker('Who caught them')+'<div class="angler-cols">'+
       colBtn('everyone','Everyone',state.catches,'everyone')+
       colBtn('Aaron','Aaron',state.catches.filter(c=>anglerOf(c)==='Aaron'),'aaron')+
@@ -1647,7 +1691,8 @@ function renderLog(){
     // Compact stats (improved mockup): hero total + best month, species
     // cards (count + best venue, PB when weighed), slim month bars.
     const bySpecies={};filtered.forEach(c=>{bySpecies[c.species]=(bySpecies[c.species]||0)+1;});
-    const pbs={};filtered.filter(c=>c.weightLb>0).forEach(c=>{if(!pbs[c.species]||c.weightLb>pbs[c.species].weightLb)pbs[c.species]=c;});
+    const pbs={};pbEntries().filter(e=>e.measure==='weight'&&(filt==='everyone'||e.angler===filt))
+      .forEach(e=>{if(!pbs[e.species]||e.weightLb>pbs[e.species].weightLb)pbs[e.species]=e;});
     const bestVenue={}; // most catches of that species; tie -> biggest fish there
     Object.keys(bySpecies).forEach(sp=>{
       const per={};
@@ -1669,8 +1714,8 @@ function renderLog(){
     '<span>'+bestMonth[1]+' fish</span></div></div>'+
     '<div class="species-cards">'+Object.entries(bySpecies).sort((a,b)=>b[1]-a[1]).map(([sp,n],i)=>
       '<div class="species-card sc-'+spCols[i%3]+'"><b>'+esc(sp)+'</b><div class="species-n">'+n+'</div>'+
-      '<small>'+(bestVenue[sp].n<n?'best '+esc(bestVenue[sp].venue)+' · '+bestVenue[sp].n+' of '+n:esc(bestVenue[sp].venue))+(pbs[sp]?' · PB '+lbOz(pbs[sp].weightLb)+(filt==='everyone'?' ('+anglerOf(pbs[sp])+')':''):'')+'</small></div>').join('')+'</div>'+
-    (Object.keys(pbs).length?'':'<p class="sub stats-note">Personal bests appear once you enter an exact weight — estimates never count.</p>')+
+      '<small>'+(bestVenue[sp].n<n?'best '+esc(bestVenue[sp].venue)+' · '+bestVenue[sp].n+' of '+n:esc(bestVenue[sp].venue))+(pbs[sp]?' · PB '+lbOz(pbs[sp].weightLb)+(filt==='everyone'?' ('+pbs[sp].angler+')':''):'')+'</small></div>').join('')+'</div>'+
+    (Object.keys(pbs).length?'':'<p class="sub stats-note">Personal bests appear once you enter an exact weight or add a PB record — estimates never count.</p>')+
     '<div class="month-bars">'+Object.entries(byMonth).sort().map(([m,n])=>
       '<div class="month-row"><span>'+esc(monthName(m))+'</span>'+
       '<div class="month-track"><div class="month-fill" style="width:'+Math.max(4,n/maxM*100)+'%"></div></div>'+
@@ -1709,7 +1754,7 @@ function renderLog(){
       '<span>'+esc(sess.venue)+' · '+(filt==='everyone'?sess.fish.length:sess.fish.filter(c=>anglerOf(c)===filt).length)+' fish</span></button>').join('')+'</div></div>';
   }
   if(state.catches.length)html+=weightReferenceCard();
-  html+='<div class="card">'+kicker('Backup')+'<p class="sub">Your log and catch photos live in this browser only. Export a backup file (photos included) to keep it safe or move it to another phone.</p>'+
+  html+='<div class="card">'+kicker('Backup')+'<p class="sub">Your log, PB records and photos live in this browser only. Export a backup file (photos included) to keep it safe or move it to another phone.</p>'+
   '<button class="act blue" onclick="exportData()">Export backup</button>'+
   '<label class="act blue" style="display:inline-block;cursor:pointer">Import backup<input type="file" accept=".json" class="hidden" onchange="importData(this)"></label></div>';
   return html;
@@ -1801,8 +1846,8 @@ window.saveCatch=()=>{
   pendingCatchPhoto=undefined;closeSheets();render();
 };
 window.exportData=()=>{
-  const blob=new Blob([JSON.stringify({app:'bankside-hub',version:4,exportedAt:new Date().toISOString(),
-    venues:state.venues,catches:state.catches,slings:state.slings,remembered:state.remembered,
+  const blob=new Blob([JSON.stringify({app:'bankside-hub',version:5,exportedAt:new Date().toISOString(),
+    venues:state.venues,catches:state.catches,pbRecords:state.pbRecords,slings:state.slings,remembered:state.remembered,
     checklist:state.checklist,favourites:state.favourites,species:state.species,weightReference:state.weightReference},null,2)],{type:'application/json'});
   const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='bankside-backup.json';a.click();
 };
@@ -1812,6 +1857,7 @@ window.importData=input=>{
     if(j.app!=='bankside-hub')throw new Error('not a Bankside backup');
     if(!confirm('Replace this browser\u2019s Bankside data with the backup?'))return;
     state.venues=j.venues||[];state.catches=(j.catches||[]).map(c=>({...c,angler:anglerOf(c),weightLb:c.weightLb>0?+c.weightLb:null,estimatedWeight:c.weightLb>0?null:cleanEstimate(c.estimatedWeight),photo:validCatchPhoto(c.photo)?c.photo:null}));
+    state.pbRecords=(Array.isArray(j.pbRecords)?j.pbRecords:[]).map(cleanPbRecord).filter(Boolean);
     state.weightReference=cleanWeightReference(j.weightReference);state.slings=j.slings||[];
     state.remembered=j.remembered||{venue:[],method:[],bait:[]};state.checklist=j.checklist||{};
     state.favourites=Array.isArray(j.favourites)?j.favourites:[];
@@ -1822,46 +1868,142 @@ window.importData=input=>{
   }catch(e){alert('That file is not a Bankside backup.');}});
 };
 
-/* ---------- PBs: trophy wall + species rows, weighed fish only ---------- */
+/* ---------- PBs: trophy wall + species rows ----------
+   Weighed catches merged with PB-only records; biggest per person per
+   species wins, weight and length separately. Estimates never count. */
 function renderPBs(){
   const filt=state.pbFilter;
-  const scope=filt==='all'?state.catches:state.catches.filter(c=>anglerOf(c)===filt);
-  const pbs=Object.values(pbMapFor(scope)).sort((a,b)=>b.weightLb-a.weightLb);
-  let html=secHead('Personal bests','Weighed fish only');
-  html+='<div class="chips pb-filter">'+[['all','All'],['Aaron','Aaron'],['Arthur','Arthur']].map(([k,label])=>
-    '<button class="chip'+(filt===k?' lime-on':'')+'" aria-pressed="'+(filt===k)+'" onclick="setPbFilter(\''+k+'\')">'+label+'</button>').join('')+'</div>';
-  if(!pbs.length){
+  const inScope=a=>filt==='all'||a===filt;
+  const entries=pbEntries().filter(e=>inScope(e.angler));
+  const winners=Object.values(pbWinnerMap(entries))
+    .sort((a,b)=>(a.measure===b.measure?pbValue(b)-pbValue(a):a.measure==='weight'?-1:1));
+  const records=state.pbRecords.filter(r=>inScope(r.angler));
+  let html=secHead('Personal bests','Weighed fish & PB records');
+  html+='<div class="pb-head"><div class="chips pb-filter">'+[['all','All'],['Aaron','Aaron'],['Arthur','Arthur']].map(([k,label])=>
+    '<button class="chip'+(filt===k?' lime-on':'')+'" aria-pressed="'+(filt===k)+'" onclick="setPbFilter(\''+k+'\')">'+label+'</button>').join('')+'</div>'+
+    '<button type="button" class="logfish-pill" aria-expanded="false" onclick="openPbRecordForm(null,this)">+ Add PB</button></div>';
+  const metaLine=e=>[e.venue,e.date?fmtDate(new Date(e.date+'T12:00:00')):''].filter(Boolean).join(' · ');
+  if(!winners.length){
+    const logged=state.catches.filter(c=>inScope(anglerOf(c))).length;
     html+='<div class="card pb-empty">'+icon('trophy',44)+'<h3>No PBs yet</h3>'+
-    '<p class="sub">'+(scope.length?scope.length+' fish logged, none weighed yet.':'No fish logged yet.')+
-    ' Log a fish with an exact weight and the biggest of each type lands here automatically. Estimated weights never count.</p>'+
-    '<button class="act lime" onclick="goSection(\'log\')">Log a fish</button></div>';
+    '<p class="sub">'+(logged?logged+' fish logged, none weighed yet.':'No fish logged yet.')+
+    ' Log a fish with an exact weight, or add a PB record (weight lb/oz or length cm, photo optional) and the biggest of each type lands here automatically. Estimated weights never count.</p>'+
+    '<button class="act lime" onclick="openPbRecordForm(null,this)">Add a PB record</button> '+
+    '<button class="act blue" onclick="goSection(\'log\')">Log a fish</button></div>';
   }else{
-    html+=kicker('Trophy wall')+'<div class="pb-wall">'+pbs.map(c=>
-      '<div class="pb-card"><figure class="fish-photo"><img src="'+(validCatchPhoto(c.photo)?esc(c.photo):'+SPECIES_IMG[catchImage(c.species)]+')+'" alt="'+esc(c.species)+'">'+
-      '<span class="weight-pill exact pb">'+esc(lbOz(c.weightLb))+' · PB</span></figure>'+
-      '<div class="fishpad"><h4>'+esc(c.species)+' <span class="angler-tag '+anglerOf(c).toLowerCase()+'">'+anglerOf(c)+'</span></h4>'+
-      '<p class="sub">'+esc(c.venue||'No venue')+' · '+esc(fmtDate(new Date(c.date+'T12:00:00')))+'</p>'+
-      ((c.method||c.bait)?'<p class="sub">'+[c.method,c.bait].filter(Boolean).map(esc).join(' · ')+'</p>':'')+
+    html+=kicker('Trophy wall')+'<div class="pb-wall">'+winners.map(e=>
+      '<div class="pb-card"><figure class="fish-photo"><img src="'+(validCatchPhoto(e.photo)?esc(e.photo):'+SPECIES_IMG[catchImage(e.species)]+')+'" alt="'+esc(e.species)+'">'+
+      '<span class="weight-pill exact pb">'+esc(pbMeasureLabel(e))+' · PB</span></figure>'+
+      '<div class="fishpad"><h4>'+esc(e.species)+' <span class="angler-tag '+e.angler.toLowerCase()+'">'+e.angler+'</span></h4>'+
+      '<p class="sub">'+esc(metaLine(e)||(e.kind==='record'?'PB record':'No venue'))+'</p>'+
+      ((e.method||e.bait)?'<p class="sub">'+[e.method,e.bait].filter(Boolean).map(esc).join(' · ')+'</p>':'')+
+      (e.kind==='record'?'<button class="act blue" onclick="openPbRecordForm(\''+e.id+'\',this)">Edit PB</button>':'')+
       '</div></div>').join('')+'</div>';
   }
-  // Species rows: every logged species, PB per person side by side.
-  const speciesList=[...new Set(scope.map(c=>c.species))].sort();
+  // Species rows: every logged or PB-record species, PB per person side by side.
+  const speciesList=[...new Set([...state.catches.filter(c=>inScope(anglerOf(c))).map(c=>c.species),
+    ...records.map(r=>r.species)])].sort();
   if(speciesList.length){
+    const allWinners=pbWinnerMap(pbEntries());
     html+=kicker('By species')+'<div class="card pb-rows">'+speciesList.map(sp=>{
-      const ofSp=scope.filter(c=>c.species===sp);
-      const line=name=>{const pb=pbMapFor(state.catches)[name+'|'+sp];
-        return '<span class="pb-row-person"><b class="'+name.toLowerCase()+'-text">'+name+'</b> '+(pb?lbOz(pb.weightLb):'no weighed fish')+'</span>';};
-      const best=ofSp.filter(c=>c.weightLb>0).sort((a,b)=>b.weightLb-a.weightLb)[0];
-      return '<details class="pb-row"><summary><b>'+esc(sp)+'</b><span>'+ofSp.length+' logged'+(best?' · best '+lbOz(best.weightLb):'')+'</span></summary>'+
+      const ofSp=state.catches.filter(c=>c.species===sp&&inScope(anglerOf(c)));
+      const recs=records.filter(r=>r.species===sp);
+      const line=name=>{
+        const w=allWinners[name+'|'+sp+'|weight'],l=allWinners[name+'|'+sp+'|length'];
+        const bits=[w?lbOz(w.weightLb):'',l?pbMeasureLabel(l):''].filter(Boolean);
+        return '<span class="pb-row-person"><b class="'+name.toLowerCase()+'-text">'+name+'</b> '+(bits.length?bits.join(' · '):'no PB yet')+'</span>';};
+      const bestW=entries.filter(e=>e.species===sp&&e.measure==='weight').sort((a,b)=>b.weightLb-a.weightLb)[0];
+      const bestL=entries.filter(e=>e.species===sp&&e.measure==='length').sort((a,b)=>b.lengthCm-a.lengthCm)[0];
+      const bestBits=[bestW?'best '+lbOz(bestW.weightLb):'',bestL?'longest '+pbMeasureLabel(bestL):''].filter(Boolean);
+      const best=bestW||bestL;
+      return '<details class="pb-row"><summary><b>'+esc(sp)+'</b><span>'+ofSp.length+' logged'+(recs.length?' · '+recs.length+' PB record'+(recs.length>1?'s':''):'')+(bestBits.length?' · '+bestBits.join(' · '):'')+'</span></summary>'+
       '<div class="pb-row-detail">'+(filt==='all'?line('Aaron')+line('Arthur'):line(filt))+
-      (best?'<p class="sub">Best: '+esc(best.venue||'No venue')+' · '+esc(fmtDate(new Date(best.date+'T12:00:00')))+' · '+anglerOf(best)+'</p>':'<p class="sub">Estimates never count — weigh one to set the PB.</p>')+
+      (best?'<p class="sub">Best: '+esc(metaLine(best)||(best.kind==='record'?'PB record':'No venue'))+' · '+best.angler+'</p>':'<p class="sub">Estimates never count — weigh one or add a PB record to set the PB.</p>')+
       '</div></details>';
     }).join('')+'</div>';
   }
-  html+='<p class="prov">PBs update themselves from this browser\u2019s log — biggest weighed fish per person, per species.</p>';
+  // Every PB-only record stays editable here, even one currently beaten
+  // by a bigger weighed catch (so a photo can be added later).
+  if(records.length){
+    html+=kicker('PB records')+'<div class="card pb-rows">'+records.map(r=>
+      '<div class="pb-record-row"><div><b>'+esc(r.species)+'</b> <span class="angler-tag '+r.angler.toLowerCase()+'">'+r.angler+'</span>'+
+      '<p class="sub">'+[r.weightLb?lbOz(r.weightLb):'',r.lengthCm?pbMeasureLabel({lengthCm:r.lengthCm}):'',r.venue,r.date?fmtDate(new Date(r.date+'T12:00:00')):''].filter(Boolean).map(esc).join(' · ')+(r.photo?' · photo added':' · no photo yet')+'</p></div>'+
+      '<div class="pb-record-actions"><button class="act blue" onclick="openPbRecordForm(\''+r.id+'\',this)">Edit</button>'+
+      '<button class="act" onclick="deletePbRecord(\''+r.id+'\')">Delete</button></div></div>').join('')+'</div>';
+  }
+  html+='<p class="prov">PBs update themselves from this browser\u2019s log and PB records — biggest per person, per species. Nothing is seeded or shared.</p>';
   return html;
 }
 window.setPbFilter=k=>{state.pbFilter=k;render();};
+let editingPbRecord=null;
+let pendingPbPhoto=undefined; // undefined = unchanged, null = remove, string = new photo
+function pbPhotoBoxHTML(photo){
+  return (photo?'<figure class="catch-photo"><img src="'+esc(photo)+'" alt="Your PB photo"></figure>':'<p class="sub">No photo yet — the species picture shows instead. Add one whenever you like.</p>')+
+  '<label class="act blue" style="display:inline-block;cursor:pointer">'+(photo?'Replace photo':'Add photo')+
+  '<input type="file" accept="image/*" class="hidden" onchange="pickPbPhoto(this)"></label>'+
+  (photo?' <button type="button" class="act" onclick="removePbPhoto()">Remove photo</button>':'')+
+  '<p class="sub" id="pbPhotoStatus"></p>';
+}
+window.pickPbPhoto=async input=>{
+  const f=input.files&&input.files[0];if(!f)return;
+  const status=$('#pbPhotoStatus');if(status)status.textContent='Preparing photo…';
+  try{
+    pendingPbPhoto=await downscaleCatchPhoto(f);
+    const box=$('#pbPhotoBox');if(box)box.innerHTML=pbPhotoBoxHTML(pendingPbPhoto);
+  }catch(e){ if(status)status.textContent='Could not read that photo — try another.'; }
+};
+window.removePbPhoto=()=>{pendingPbPhoto=null;const box=$('#pbPhotoBox');if(box)box.innerHTML=pbPhotoBoxHTML(null);};
+window.openPbRecordForm=(id,anchor)=>{
+  if(!id&&anchor&&sheetKind==='pbrecord'&&sheetAnchor===anchor&&$('#sheet').classList.contains('open')){closeSheets();return;}
+  editingPbRecord=id||null;pendingPbPhoto=undefined;
+  if(anchor&&anchor.classList.contains('logfish-pill'))anchor.setAttribute('aria-expanded','true');
+  const r=id?state.pbRecords.find(x=>x.id===id):null;
+  const lb=r&&r.weightLb?Math.floor(r.weightLb):'', oz=r&&r.weightLb?Math.round((r.weightLb-Math.floor(r.weightLb))*16):'';
+  openSheetHTML(kicker(r?'Edit PB record':'Add a PB record')+
+  '<p class="sub">For a personal best kept outside the catch log. It merges with weighed fish on this page — biggest per person per species wins.</p>'+
+  '<label>Species</label><input id="pbSpecies" list="dl-pb-species" value="'+esc(r?r.species:'')+'" placeholder="Common carp"><datalist id="dl-pb-species">'+
+    ['Common carp','Mirror carp','Ghost carp','F1 carp','Roach','Bream','Skimmer','Perch','Pike','Tench','Chub','Barbel','Zander'].map(s=>'<option value="'+s+'">').join('')+'</datalist>'+
+  '<label>Angler</label><select id="pbAngler">'+['Aaron','Arthur'].map(a=>'<option'+((r?r.angler:(state.pbFilter==='Arthur'?'Arthur':'Aaron'))===a?' selected':'')+'>'+a+'</option>').join('')+'</select>'+
+  '<div class="grid2"><div><label>Exact weight lb</label><input id="pbLb" inputmode="decimal" value="'+lb+'"></div>'+
+  '<div><label>Exact weight oz</label><input id="pbOz" inputmode="decimal" value="'+oz+'"></div></div>'+
+  '<label>…or length (cm)</label><input id="pbLength" inputmode="decimal" placeholder="50" value="'+(r&&r.lengthCm?r.lengthCm:'')+'">'+
+  '<p class="sub">Enter a weight, a length, or both. Weight and length PBs are tracked separately.</p>'+
+  '<label>Venue (optional)</label><input id="pbVenue" value="'+esc(r?r.venue:'')+'">'+
+  '<label>Date (optional)</label><input id="pbDate" type="date" value="'+(r?r.date:'')+'">'+
+  '<label>Notes (optional)</label><textarea id="pbNotes" rows="2">'+esc(r?r.notes:'')+'</textarea>'+
+  '<label>Photo</label><div id="pbPhotoBox">'+pbPhotoBoxHTML(r&&validCatchPhoto(r.photo)?r.photo:null)+'</div>'+
+  '<button class="act lime" onclick="savePbRecord()">'+(r?'Save changes':'Add PB record')+'</button>'+
+  '<button class="act" onclick="closeSheets()">Cancel</button>',anchor,'pbrecord');
+};
+window.savePbRecord=()=>{
+  const species=$('#pbSpecies').value.trim(); if(!species)return alert('What species?');
+  const lb=parseFloat($('#pbLb').value),oz=parseFloat($('#pbOz').value);
+  const weightLb=(!isNaN(lb)||!isNaN(oz))?(lb||0)+(oz||0)/16:null;
+  if(weightLb!=null&&(!(weightLb>0)||weightLb>500))return alert('Enter an exact weight above 0 lb, or leave it blank and use a length.');
+  const lenRaw=$('#pbLength').value.trim();
+  const lengthCm=lenRaw?parseFloat(lenRaw):null;
+  if(lengthCm!=null&&(!(lengthCm>0)||lengthCm>500))return alert('Enter a length above 0 cm, or leave it blank and use a weight.');
+  if(!weightLb&&!lengthCm)return alert('Enter a weight (lb/oz) or a length (cm) for this PB.');
+  const data={species,angler:$('#pbAngler').value==='Arthur'?'Arthur':'Aaron',weightLb,lengthCm,
+    venue:$('#pbVenue').value.trim(),date:$('#pbDate').value||'',notes:$('#pbNotes').value.trim()};
+  if(pendingPbPhoto!==undefined)data.photo=pendingPbPhoto;
+  else if(!editingPbRecord)data.photo=null;
+  const prev=JSON.stringify(state.pbRecords);
+  if(editingPbRecord){
+    const r=state.pbRecords.find(x=>x.id===editingPbRecord);if(!r)return;
+    Object.assign(r,cleanPbRecord({...r,...data,id:r.id}));
+  }else{
+    state.pbRecords.push(cleanPbRecord({id:uid(),...data}));
+  }
+  if(!saveAll()){
+    state.pbRecords=JSON.parse(prev);saveAll();
+    alert('Could not save — this browser\u2019s storage is full (photos take space). Export a backup from Log, then remove a photo or two and try again.');
+    return;
+  }
+  pendingPbPhoto=undefined;closeSheets();render();
+};
+window.deletePbRecord=id=>{if(!confirm('Delete this PB record?'))return;
+  state.pbRecords=state.pbRecords.filter(r=>r.id!==id);saveAll();render();};
 
 /* ---------- shell: drawer, sheets, top bar ---------- */
 const SECTIONS=[['today','Today'],['weigh','Weigh'],['species','Species'],['guide','Guide'],['clubs','Clubs'],['log','Log'],['pbs','PBs']];

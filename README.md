@@ -9,7 +9,7 @@ Static site, no build step. Host the folder on GitHub Pages (or any static host)
   conditions, labelled as such; no severe-weather warnings.
 - Scores: species-specific, next 7 days only. Water temperature leads;
   weights total 100%; gates are separate multipliers; 100 is reachable.
-- Your venues, favourite waters, catches, slings, checklist and photo-weight reference are stored in your
+- Your venues, favourite waters, catches, PB records, slings, checklist and photo-weight reference are stored in your
   browser's localStorage only — nothing is uploaded. Use **Log → Export
   backup** to keep a copy or move to another phone.
 - Add to Home Screen on iPhone/Android for an app-like launch.
@@ -24,9 +24,12 @@ Sections: Today · Weigh (lb + oz) · Species · Guide · Clubs & waters · Log 
 Log fish for Aaron or Arthur: Everyone / Aaron / Arthur columns filter the
 stats and sessions, and each session splits into an Aaron half and an Arthur
 half. Ghost carp and F1 carp are their own log types. The PBs page is a
-trophy wall plus species rows, updating itself from weighed fish only —
-biggest per person per species; estimates never count. All of it comes from
-your own browser log; nothing is seeded or shared.
+trophy wall plus species rows, updating itself from weighed fish merged with
+PB-only records you add there (angler, species, exact weight lb/oz and/or
+length cm, photo, optional venue/date/notes — editable and deletable, and
+carried in the export/import backup). Biggest per person per species wins,
+weight and length separately; estimates never count. All of it comes from
+your own browser; nothing is seeded or shared.
 
 Clubs & waters is a live nearby-waters search (OpenStreetMap, unverified)
 plus your own Favourites — star a water or a saved venue to keep it there.

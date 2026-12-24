@@ -552,3 +552,10 @@ h1.headline{font-size:clamp(42px,10vw,64px);text-wrap:balance}.hero-sub{font-siz
 .pb-row-detail{display:flex;gap:18px;flex-wrap:wrap;margin-top:8px}
 .pb-row-detail p{flex-basis:100%;margin:2px 0 0}
 .aaron-text{color:var(--blue)}.arthur-text{color:var(--rasp)}
+.pb-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.pb-record-row{display:flex;justify-content:space-between;gap:12px;align-items:flex-start;border-top:1px solid var(--line);padding:10px 2px}
+.pb-record-row:first-child{border-top:0}
+.pb-record-row b{font-family:'Barlow Condensed';font-style:italic;font-weight:800;font-size:21px;text-transform:uppercase}
+.pb-record-row p{margin:2px 0 0}
+.pb-record-actions{display:flex;gap:8px;flex:none}
+@media(max-width:560px){.pb-record-row{flex-direction:column}.pb-record-actions{flex-wrap:wrap}}
