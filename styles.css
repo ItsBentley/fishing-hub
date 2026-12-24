@@ -447,3 +447,4 @@ h1.headline{font-size:clamp(42px,10vw,64px);text-wrap:balance}.hero-sub{font-siz
 .action-link{display:inline-flex;align-items:center;min-height:44px;margin-top:16px;padding:8px 0;background:none;border:0;color:var(--lake-bright);font-family:Barlow;font-size:15px;font-weight:700;cursor:pointer;text-align:left}
 .action-link:hover{color:#fff;text-decoration:underline}
 @media(max-width:640px){.spot{padding:20px 0 18px}.spot .medal{width:46px;height:46px}.spot b.title{font-size:30px}.spot .num{font-size:42px}.spot-suggestion{font-size:17.5px}}
+.catch-photo{margin:8px 0}

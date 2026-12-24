@@ -33,7 +33,7 @@ function anchor(x,pts){ // smooth piecewise-linear through [x,y] anchors
 }
 const store={
   get(k,d){try{const v=localStorage.getItem('bankside.'+k);return v?JSON.parse(v):d;}catch(e){return d;}},
-  set(k,v){try{localStorage.setItem('bankside.'+k,JSON.stringify(v));}catch(e){}}
+  set(k,v){try{localStorage.setItem('bankside.'+k,JSON.stringify(v));return true;}catch(e){return false;}}
 };
 
 /* ---------- species data ---------- */
@@ -155,10 +155,10 @@ if(!SPECIES[state.species])state.species='general';
 const venue=()=>state.venues.find(v=>v.id===state.venueId)||
   (state.venueId==='__spot'&&state.spot?{id:'__spot',name:state.spot.name||'Current spot',lat:+state.spot.lat,lon:+state.spot.lon}:null);
 function saveAll(){store.set('species',state.species);store.set('venues',state.venues);store.set('venueId',state.venueId);store.set('spot',state.spot);
-  store.set('catches',state.catches);store.set('slings',state.slings);store.set('remembered',state.remembered);
+  const catchesSaved=store.set('catches',state.catches);store.set('slings',state.slings);store.set('remembered',state.remembered);
   store.set('checklist',state.checklist);store.set('favourites',state.favourites);
   try{localStorage.removeItem('bankside.clubs');}catch(e){}
-  try{localStorage.removeItem('bankside.clubOrigin');}catch(e){}store.set('clubRadius',state.clubRadius);}
+  try{localStorage.removeItem('bankside.clubOrigin');}catch(e){}store.set('clubRadius',state.clubRadius);return catchesSaved;}
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 const fmtDate=d=>d.toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short',year:'numeric'}).replace(',','');
 const isoDay=d=>{const p=n=>String(n).padStart(2,'0');return d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate());};
@@ -1479,6 +1479,26 @@ function catchImage(species){
   for(const k of SPECIES_KEYS)if(k!=='general'&&s.includes(k.toLowerCase()))return SPECIES[k].img;
   return'general';
 }
+const validCatchPhoto=v=>typeof v==='string'&&/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(v);
+async function downscaleCatchPhoto(file){
+  let bmp=null,url=null;
+  try{ bmp=await createImageBitmap(file,{imageOrientation:'from-image'}); }
+  catch(e){ url=URL.createObjectURL(file); bmp=await new Promise((res,rej)=>{const i=new Image();i.onload=()=>res(i);i.onerror=rej;i.src=url;}); }
+  const sw=bmp.width,sh=bmp.height; if(!sw||!sh)throw new Error('bad image');
+  let max=1000,quality=0.8,out='';
+  for(let attempt=0;attempt<6;attempt++){
+    const scale=Math.min(1,max/Math.max(sw,sh));
+    const cv=document.createElement('canvas');
+    cv.width=Math.max(1,Math.round(sw*scale));cv.height=Math.max(1,Math.round(sh*scale));
+    cv.getContext('2d').drawImage(bmp,0,0,cv.width,cv.height);
+    out=cv.toDataURL('image/jpeg',quality);
+    if(out.length<=240000)break;
+    max=Math.round(max*0.8);quality=Math.max(0.55,quality-0.08);
+  }
+  if(url)URL.revokeObjectURL(url);
+  if(bmp.close)bmp.close();
+  return out;
+}
 function snapshotFor(dateStr,venueName,species){
   // immutable modelled snapshot from current weather when date/venue match the loaded forecast
   const v=venue(); if(!v||!state.weather||venueName!==v.name)return null;
@@ -1511,7 +1531,7 @@ function renderLog(){
         '<div class="mini"><div class="big">'+s.score+'</div><div>Water est. '+s.water.toFixed(1)+'°C '+(s.trend<=-0.5?'falling':s.trend>=0.5?'rising':'steady')+'<br><span class="sub">Best window '+esc(s.bestWindow)+'</span></div></div>';
       }
       if(open){
-        card+='<figure><img src='+SPECIES_IMG[catchImage(c.species)]+' alt="'+esc(c.species)+'"><figcaption>'+esc(c.species)+'</figcaption></figure>'+
+        card+='<figure><img src="'+(validCatchPhoto(c.photo)?esc(c.photo):SPECIES_IMG[catchImage(c.species)])+'" alt="'+esc(c.species)+'"><figcaption>'+esc(c.species)+(validCatchPhoto(c.photo)?' · your photo':'')+'</figcaption></figure>'+
         '<p>'+esc(fmtDate(new Date(c.date+'T12:00:00')))+(c.venue?' · '+esc(c.venue):'')+(c.water?' · '+esc(c.water):'')+(c.method?' · '+esc(c.method):'')+(c.bait?' · '+esc(c.bait):'')+'</p>'+
         (c.weightLb?'<p>Weight: <b>'+lbOz(c.weightLb)+'</b> ('+(c.weightLb*0.453592).toFixed(2)+' kg)</p>':'')+
         (c.notes?'<p class="sub">'+esc(c.notes)+'</p>':'')+
@@ -1537,7 +1557,7 @@ function renderLog(){
     '</div>';
   }
   html+='<button class="act" onclick="openCatchForm(null,this)">+ Log a catch</button>'+
-  '<div class="card">'+kicker('Backup')+'<p class="sub">Your log lives in this browser only. Export a backup file to keep it safe or move it to another phone.</p>'+
+  '<div class="card">'+kicker('Backup')+'<p class="sub">Your log and catch photos live in this browser only. Export a backup file (photos included) to keep it safe or move it to another phone.</p>'+
   '<button class="act blue" onclick="exportData()">Export backup</button>'+
   '<label class="act blue" style="display:inline-block;cursor:pointer">Import backup<input type="file" accept=".json" class="hidden" onchange="importData(this)"></label></div>';
   return html;
@@ -1545,8 +1565,9 @@ function renderLog(){
 window.toggleCatch=id=>{state.expandedCatch=state.expandedCatch===id?null:id;render();};
 window.deleteCatch=id=>{if(!confirm('Delete this catch?'))return;state.catches=state.catches.filter(c=>c.id!==id);saveAll();render();};
 let editingCatch=null;
+let pendingCatchPhoto=undefined; // undefined = unchanged, null = remove, string = new photo
 window.openCatchForm=(id,anchor)=>{
-  editingCatch=id||null;
+  editingCatch=id||null;pendingCatchPhoto=undefined;
   const c=id?state.catches.find(x=>x.id===id):null;
   const lb=c&&c.weightLb?Math.floor(c.weightLb):'', oz=c&&c.weightLb?Math.round((c.weightLb-Math.floor(c.weightLb))*16):'';
   const dl=(field)=>'<datalist id="dl-'+field+'">'+(state.remembered[field]||[]).map(v=>'<option value="'+esc(v)+'">').join('')+'</datalist>';
@@ -1561,11 +1582,28 @@ window.openCatchForm=(id,anchor)=>{
   '<label>Method</label><input id="cMethod" list="dl-method" value="'+esc(c?c.method:'')+'" placeholder="Bomb">'+dl('method')+
   '<label>Bait</label><input id="cBait" list="dl-bait" value="'+esc(c?c.bait:'')+'" placeholder="6mm Cell Pellet">'+dl('bait')+
   '<label>Notes</label><textarea id="cNotes" rows="2">'+esc(c?c.notes:'')+'</textarea>'+
+  '<label>Photo</label><div id="cPhotoBox">'+catchPhotoBoxHTML(c&&validCatchPhoto(c.photo)?c.photo:null)+'</div>'+
   ['venue','method','bait'].map(f=>(state.remembered[f]||[]).length?'<p class="sub">Remembered '+f+': '+
     state.remembered[f].map(v=>esc(v)+' <a href="#" onclick="forgetValue(\''+f+'\',\''+esc(v).replace(/'/g,"\\'")+'\');return false">×</a>').join(' · ')+'</p>':'').join('')+
   '<button class="act lime" onclick="saveCatch()">'+(c?'Save changes':'Add to the log')+'</button>'+
   '<button class="act" onclick="closeSheets()">Cancel</button>',anchor,'catch');
 };
+function catchPhotoBoxHTML(photo){
+  return (photo?'<figure class="catch-photo"><img src="'+esc(photo)+'" alt="Your catch photo"></figure>':'<p class="sub">No photo yet — the species picture shows instead.</p>')+
+  '<label class="act blue" style="display:inline-block;cursor:pointer">'+(photo?'Replace photo':'Add photo')+
+  '<input type="file" accept="image/*" class="hidden" onchange="pickCatchPhoto(this)"></label>'+
+  (photo?' <button type="button" class="act" onclick="removeCatchPhoto()">Remove photo</button>':'')+
+  '<p class="sub" id="cPhotoStatus"></p>';
+}
+window.pickCatchPhoto=async input=>{
+  const f=input.files&&input.files[0];if(!f)return;
+  const status=$('#cPhotoStatus');if(status)status.textContent='Preparing photo…';
+  try{
+    pendingCatchPhoto=await downscaleCatchPhoto(f);
+    const box=$('#cPhotoBox');if(box)box.innerHTML=catchPhotoBoxHTML(pendingCatchPhoto);
+  }catch(e){ if(status)status.textContent='Could not read that photo — try another.'; }
+};
+window.removeCatchPhoto=()=>{pendingCatchPhoto=null;const box=$('#cPhotoBox');if(box)box.innerHTML=catchPhotoBoxHTML(null);};
 window.forgetValue=(f,v)=>{state.remembered[f]=state.remembered[f].filter(x=>x!==v);saveAll();openCatchForm(editingCatch);};
 window.saveCatch=()=>{
   const species=$('#cSpecies').value.trim(); if(!species)return alert('What species?');
@@ -1574,17 +1612,25 @@ window.saveCatch=()=>{
   const weightLb=(!isNaN(lb)||!isNaN(oz))?(lb||0)+(oz||0)/16:null;
   const data={species,date,weightLb,venue:$('#cVenue').value.trim(),water:$('#cWater').value,
     method:$('#cMethod').value.trim(),bait:$('#cBait').value.trim(),notes:$('#cNotes').value.trim()};
+  if(pendingCatchPhoto!==undefined)data.photo=pendingCatchPhoto;
+  else if(!editingCatch)data.photo=null;
   ['venue','method','bait'].forEach(f=>{if(data[f]&&!state.remembered[f].includes(data[f]))state.remembered[f].push(data[f]);});
+  const prevCatches=JSON.stringify(state.catches);
   if(editingCatch){
     const c=state.catches.find(x=>x.id===editingCatch);Object.assign(c,data); // snapshot untouched
   }else{
     const spKey=SPECIES_KEYS.find(k=>k!=='general'&&species.toLowerCase().includes(k.toLowerCase()))||'general';
     state.catches.push({id:uid(),...data,snapshot:snapshotFor(date,data.venue,spKey)});
   }
-  saveAll();closeSheets();render();
+  if(!saveAll()){
+    state.catches=JSON.parse(prevCatches);saveAll();
+    alert('Could not save — this browser\u2019s storage is full (catch photos take space). Export a backup, then remove a photo or two and try again.');
+    return;
+  }
+  pendingCatchPhoto=undefined;closeSheets();render();
 };
 window.exportData=()=>{
-  const blob=new Blob([JSON.stringify({app:'bankside-hub',version:1,exportedAt:new Date().toISOString(),
+  const blob=new Blob([JSON.stringify({app:'bankside-hub',version:2,exportedAt:new Date().toISOString(),
     venues:state.venues,catches:state.catches,slings:state.slings,remembered:state.remembered,
     checklist:state.checklist,favourites:state.favourites,species:state.species},null,2)],{type:'application/json'});
   const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='bankside-backup.json';a.click();
@@ -1594,12 +1640,13 @@ window.importData=input=>{
   f.text().then(t=>{try{const j=JSON.parse(t);
     if(j.app!=='bankside-hub')throw new Error('not a Bankside backup');
     if(!confirm('Replace this browser\u2019s Bankside data with the backup?'))return;
-    state.venues=j.venues||[];state.catches=j.catches||[];state.slings=j.slings||[];
+    state.venues=j.venues||[];state.catches=(j.catches||[]).map(c=>({...c,photo:validCatchPhoto(c.photo)?c.photo:null}));state.slings=j.slings||[];
     state.remembered=j.remembered||{venue:[],method:[],bait:[]};state.checklist=j.checklist||{};
     state.favourites=Array.isArray(j.favourites)?j.favourites:[];
     if(j.clubs)migrateLegacyClubs(j.clubs); // old backups: seeded catalogue dropped, user-added kept as favourites
     state.venueId=state.venues[0]?state.venues[0].id:null;
-    saveAll();const v=venue();if(v)fetchWeather(v).then(render);render();
+    if(!saveAll()){alert('Backup read, but this browser\u2019s storage is full — catch photos may not have saved.');}
+    const v=venue();if(v)fetchWeather(v).then(render);render();
   }catch(e){alert('That file is not a Bankside backup.');}});
 };
 
