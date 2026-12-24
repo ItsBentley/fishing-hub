@@ -9,10 +9,15 @@ Static site, no build step. Host the folder on GitHub Pages (or any static host)
   conditions, labelled as such; no severe-weather warnings.
 - Scores: species-specific, next 7 days only. Water temperature leads;
   weights total 100%; gates are separate multipliers; 100 is reachable.
-- Your venues, favourite waters, catches, slings and checklist are stored in your
+- Your venues, favourite waters, catches, slings, checklist and photo-weight reference are stored in your
   browser's localStorage only — nothing is uploaded. Use **Log → Export
   backup** to keep a copy or move to another phone.
 - Add to Home Screen on iPhone/Android for an app-like launch.
+
+Entered catch weights are exact and count towards personal bests. An optional
+estimated range can be shown as a pill on the fish photo instead; estimates
+never count as PBs. Set your net-ring or mat size once in Log as the photo
+reference.
 
 Sections: Today · Weigh (lb + oz) · Species · Guide · Clubs & waters · Log.
 

@@ -146,6 +146,7 @@ let state={
   favourites:store.get('favourites',[]),
   remembered:store.get('remembered',{venue:[],method:[],bait:[]}),
   checklist:store.get('checklist',{}),
+  weightReference:store.get('weightReference',{type:'',sizeIn:null}),
   weather:null, weatherAt:null, weatherErr:null, weatherRefreshing:false, weatherRefreshErr:null, compareRows:null, compareKey:null, compareLoading:false,
   clubOrigin:null, clubRadius:store.get('clubRadius',25),
   speciesDetail:null, expandedSession:null,
@@ -156,7 +157,7 @@ const venue=()=>state.venues.find(v=>v.id===state.venueId)||
   (state.venueId==='__spot'&&state.spot?{id:'__spot',name:state.spot.name||'Current spot',lat:+state.spot.lat,lon:+state.spot.lon}:null);
 function saveAll(){store.set('species',state.species);store.set('venues',state.venues);store.set('venueId',state.venueId);store.set('spot',state.spot);
   const catchesSaved=store.set('catches',state.catches);store.set('slings',state.slings);store.set('remembered',state.remembered);
-  store.set('checklist',state.checklist);store.set('favourites',state.favourites);
+  store.set('checklist',state.checklist);store.set('favourites',state.favourites);store.set('weightReference',state.weightReference);
   try{localStorage.removeItem('bankside.clubs');}catch(e){}
   try{localStorage.removeItem('bankside.clubOrigin');}catch(e){}store.set('clubRadius',state.clubRadius);return catchesSaved;}
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
@@ -164,6 +165,14 @@ const fmtDate=d=>d.toLocaleDateString('en-GB',{weekday:'short',day:'numeric',mon
 const isoDay=d=>{const p=n=>String(n).padStart(2,'0');return d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate());};
 const dayDate=off=>{const d=new Date();d.setHours(12,0,0,0);d.setDate(d.getDate()+off);return d;};
 const lbOz=decLb=>{if(decLb==null||isNaN(decLb))return'—';const neg=decLb<0;let oz=Math.round(Math.abs(decLb)*16);const lb=Math.floor(oz/16);oz%=16;return(neg?'−':'')+lb+' lb '+oz+' oz';};
+const cleanEstimate=v=>{if(!v)return null;const lo=+v.lowLb,hi=+v.highLb;
+  return isFinite(lo)&&isFinite(hi)&&lo>0&&hi>=lo&&hi<=500?{lowLb:lo,highLb:hi}:null;};
+const cleanWeightReference=v=>{const type=v&&['net','mat'].includes(v.type)?v.type:'';
+  const sizeIn=v?+v.sizeIn:NaN;return type&&isFinite(sizeIn)&&sizeIn>0&&sizeIn<=200?{type,sizeIn}:{type:'',sizeIn:null};};
+const fmtLb=v=>{const n=Math.round(+v*10)/10;return (Number.isInteger(n)?n:n.toFixed(1))+' lb';};
+const estimateLabel=c=>{const e=cleanEstimate(c&&c.estimatedWeight);return e?'est. '+fmtLb(e.lowLb).replace(' lb','')+'–'+fmtLb(e.highLb):'';};
+const weightReferenceLabel=()=>{const r=cleanWeightReference(state.weightReference);
+  return r.type?r.sizeIn+'″ '+(r.type==='net'?'net ring':'mat'):'';};
 const haversine=(a,b,c,d)=>{const R=3958.8,t=x=>x*Math.PI/180;const h=Math.sin(t(c-a)/2)**2+Math.cos(t(a))*Math.cos(t(c))*Math.sin(t(d-b)/2)**2;return 2*R*Math.asin(Math.sqrt(h));};
 const compass=deg=>['north','north-east','east','south-east','south','south-west','west','north-west'][Math.round(((deg%360)+360)%360/45)%8];
 const opposite=deg=>compass(deg+180);
@@ -1238,6 +1247,7 @@ function renderGuide(){
   card('Depth zones','Shallows warm first and fish well on bright, warm days. The drop-off is the safe middle ground. Deep water changes temperature slowest, so it is where fish sit out cold snaps.')+
   card('Best window','The two highest-scoring consecutive hours between 06:00 and 20:00 for the fish you have picked — each hour is scored with the full formula, and the best window is simply when you are most likely to catch. Put your best effort there.')+
   card('Finding waters','Clubs searches live OpenStreetMap waters (unverified) anywhere you look — search by postcode or town and pick a radius; distances recompute from where you search. Nothing is hard-stored: star a water, or a saved venue, to keep it in Favourites at the top of Clubs. Check access and permission before going.')+
+  card('Estimated weights','If you enter a weight, that exact weight counts towards personal bests. If you leave it blank, you can add an estimated range instead — shown as a pill on the fish photo and never counted as a PB. Set your net-ring or mat size once in Log so photo estimates have a known-size reference; without a reference, leave the estimate blank.')+
   card('Your data','Venues, favourites, catches, slings and checklist are stored in this browser only — nothing is uploaded. Export a backup from Log to move to another phone or keep a copy. Clearing browser data wipes it.')+
   card('Fish care','Wet hands and mat, support the fish horizontally, keep it low over the mat, unhook quickly and return it promptly. Rest barbel and pike in the net before release.')+
   card('Honest science','Weights are evidence-graded priors, not a fitted catch model. Pressure and solunar effects are weak. The water-temperature estimate is the main uncertainty. Weather: Open-Meteo (free, no API key), modelled — not direct Met Office, and no severe-weather warnings.')+
@@ -1512,13 +1522,36 @@ function snapshotFor(dateStr,venueName,species){
     pressure:d.pressure,rainMm:d.rainMm,rainProb:d.rainProb,cloud:Math.round(d.cloudMean),
     sunrise:d.sunrise,sunset:d.sunset,provenance:'Modelled estimate · Open-Meteo'};
 }
+function weightReferenceCard(){
+  const r=cleanWeightReference(state.weightReference);
+  return '<div class="card reference-card">'+kicker('Photo weight reference')+
+  '<p class="sub">Set the size that will appear in your fish photos once. Estimates can then be scaled against it. '+
+  (r.type?'Current reference: <b>'+esc(weightReferenceLabel())+'</b>.':'No reference set — leave estimated weights blank.')+'</p>'+
+  '<div class="grid2"><div><label>Reference</label><select id="refType">'+
+  '<option value=""'+(!r.type?' selected':'')+'>Not set</option>'+
+  '<option value="net"'+(r.type==='net'?' selected':'')+'>Net ring</option>'+
+  '<option value="mat"'+(r.type==='mat'?' selected':'')+'>Unhooking mat</option></select></div>'+
+  '<div><label>Size (inches)</label><input id="refSize" inputmode="decimal" placeholder="22" value="'+(r.sizeIn||'')+'"></div></div>'+
+  '<button type="button" class="act blue" onclick="saveWeightReference()">Save reference</button>'+
+  '<p class="sub" id="refStatus" role="status"></p></div>';
+}
+window.saveWeightReference=()=>{
+  const type=$('#refType').value,sizeIn=parseFloat($('#refSize').value);
+  if(type&&(!isFinite(sizeIn)||sizeIn<=0||sizeIn>200)){
+    const el=$('#refStatus');if(el)el.textContent='Enter the net or mat size in inches.';
+    return;
+  }
+  state.weightReference=cleanWeightReference({type,sizeIn});
+  if(!saveAll()){const el=$('#refStatus');if(el)el.textContent='Could not save — browser storage is full.';return;}
+  render();
+};
 function renderLog(){
   let html=secHead('Catch log','Your catches, your browser');
   if(!state.catches.length){
     html+='<figure><img src='+SPECIES_IMG.general+' alt="Stillwater at dawn" style="height:220px"></figure>'+
     '<h1 class="headline">NO CATCHES <span class="last">YET</span></h1>'+
     '<p class="sub">Log starts empty until you log something. No seeded fish.</p>'+
-    '<button type="button" class="logfish-pill" aria-expanded="false" onclick="openCatchForm(null,this)">+ Log a fish</button>';
+    '<button type="button" class="logfish-pill" aria-expanded="false" onclick="openCatchForm(null,this)">+ Log a fish</button>'+weightReferenceCard();
   }else{
     // Session log: one tile per venue + date. Conditions once on the tile
     // (Score + the five main score factors); tapping the whole tile expands
@@ -1530,6 +1563,7 @@ function renderLog(){
       if(!sessions.has(key))sessions.set(key,{key,venue:venueName,date:c.date,fish:[]});
       sessions.get(key).fish.push(c);
     });
+    const exactPbs={};state.catches.filter(c=>c.weightLb>0).forEach(c=>{if(!exactPbs[c.species]||c.weightLb>exactPbs[c.species].weightLb)exactPbs[c.species]=c;});
     const scoreLabel=sp=>/carp/i.test(sp)?'Carp':sp;
     const num=(v,fix)=>v==null||isNaN(+v)?'—':(+v).toFixed(fix||0);
     html+=[...sessions.values()].map(sess=>{
@@ -1562,10 +1596,12 @@ function renderLog(){
       }
       if(open){
         card+='<div class="session-fish">'+sess.fish.map(c=>
-          '<div class="fishcard"><figure><img src="'+(validCatchPhoto(c.photo)?esc(c.photo):SPECIES_IMG[catchImage(c.species)])+'" alt="'+esc(c.species)+'"></figure>'+
+          '<div class="fishcard"><figure class="fish-photo"><img src="'+(validCatchPhoto(c.photo)?esc(c.photo):SPECIES_IMG[catchImage(c.species)])+'" alt="'+esc(c.species)+'">'+
+          (c.weightLb>0?'<span class="weight-pill exact'+(exactPbs[c.species]&&exactPbs[c.species].id===c.id?' pb':'')+'">'+esc(lbOz(c.weightLb))+(exactPbs[c.species]&&exactPbs[c.species].id===c.id?' · PB':'')+'</span>'
+            :estimateLabel(c)?'<span class="weight-pill estimate">'+esc(estimateLabel(c))+'</span>':'')+
+          '</figure>'+
           '<div class="fishpad"><h4>'+esc(c.species)+'</h4>'+
           ((c.method||c.bait)?'<p class="sub">'+[c.method,c.bait].filter(Boolean).map(esc).join(' · ')+'</p>':'')+
-          (c.weightLb?'<p>Weight: <b>'+lbOz(c.weightLb)+'</b> ('+(c.weightLb*0.453592).toFixed(2)+' kg)</p>':'')+
           (c.water?'<p class="sub">'+esc(c.water)+'</p>':'')+
           (c.notes?'<p class="sub">'+esc(c.notes)+'</p>':'')+
           '<button class="act blue" onclick="event.stopPropagation();openCatchForm(\''+c.id+'\',this)">Edit</button>'+
@@ -1577,7 +1613,7 @@ function renderLog(){
     // Compact stats (improved mockup): hero total + best month, species
     // cards (count + best venue, PB when weighed), slim month bars.
     const bySpecies={};state.catches.forEach(c=>{bySpecies[c.species]=(bySpecies[c.species]||0)+1;});
-    const pbs={};state.catches.filter(c=>c.weightLb).forEach(c=>{if(!pbs[c.species]||c.weightLb>pbs[c.species].weightLb)pbs[c.species]=c;});
+    const pbs={};state.catches.filter(c=>c.weightLb>0).forEach(c=>{if(!pbs[c.species]||c.weightLb>pbs[c.species].weightLb)pbs[c.species]=c;});
     const bestVenue={}; // most catches of that species; tie -> biggest fish there
     Object.keys(bySpecies).forEach(sp=>{
       const per={};
@@ -1600,7 +1636,7 @@ function renderLog(){
     '<div class="species-cards">'+Object.entries(bySpecies).sort((a,b)=>b[1]-a[1]).map(([sp,n],i)=>
       '<div class="species-card sc-'+spCols[i%3]+'"><b>'+esc(sp)+'</b><div class="species-n">'+n+'</div>'+
       '<small>'+(bestVenue[sp].n<n?'best '+esc(bestVenue[sp].venue)+' · '+bestVenue[sp].n+' of '+n:esc(bestVenue[sp].venue))+(pbs[sp]?' · PB '+lbOz(pbs[sp].weightLb):'')+'</small></div>').join('')+'</div>'+
-    (Object.keys(pbs).length?'':'<p class="sub stats-note">Personal bests appear on the species cards once you weigh a fish.</p>')+
+    (Object.keys(pbs).length?'':'<p class="sub stats-note">Personal bests appear once you enter an exact weight — estimates never count.</p>')+
     '<div class="month-bars">'+Object.entries(byMonth).sort().map(([m,n])=>
       '<div class="month-row"><span>'+esc(monthName(m))+'</span>'+
       '<div class="month-track"><div class="month-fill" style="width:'+Math.max(4,n/maxM*100)+'%"></div></div>'+
@@ -1638,6 +1674,7 @@ function renderLog(){
       '<b>'+esc(fmtDate(new Date(sess.date+'T12:00:00')).replace(/ \d{4}$/,''))+'</b>'+
       '<span>'+esc(sess.venue)+' · '+sess.fish.length+' fish</span></button>').join('')+'</div></div>';
   }
+  if(state.catches.length)html+=weightReferenceCard();
   html+='<div class="card">'+kicker('Backup')+'<p class="sub">Your log and catch photos live in this browser only. Export a backup file (photos included) to keep it safe or move it to another phone.</p>'+
   '<button class="act blue" onclick="exportData()">Export backup</button>'+
   '<label class="act blue" style="display:inline-block;cursor:pointer">Import backup<input type="file" accept=".json" class="hidden" onchange="importData(this)"></label></div>';
@@ -1656,13 +1693,18 @@ window.openCatchForm=(id,anchor)=>{
   if(anchor&&anchor.classList.contains('logfish-pill'))anchor.setAttribute('aria-expanded','true');
   const c=id?state.catches.find(x=>x.id===id):null;
   const lb=c&&c.weightLb?Math.floor(c.weightLb):'', oz=c&&c.weightLb?Math.round((c.weightLb-Math.floor(c.weightLb))*16):'';
+  const est=c?cleanEstimate(c.estimatedWeight):null;
   const dl=(field)=>'<datalist id="dl-'+field+'">'+(state.remembered[field]||[]).map(v=>'<option value="'+esc(v)+'">').join('')+'</datalist>';
   openSheetHTML(kicker(c?'Edit catch':'Log a fish')+
   '<label>Species</label><input id="cSpecies" list="dl-species" value="'+esc(c?c.species:'')+'" placeholder="Common carp"><datalist id="dl-species">'+
     ['Common carp','Mirror carp','Ghost carp','Roach','Bream','Skimmer','Perch','Pike','Tench','Chub','Barbel','Zander'].map(s=>'<option value="'+s+'">').join('')+'</datalist>'+
   '<label>Date</label><input id="cDate" type="date" value="'+(c?c.date:isoDay(new Date()))+'">'+
-  '<div class="grid2"><div><label>Weight lb (optional)</label><input id="cLb" inputmode="decimal" value="'+lb+'"></div>'+
-  '<div><label>Weight oz</label><input id="cOz" inputmode="decimal" value="'+oz+'"></div></div>'+
+  '<div class="grid2"><div><label>Exact weight lb (optional)</label><input id="cLb" inputmode="decimal" value="'+lb+'"></div>'+
+  '<div><label>Exact weight oz</label><input id="cOz" inputmode="decimal" value="'+oz+'"></div></div>'+
+  '<p class="sub">Entered weight is exact and counts towards PBs. Leave it blank to use an estimate instead.</p>'+
+  '<div class="grid2"><div><label>Estimated from (lb)</label><input id="cEstLow" inputmode="decimal" placeholder="3" value="'+(est?est.lowLb:'')+'"></div>'+
+  '<div><label>Estimated to (lb)</label><input id="cEstHigh" inputmode="decimal" placeholder="4" value="'+(est?est.highLb:'')+'"></div></div>'+
+  '<p class="sub">'+(weightReferenceLabel()?'Photo reference: <b>'+esc(weightReferenceLabel())+'</b>. ':'No photo reference set in Log yet. ')+'Estimates show on the fish photo and never count as a PB.</p>'+
   '<label>Venue</label><input id="cVenue" list="dl-venue" value="'+esc(c?c.venue:(venue()?venue().name:''))+'">'+dl('venue')+
   '<label>Water type</label><select id="cWater">'+['Lake','Pond','River','Canal','Reservoir'].map(w=>'<option'+(c&&c.water===w?' selected':'')+'>'+w+'</option>').join('')+'</select>'+
   '<label>Method</label><input id="cMethod" list="dl-method" value="'+esc(c?c.method:'')+'" placeholder="Bomb">'+dl('method')+
@@ -1696,7 +1738,14 @@ window.saveCatch=()=>{
   const date=$('#cDate').value||isoDay(new Date());
   const lb=parseFloat($('#cLb').value),oz=parseFloat($('#cOz').value);
   const weightLb=(!isNaN(lb)||!isNaN(oz))?(lb||0)+(oz||0)/16:null;
-  const data={species,date,weightLb,venue:$('#cVenue').value.trim(),water:$('#cWater').value,
+  if(weightLb!=null&&(!(weightLb>0)||weightLb>500))return alert('Enter an exact weight above 0 lb, or leave it blank.');
+  const estLowRaw=$('#cEstLow').value.trim(),estHighRaw=$('#cEstHigh').value.trim();
+  let estimatedWeight=null;
+  if(!weightLb&&(estLowRaw||estHighRaw)){
+    estimatedWeight=cleanEstimate({lowLb:parseFloat(estLowRaw),highLb:parseFloat(estHighRaw)});
+    if(!estimatedWeight)return alert('Enter both estimated weights, lowest first — for example 3 to 4 lb.');
+  }
+  const data={species,date,weightLb,estimatedWeight,venue:$('#cVenue').value.trim(),water:$('#cWater').value,
     method:$('#cMethod').value.trim(),bait:$('#cBait').value.trim(),notes:$('#cNotes').value.trim()};
   if(pendingCatchPhoto!==undefined)data.photo=pendingCatchPhoto;
   else if(!editingCatch)data.photo=null;
@@ -1716,9 +1765,9 @@ window.saveCatch=()=>{
   pendingCatchPhoto=undefined;closeSheets();render();
 };
 window.exportData=()=>{
-  const blob=new Blob([JSON.stringify({app:'bankside-hub',version:2,exportedAt:new Date().toISOString(),
+  const blob=new Blob([JSON.stringify({app:'bankside-hub',version:3,exportedAt:new Date().toISOString(),
     venues:state.venues,catches:state.catches,slings:state.slings,remembered:state.remembered,
-    checklist:state.checklist,favourites:state.favourites,species:state.species},null,2)],{type:'application/json'});
+    checklist:state.checklist,favourites:state.favourites,species:state.species,weightReference:state.weightReference},null,2)],{type:'application/json'});
   const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='bankside-backup.json';a.click();
 };
 window.importData=input=>{
@@ -1726,7 +1775,8 @@ window.importData=input=>{
   f.text().then(t=>{try{const j=JSON.parse(t);
     if(j.app!=='bankside-hub')throw new Error('not a Bankside backup');
     if(!confirm('Replace this browser\u2019s Bankside data with the backup?'))return;
-    state.venues=j.venues||[];state.catches=(j.catches||[]).map(c=>({...c,photo:validCatchPhoto(c.photo)?c.photo:null}));state.slings=j.slings||[];
+    state.venues=j.venues||[];state.catches=(j.catches||[]).map(c=>({...c,weightLb:c.weightLb>0?+c.weightLb:null,estimatedWeight:c.weightLb>0?null:cleanEstimate(c.estimatedWeight),photo:validCatchPhoto(c.photo)?c.photo:null}));
+    state.weightReference=cleanWeightReference(j.weightReference);state.slings=j.slings||[];
     state.remembered=j.remembered||{venue:[],method:[],bait:[]};state.checklist=j.checklist||{};
     state.favourites=Array.isArray(j.favourites)?j.favourites:[];
     if(j.clubs)migrateLegacyClubs(j.clubs); // old backups: seeded catalogue dropped, user-added kept as favourites

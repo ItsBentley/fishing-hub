@@ -508,3 +508,10 @@ h1.headline{font-size:clamp(42px,10vw,64px);text-wrap:balance}.hero-sub{font-siz
 .session-tile.latest{border-color:var(--lime)}
 .session-tile b{display:block;font-family:'Barlow Condensed';font-style:italic;font-weight:800;font-size:20px}
 .session-tile span{color:var(--dim);font-size:13.5px;overflow-wrap:anywhere}
+
+/* estimated weight Option A: pill on the fish picture */
+.fishcard .fish-photo{position:relative}
+.weight-pill{position:absolute;top:12px;left:12px;z-index:2;display:inline-flex;align-items:center;min-height:34px;padding:6px 13px;border-radius:999px;background:var(--rasp);color:#fff;font-family:'Barlow Condensed';font-style:italic;font-weight:800;font-size:19px;line-height:1;letter-spacing:.02em;box-shadow:0 8px 22px rgba(0,0,0,.42)}
+.weight-pill.exact{background:var(--blue)}
+.weight-pill.exact.pb{background:var(--lime);color:#14260a}
+.reference-card .grid2{margin-top:8px}
