@@ -979,14 +979,14 @@ function miniRing(score){
     'stroke-dasharray="'+c.toFixed(1)+'" stroke-dashoffset="'+(c*(1-frac)).toFixed(1)+'" transform="rotate(-90 26 26)"/></svg>'+
     '<b style="color:'+bandColour(score)+'">'+score+'</b></span>';
 }
-const sumRow=(ic,val,label)=>'<span class="sum-row" title="'+label+'">'+icon(ic,13,2.2)+'<span>'+val+'</span></span>';
+const sumRow=(ic,val,label,short,cls)=>'<span class="sum-row'+(cls?' '+cls:'')+'" title="'+label+'">'+icon(ic,13,2.2)+'<span class="sum-label">'+short+'</span><span class="sum-val">'+val+'</span></span>';
 function tileSummary(water,cloud,wind,air,rain){
   return '<span class="tile-summary">'+
-    sumRow('droplet',water,'Water temperature')+
-    sumRow('cloud',cloud,'Light / cloud')+
-    sumRow('wind',wind,'Wind')+
-    sumRow('thermo',air,'Air temperature')+
-    sumRow('rain',rain,'Rain')+'</span>';
+    sumRow('droplet',water,'Water temperature','Water')+
+    sumRow('cloud',cloud,'Light / cloud','Cloud')+
+    sumRow('wind',wind,'Wind','Wind')+
+    sumRow('thermo',air,'Air temperature','Air')+
+    sumRow('rain',rain,'Rain','Rain',parseFloat(rain)>0?'rain-wet':'')+'</span>';
 }
 const fmt1=x=>x==null||isNaN(x)?'—':(+x).toFixed(1);
 function dayStrip(){
@@ -1003,8 +1003,9 @@ function dayStrip(){
       'aria-pressed="'+sel+'" aria-label="'+esc(label)+'" onclick="pickStripDay('+o+')">'+
       '<span class="day-dow">'+dow+' '+dt.getDate()+' '+dt.toLocaleDateString('en-GB',{month:'short'})+'</span>'+
       miniRing(sc)+
-      tileSummary(fmt1(dd.water)+'°',Math.round(dd.cloudMean)+'%',Math.round(dd.windMean)+' mph',
-        Math.round(dd.tempMin)+'→'+Math.round(dd.tempMax)+'°',dd.rainMm+' mm')+
+      '<span class="day-band" style="color:'+bandColour(sc)+'">'+esc(bandFor(sc).label)+'</span>'+
+      tileSummary(fmt1(dd.water)+'°',Math.round(dd.cloudMean)+'%',Math.round(dd.windMean)+'mph',
+        Math.round(dd.tempMax)+'°/'+Math.round(dd.tempMin)+'°',+dd.rainMm>0?dd.rainMm+'mm':'Dry')+
       '</button>';
   }).join('');
   return '<section class="strip-card" aria-label="Next 7 days scores"><div class="day-strip">'+tiles+'</div></section>';
