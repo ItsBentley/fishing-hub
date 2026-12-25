@@ -1377,34 +1377,604 @@ function renderSpecies(){
 }
 window.targetSpecies=k=>{state.species=k;state.speciesDetail=null;state.section='today';saveAll();render();window.scrollTo(0,0);};
 
-/* ---------- Guide ---------- */
-function renderGuide(){
-  const card=(t,body)=>'<div class="card">'+kicker(t)+'<p>'+body+'</p></div>';
-  const w=SPECIES[state.species].weights;
-  return secHead('Guide','How the score works')+
-  card('Water temperature leads','Water temperature is '+w.water+'% of the '+SPECIES[state.species].name+' score, with a broad species plateau ('+SPECIES[state.species].plateau[0]+'–'+SPECIES[state.species].plateau[1]+'°C). It is estimated from the last five days of air temperature, so it lags the weather like a real lake.')+
-  card('Weights total 100%','Light '+w.light+'%, wind '+w.wind+'%, air & trend '+w.air+'%, rain '+w.rain+'%, season '+w.season+'%, pressure '+w.pressure+'%'+(w.moon?', moon '+w.moon+'%':'')+'. Pressure stays tiny because the evidence for it is weak.')+
-  card('Gates are multipliers','Temperature suitability, spawning, oxygen and safety multiply the index and are shown separately from the weights — a cold-water gate can hold a score down however good everything else looks.')+
-  card('100 is reachable','A near-perfect day scores in the 90s and 100 is a handful of days a year, not never. Bands: under 25 Better to wait · 25–44 Hard going · 45–64 Fair · 65–84 Good day · 85–94 Great day · 95+ Exceptional. Low = hard going, not impossible.')+
-  card('Further ahead, rougher','Forecast uncertainty shrinks the score toward 50 rather than penalising it — the further ahead, the more shrink, so day six is honestly rougher than today.')+
-  card('7 days only','The hub only scores the next 7 days. Beyond that the forecast is too uncertain to put a number on, and a fluky good score could have you planning around weather that never arrives.')+
-  card('Depth zones','Shallows warm first and fish well on bright, warm days. The drop-off is the safe middle ground. Deep water changes temperature slowest, so it is where fish sit out cold snaps.')+
-  card('Best window','The two highest-scoring consecutive hours between 06:00 and 20:00 for the fish you have picked — each hour is scored with the full formula, and the best window is simply when you are most likely to catch. Put your best effort there.')+
-  card('Finding waters','Clubs searches live OpenStreetMap waters (unverified) anywhere you look — search by postcode or town and pick a radius; distances recompute from where you search. Nothing is hard-stored: star a water, or a saved venue, to keep it in Favourites at the top of Clubs. Check access and permission before going.')+
-  card('Estimated weights','If you enter a weight, that exact weight counts towards personal bests. If you leave it blank, you can add an estimated range instead — shown as a pill on the fish photo and never counted as a PB. The session card totals them by midpoint next to the species pills (exact total when every fish was weighed). Set your net-ring or mat size once in Log so photo estimates have a known-size reference; without a reference, leave the estimate blank.')+
-  card('Anglers & PBs','Log fish for Aaron or Arthur. Everyone / Aaron / Arthur columns at the top of Log filter the stats, sessions and water chart; each session tile splits into an Aaron half and an Arthur half with their own counts and totals, and its Recap button opens the head-to-head for that session — counts, species split, biggest fish, estimated totals, predicted score vs what actually happened, conditions and best photo, with a Share recap button that makes a PNG image of it. The PBs page updates itself from weighed fish and PB-only records you add there (exact weight lb/oz or length cm, with a photo) — biggest per person per species, weight and length separately, estimates never count. F1 carp is its own log type (small mouth, no or tiny barbules, deeper bronze-gold body), scored and pictured as carp.')+
-  card('Compare — same fish again?','Compare in the menu puts two fish photos side by side. Pick both fish yourself, tap each photo to drop matching numbered markers on the same mark, then call it Yes, Not sure or No. There are no automatic suggestions — mirror and ghost markings are the strongest evidence, and common, F1 and bream are only ever possible matches, never certain. A No is never suggested again; a Yes links the captures into a known-fish history.')+
-  card('Your data','Venues, favourites, catches, slings and checklist are stored in this browser only — nothing is uploaded. Export a backup from Log to move to another phone or keep a copy. Clearing browser data wipes it.')+
-  card('Fish care','Wet hands and mat, support the fish horizontally, keep it low over the mat, unhook quickly and return it promptly. Rest barbel and pike in the net before release.')+
-  card('Honest science','Weights are evidence-graded priors, not a fitted catch model. Pressure and solunar effects are weak. The water-temperature estimate is the main uncertainty. Weather: Open-Meteo (free, no API key), modelled — not direct Met Office, and no severe-weather warnings.')+
-  '<div class="card">'+kicker('Colour key')+
-  '<p><span class="swatch" style="background:var(--blue)"></span> Blue — Aaron, and the score up to a good day<br>'+
-  '<span class="swatch" style="background:var(--orange)"></span> Orange — Arthur, best window and headline accents; 85–94 lighter orange, 95+ deeper orange<br>'+
-  '<span class="swatch" style="background:var(--neutral)"></span> Neutrals — everything else</p>'+
-  '<div class="band-strip" role="img" aria-label="Score bands: under 25 better to wait, 25 to 44 hard going, 45 to 64 fair, 65 to 84 good day, 85 to 94 great day, 95 plus exceptional">'+
-  [...SCORE_BANDS].reverse().map(b=>'<span class="band-seg" style="background:'+b.hex+';color:'+b.text+'"><b>'+b.range+'</b>'+b.label+'</span>').join('')+
-  '</div></div>';
+/* ---------- Guide (hub parity: Methods & rigs / The Fishing Year /
+   How the score works + two-tone key, transplanted from hub
+   GuideSection + ScoreScience) ---------- */
+const GUIDE_METHODS=[
+  {
+    name: "Bomb and pellet",
+    waters: "Ponds, lakes",
+    summary:
+      "A plain bomb, a short hooklength and a banded pellet — a deliberately low-feed method where the hookbait is the main attraction. Aaron's current go-to.",
+    setup:
+      "Bomb just heavy enough to cast to the spot, 4–6 in hooklength, banded 6mm or 8mm pellet on a size 14–16. Maggots work on it too: 2–3 on the hook, or a bunch on a hair.",
+    tips: "Feed almost nothing — a pinch of 10–20 pellets tight around the hook, and only when you're getting signs. Two handfuls spread the fish out and fill them up away from your hook. Recast every 20–30 minutes with just the hookbait, to the same spot.",
+  },
+  {
+    name: "Method feeder",
+    waters: "Ponds, lakes",
+    summary:
+      "Pellets or groundbait moulded around the feeder with the hookbait buried in it — the commercial-stillwater workhorse for carp and bream.",
+    setup:
+      "Flatbed method feeder, soaked 2mm pellets or method groundbait, 4 in hooklength, banded pellet or wafter on a size 14–16.",
+    tips: "Cast to the same spot every time — clip up and pick a far-bank marker. In cold water shrink the feeder, lengthen the wait between casts, and don't add loose feed on top.",
+  },
+  {
+    name: "Waggler float",
+    waters: "Ponds, lakes, slow rivers, canals",
+    summary:
+      "The classic stillwater float: cast beyond your feed on a pond or lake and let the bait fall naturally through the water column.",
+    setup:
+      "13 ft float rod, 3–4 lb mainline, insert waggler shotted down so only the tip shows, size 16–18 hook.",
+    tips: "Most bites come 'on the drop' as the bait falls — if the float doesn't settle when it should, strike. Feed a few free offerings every cast. On canals: scale down and fish overdepth on the far shelf.",
+  },
+  {
+    name: "Feeder fishing",
+    waters: "Lakes, ponds, reservoirs, rivers, canals",
+    summary:
+      "A cage feeder delivers groundbait right beside your hookbait, every cast, at any range — the bream method on stillwaters.",
+    setup:
+      "Quivertip rod, cage feeder for groundbait, 12–18 in hooklength, size 14–16 hook, worm/corn/maggot cocktail baits.",
+    tips: "The first hour is building the swim — regular casts to one spot. Once a bream rolls, keep the feed going in quietly. On canals: a small cage feeder to the far shelf is the standard approach.",
+  },
+  {
+    name: "Pole fishing",
+    waters: "Ponds, lakes, canals",
+    summary:
+      "The precision tool for stillwaters: a long pole with elastic instead of a reel lets you drop a rig on a sixpence and feed exactly over it.",
+    setup:
+      "11–13 m pole, light elastic (No. 4–6 for silvers), slim pole float, size 18–20 hook to 0.10–0.12 mm hooklength.",
+    tips: "Plumb up carefully and feed by pole cup so every morsel lands on your hookbait. In winter this is the roach method: fine, accurate, little and often.",
+  },
+  {
+    name: "Surface fishing",
+    waters: "Ponds, lakes, canals",
+    summary:
+      "Floating bread or mixers for carp (and bold chub) on warm, still days on ponds and lakes — the most visual fishing there is.",
+    setup:
+      "Floating controller or freelined crust, strong size 8–10 hook, hookbait soaked so it sits in the surface film.",
+    tips: "Feed free offerings little and often until fish are slurping confidently, then cast beyond them and draw your bait back into the group. On canals: look for carp basking by moored boats on the hottest afternoons.",
+  },
+  {
+    name: "Lure & dropshot",
+    waters: "Lakes, ponds, reservoirs, rivers, canals",
+    summary:
+      "Mobile predator fishing — a secondary option on most stillwaters: cover water with soft lures, jigs and dropshot rigs to find perch, pike and zander around features.",
+    setup:
+      "7–8 ft lure rod, braid with a fluorocarbon leader (wire where pike are present), 2–3 in shads, dropshot weights 3–10 g.",
+    tips: "Fish features, not open water: reed lines, jetties, drop-offs and sunken trees. Slow right down in winter — a lure inched along the bottom outfishes a fast retrieve.",
+  },
+];
+const GUIDE_SEASONS=[
+  {
+    months: "December – February",
+    title: "Winter: silvers in the deep water",
+    detail:
+      "Ponds and lakes slow right down. Most fish sit in the deepest, most sheltered water and feed in one short window on milder days. Roach, bream and perch are the reliable stillwater targets — go fine, feed very little, and expect delicate bites. Carp feed only occasionally, usually for an hour around the warmest part of the day, and tench are largely dormant until the water lifts.",
+    feeding: "Roach and bream shoaled deep, perch around cover, the odd carp on mild spells. Tench mostly switched off.",
+    baits: "Pinkies and maggots, bread punch, small pieces of worm, a few casters. Tiny pellets or a pinch of groundbait only — overfeeding kills a winter swim.",
+    methods: "Pole or waggler with a size 18–20 hook and light line for roach; small cage feeder or lift float for bream; float-fished worm over chopped worm for perch.",
+    bestTimes: "Late morning to early afternoon, in the mildest part of the day. A mild, overcast day with a light south-westerly breeze is the one to pick — the cloud, warmth and ripple are what the fish respond to.",
+    secondaryNote:
+      "Predators & canals — secondary: Pike and zander will take a deadbait in deep lake water on mild days, and canal roach and perch gather in marinas and the deepest pounds. Worth a short session, but not the main stillwater story in winter.",
+  },
+  {
+    months: "March – May",
+    title: "Spring: tench, bream and carp wake up",
+    detail:
+      "As ponds and lakes warm, this is when stillwater fishing really starts. Tench begin feeding in the margins, bream shoals move over groundbait in open water, roach and perch feed more confidently, and carp cruise the sun-warmed shallows and reed lines. Feed steadily more as April turns to May, but still lighter than summer.",
+    feeding: "Tench from late March on mild mornings, bream in shoals, carp increasingly active in the shallows, plus roach and perch feeding well before spawning.",
+    baits: "Worms and casters for tench, sweetcorn and small pellets for bream and carp, maggots and bread for roach, worm for perch.",
+    methods: "Margin float and lift method for tench at dawn; groundbait / method feeder for bream and carp; waggler or pole on the drop for roach.",
+    bestTimes: "Mid-morning onwards as the sun warms the water, and sunny afternoons in shallow bays. Dawn starts to matter for tench from May.",
+    secondaryNote:
+      "Predators & canals — secondary: Pike are recovering from spawning and are best left until later in spring; perch may still take a small lure around lake features. On canals, the same spring roach, bream and tench fishing applies in quiet pounds.",
+    riverSeasonNote: "River close season: 15 March – 15 June — most ponds, lakes and canals stay open, but always check fishery rules.",
+  },
+  {
+    months: "June – August",
+    title: "Summer: dawn tench, surface carp, evening bream",
+    detail:
+      "The peak stillwater season on ponds and lakes. Everything is feeding, but the best fishing is early and late when it is cooler and quieter. Tench fizz in the margins at first light, carp take baits off the surface on warm still afternoons, bream feed over groundbait into the evening, and roach and perch stay active around pads and reeds all day in shade.",
+    feeding: "Carp, tench, bream, roach, perch and crucian (where stocked) all feeding well. Carp most confident early, late and on the surface; tench best at dawn.",
+    baits: "Sweetcorn, pellets and boilies for carp; worms, corn and casters for tench; groundbait with corn, worm and pellets for bream; maggots, hemp and bread for roach; floating bread or mixers for surface carp.",
+    methods: "Float in the margins for tench, method feeder and hair rig for carp and bream, surface controller / freelined crust for carp, waggler and pole for roach and perch.",
+    bestTimes: "Dawn to about 9am and from late afternoon into dusk. Avoid bright midday heat for everything except surface carp — and keep fish wet, unhooking in the water where you can.",
+    secondaryNote:
+      "Predators & canals — secondary: Perch will chase small lures around lake jetties and pads, but pike are best left alone in warm, low-oxygen water. On canals, fish dawn and dusk to dodge boat traffic, with the same tench, bream and carp tactics in quieter stretches.",
+  },
+  {
+    months: "September – November",
+    title: "Autumn: the feed-up — best all-round stillwater fishing",
+    detail:
+      "Fish feed hard on ponds and lakes ahead of winter, and this is the most consistent coarse fishing of the year. Carp put on weight over pellets and boilies, bream stay on groundbait, roach move onto hemp and tares and give their best sport, perch feed strongly around cover, and tench keep going into October while it stays mild.",
+    feeding: "Carp feeding hard, big perch active, roach at their best, bream still shoaling, tench until mid-October on mild days.",
+    baits: "Pellets and boilies for carp, worms and prawns for perch, hemp and tares plus maggots for roach, corn, worm and groundbait for bream, corn and worm for late tench.",
+    methods: "Method / cage feeder and hair rig for carp and bream; waggler and pole for roach; float-fished worm or a slowly worked small lure for perch around pads, reeds and jetties.",
+    bestTimes: "All day on mild, overcast days — afternoons often best as the water holds warmth. After the first frosts, narrow it back to the middle of the day.",
+    secondaryNote:
+      "Predators & canals — secondary: As the water cools, pike and zander become a fair secondary option on larger lakes and reservoirs, and canal perch and zander improve. On most ponds and lakes, the coarse feed-up above is still the main event.",
+  },
+];
+const GD_SPECIES=[
+  { value: "general", label: "General", plateau: "12–21°C", note: "Something always feeds in the cold, so the floor stays well above zero." },
+  { value: "Carp", label: "Carp", plateau: "16–24°C", note: "Confident feeding from about 12–15°C, hardest in the high teens and low twenties, short windows under 5°C." },
+  { value: "Roach", label: "Roach", plateau: "12–23°C", note: "High cold floor — roach feed through winter and are never scored near zero above 4°C." },
+  { value: "Bream", label: "Bream", plateau: "14–23°C", note: "Feeding drops sharply under 10°C and is rarely productive under 6°C on natural waters." },
+  { value: "Perch", label: "Perch", plateau: "15–23°C", note: "A visual daytime hunter — the one species whose cloud curve runs the other way." },
+  { value: "Pike", label: "Pike", plateau: "8–18°C", note: "The exception: catch rates are higher in cool water. Warm pike are satiated longer and hold deep." },
+  { value: "Tench", label: "Tench", plateau: "18–25°C", note: "The most temperature-gated fish here — dormant under about 10°C, dawn feeders in summer." },
+  { value: "Chub", label: "Chub", plateau: "12–21°C", note: "Cold-hardy and opportunistic. Honestly, the thinnest evidence base of the nine." },
+  { value: "Barbel", label: "Barbel", plateau: "14–22°C", note: "A saturating rise with temperature. Stillwater barbel are stocked fish — the temperature curve transfers, river flow logic does not." },
+  { value: "Zander", label: "Zander", plateau: "14–24°C", note: "Light matters as much as temperature — rod-rich, light-shy eyes built for dusk and murk." },
+];
+const GD_TEMP={
+  Carp: { floor: 0.05, rise: 11, kRise: 2.0, fall: 29, kFall: 1.5 },
+  Roach: { floor: 0.18, rise: 8, kRise: 2.5, fall: 29, kFall: 1.5 },
+  Bream: { floor: 0.08, rise: 11, kRise: 2.0, fall: 28, kFall: 1.5 },
+  Perch: { floor: 0.12, rise: 11, kRise: 2.5, fall: 27, kFall: 1.5 },
+  Pike: { floor: 0.20, rise: 4, kRise: 2.5, fall: 23, kFall: 2.0 },
+  Tench: { floor: 0.02, rise: 14, kRise: 1.8, fall: 30, kFall: 1.5 },
+  Chub: { floor: 0.18, rise: 8, kRise: 2.5, fall: 27, kFall: 1.5 },
+  Barbel: { floor: 0.08, rise: 11, kRise: 2.0, fall: 27, kFall: 1.5 },
+  Zander: { floor: 0.10, rise: 11, kRise: 2.5, fall: 28, kFall: 1.5 },
+  general: { floor: 0.15, rise: 9, kRise: 2.5, fall: 28, kFall: 1.5 },
+};
+const GD_SPAWN={
+  Pike: { trigger: 8, months: [2, 4], depth: 0.30 },
+  Perch: { trigger: 8.5, months: [3, 5], depth: 0.32 },
+  Roach: { trigger: 13, months: [4, 6], depth: 0.34 },
+  Zander: { trigger: 13, months: [4, 6], depth: 0.34 },
+  Bream: { trigger: 17, months: [5, 6], depth: 0.38 },
+  Barbel: { trigger: 16.5, months: [5, 7], depth: 0.34 },
+  Chub: { trigger: 15, months: [5, 7], depth: 0.30 },
+  Carp: { trigger: 20, months: [5, 7], depth: 0.38 },
+  Tench: { trigger: 20, months: [5, 7], depth: 0.36 },
+  general: { trigger: 17, months: [5, 6], depth: 0.12 },
+};
+const GD_FACTORS=[
+  {
+    label: "Water temperature",
+    points: 42,
+    role: "Additive + gate",
+    scientific: {
+      rating: "Very high",
+      text: "Fish are cold-blooded: metabolism, digestion and appetite roughly double or treble per 10°C until they plateau. It sets whether a species is feeding at all, which is why it also gets a gate (×0.70–×1.00) on top of its additive share — its true influence is bigger than the bar alone suggests.",
+    },
+    predictive: {
+      rating: "Highest of the weather factors (estimated)",
+      text: "The only significant predictor in the 361-trip solunar test, and pike catch rates fall as water warms. Still an estimate for UK stillwaters: no fitted model exists, and the hub's water temperature is itself estimated from air temperature (±2–3°C without a sensor), which blurs its predictive edge in spring and autumn.",
+    },
+    confidence: {
+      rating: "Strong mechanism, moderate exact curve",
+      text: "Thermal physiology is settled science and transfers directly. The exact plateau edges per species are softer — catch plateaus assembled from physiology, a few catch studies and angling evidence, not measured catch-rate curves for carp, tench or roach on UK lakes.",
+    },
+  },
+  {
+    label: "Light, cloud & dawn/dusk",
+    points: 20,
+    role: "Additive",
+    scientific: {
+      rating: "High, species-dependent",
+      text: "Light drives daily feeding rhythms and predation risk. Zander are built for low light, perch need light to hunt by sight, and most cyprinids lean to dawn and dusk. The same bright midday is a plus for one species and a minus for another.",
+    },
+    predictive: {
+      rating: "Moderate (estimated)",
+      text: "Probably helps most by picking when in the day to fish — the best-window part — rather than by ranking whole days. Low light helped walleye in 13 years of compulsory catch records; dusk lifted pike in the lake experiment.",
+    },
+    confidence: {
+      rating: "Moderate",
+      text: "Real catch evidence, but from walleye and pike in North American and German lakes. Transfer to zander is anatomically sound; transfer to carp and bream dawn/dusk habits rests more on natural history than catch trials.",
+    },
+  },
+  {
+    label: "Wind & gusts",
+    points: 17,
+    role: "Additive",
+    scientific: {
+      rating: "Moderate–high (high for pike)",
+      text: "Wind pushes the warm surface layer and the food in it to the downwind shore, mixes oxygen, and a broken surface cuts light and wariness. Gusts work the other way on presentation — that part is fishability, not fish behaviour.",
+    },
+    predictive: {
+      rating: "Moderate, higher for pike (estimated)",
+      text: "Pike catch rates rose significantly in high wind in a controlled lake experiment, so pike get a bigger share (21.9% of their additive index). For carp and silvers the windward-bank effect is plausible but unproven as a catch-rate law; tench and roach get less because presentation suffers sooner.",
+    },
+    confidence: {
+      rating: "Moderate overall, stronger for pike",
+      text: "One strong experimental result for pike; mechanism plus long angling experience for the rest. Compass direction has no evidence as a score factor and scores nothing — it only names the bank.",
+    },
+  },
+  {
+    label: "Air & trend",
+    points: 9,
+    role: "Additive",
+    scientific: {
+      rating: "Moderate",
+      text: "Sudden cooling stresses fish and can shut feeding for a day or two while they acclimatise; stable or slowly rising water fishes best. It is the change, not the level — the level is already counted above, so this term is capped at about a fifth of the absolute-temperature effect to avoid double-counting.",
+    },
+    predictive: {
+      rating: "Low–moderate (estimated)",
+      text: "Direction is plausible and matches angling experience of post-cold-front blanks, but no catch study isolates a trend coefficient. It earns its place as a capped adjustment, not a headline factor.",
+    },
+    confidence: {
+      rating: "Weak–moderate",
+      text: "Physiological stress from rapid cooling is documented; the exact size and duration of the feeding dip on UK stillwaters is not. Season interactions (spring warming good, heatwave warming bad) are reasoned, not measured.",
+    },
+  },
+  {
+    label: "Rain",
+    points: 6,
+    role: "Additive",
+    scientific: {
+      rating: "Low direct, moderate as a package",
+      text: "Rain itself does not meaningfully oxygenate a lake, whatever the folklore says. What matters is what arrives with it: cloud, washed-in food and a little colour from light warm rain (small plus), or chilling, turbidity and runoff from heavy or cold rain (minus).",
+    },
+    predictive: {
+      rating: "Low (estimated)",
+      text: "Precipitation showed no effect in the big catch-record analyses. The score prices the expected outcome across the ensemble's rain chances — an 80% chance of drizzle is not a downpour — which is the honest way to carry a weak factor.",
+    },
+    confidence: {
+      rating: "Weak direct, moderate for heavy-rain harm",
+      text: "Storm turbidity cutting catch rates has direct support; the light-warm-rain bonus is mechanism and experience. The share is deliberately small so being wrong about it cannot swing a day.",
+    },
+  },
+  {
+    label: "Season & spawning",
+    points: 4,
+    role: "Additive + spawning gate",
+    scientific: {
+      rating: "High at spawning, moderate otherwise",
+      text: "What is left after temperature: autumn feed-up, late-winter depletion, pre-spawn feeding, then a real dip while fish are actually spawning at their trigger temperatures. The dip is a gate (down to about ×0.62 for most species, ×0.88 for General) because a veto is not a few points off.",
+    },
+    predictive: {
+      rating: "Low most days, high in a brief window (estimated)",
+      text: "On most days the season residual barely separates one day from the next. For the week or two a species is spawning, it may be the single best predictor of a blank — averaged over the year, that still looks small.",
+    },
+    confidence: {
+      rating: "Moderate",
+      text: "Spawning trigger temperatures and seasons are well documented for these species. How deep and how long the catch dip is, species by species on UK lakes, is much less precisely known — hence a smooth dip, not a cliff.",
+    },
+  },
+  {
+    label: "Oxygen heat risk",
+    points: null,
+    role: "Gate only — not in the 100%",
+    scientific: {
+      rating: "Very high when it bites",
+      text: "In hot, bright, calm weather, especially at dawn after a still night, dissolved oxygen can crash and fish stop feeding or gasp at the surface. On an ordinary day it does nothing at all. That all-or-nothing shape is exactly why it is a multiplier (×0.66–×1.00), never a percentage of the score.",
+    },
+    predictive: {
+      rating: "Low on average, potentially high on rare days (estimated)",
+      text: "It will almost never change a ranking, because the risk pattern is rare in Essex. On the few dawns it does bite, it may explain a blank better than everything else combined.",
+    },
+    confidence: {
+      rating: "Strong mechanism, weak proxy",
+      text: "Oxygen crashes are established fishery science. But weather alone cannot measure oxygen — no sensor, no algae or clarity data — so the gate is a cautious risk flag built from hot water, calm air and bright sun, not a measurement.",
+    },
+  },
+  {
+    label: "Pressure (frontal timing)",
+    points: 2,
+    role: "Additive",
+    scientific: {
+      rating: "Very low direct",
+      text: "No proven mechanism at weather scale: a 10 hPa swing is like the fish moving 10cm deeper, and fish change depth by metres without thinking about it. “Falling glass” is really the front arriving — cloud, wind and warm air — already scored above.",
+    },
+    predictive: {
+      rating: "Near zero direct",
+      text: "Pressure change was not highly weighted in any analysis of the 13-year catch records. The tiny remaining share prices frontal transition timing only — a small plus ahead of a front, a small minus in the post-frontal rise — and the absolute pressure level scores nothing, ever.",
+    },
+    confidence: {
+      rating: "Strong that the direct effect is tiny",
+      text: "This is the rare case where confidence is high because the answer is “almost nothing”: mechanism absent, direct tests null. Confidence in the small frontal-timing residual itself is weak, which is why it is capped at 2% of the additive index.",
+    },
+  },
+  {
+    label: "Moon",
+    points: 0,
+    role: "Additive — pike only",
+    scientific: {
+      rating: "Low / unknown",
+      text: "Moonlight could plausibly shift prey behaviour or night feeding, but no mechanism is established for these species, and solunar major/minor times have no physical basis at all.",
+    },
+    predictive: {
+      rating: "Near zero (tiny pike term, estimated)",
+      text: "Zero for General and the cyprinids. Pike keep a small term — 3.0% of the pike additive index, worth about two score points at most — from one lake experiment plus a muskellunge study showing about 5% maximum effect. Solunar times score nothing.",
+    },
+    confidence: {
+      rating: "Weak",
+      text: "One pike lake, one North American analogue species, and a large trout study finding no moon or solunar relationship at all. The term is kept tiny and pike-only so that if it is chance, it costs almost nothing.",
+    },
+  },
+];
+const GD_GATES=[
+  {
+    label: "Temperature gate",
+    range: "×0.70 – ×1.00",
+    text: "Temperature suitability again, as a partial veto on top of its 42% additive share: cold water drags the whole index down, so perfect light and wind cannot rescue tench at 5°C.",
+  },
+  {
+    label: "Spawning gate",
+    range: "×0.62 – ×1.00",
+    text: "A smooth dip centred on each species' spawning trigger temperature inside its season window (General only to ×0.88 — something is always feeding).",
+  },
+  {
+    label: "Oxygen heat-risk gate",
+    range: "×0.66 – ×1.00",
+    text: "Caps the score only in the hot, bright, calm pattern, dawn-weighted. It sits at ×1.00 — doing nothing — on almost every day of the year.",
+  },
+  {
+    label: "Safety gate",
+    range: "×0.78 – ×1.00",
+    text: "Thunderstorms or extreme gusts cap the score for safety — the fishability note in Today says it in plain words.",
+  },
+];
+const GD_SOURCES=[
+  { label: "Shaw, Renik & Sass 2021 — 13 years of compulsory catch records (PLoS ONE)", url: "https://journals.plos.org/plosone/article?id=10.1371/journal.pone.0257882" },
+  { label: "Quigley et al. 2023 — 361 trout trips vs seven solunar services (SN Applied Sciences)", url: "https://link.springer.com/article/10.1007/s42452-023-05379-8" },
+  { label: "Kuparinen, Klefoth & Arlinghaus 2010 — experimental pike angling (Fisheries Research)", url: "https://www.sciencedirect.com/science/article/abs/pii/S0165783610000755" },
+  { label: "Arlinghaus et al. 2017 — whole-lake pike experiment (Fisheries Research)", url: "https://Www.ifishman.de/fileadmin/user_upload/Publikationen/2016/ArlinghausEtal_2017_FishRes.pdf" },
+  { label: "Vinson & Angradi 2014 — 341,959 muskellunge catches and the moon (PLoS ONE)", url: "https://pubmed.ncbi.nlm.nih.gov/24871329/" },
+  { label: "Volkoff & Rønnestad 2020 — temperature, metabolism and appetite (Temperature)", url: "https://www.ncbi.nlm.nih.gov/pmc/articles/PMC7678922/" },
+  { label: "Oyugi et al. 2012 — carp foraging and temperature (J Thermal Biology)", url: "https://agris.fao.org/search/en/providers/122535/records/65df2b09b766d82b18007a11" },
+  { label: "van Dijk et al. 2002 — roach thermal preference and growth (Oecologia)", url: "https://pubmed.ncbi.nlm.nih.gov/28547250/" },
+  { label: "Hesthagen et al. 2023 — perch and roach in cold water", url: "https://www.mdpi.com/2410-3888/8/6/295" },
+  { label: "Casselman 1978 — pike temperature biology", url: "https://eurekamag.com/research/020/935/020935404.php" },
+  { label: "Barbel and bream thermal optima review", url: "https://link.springer.com/article/10.1007/s00027-024-01073-y" },
+  { label: "North & Hickley — River Severn match catches and temperature", url: "https://www.researchgate.net/publication/230485550_An_appraisal_of_anglers'catches_in_the_River_Severn_England" },
+  { label: "Golden et al. 2021 — thunderstorm turbidity and catch rates", url: "https://jensen.limnology.wisc.edu/wp-content/uploads/sites/147/2021/12/Golden_etal_2021_FME.pdf" },
+  { label: "FAO — carp spawning and fish health", url: "https://www.fao.org/4/ac742e/AC742E10.htm" },
+  { label: "Best Days to Fish — the one transparent commercial methodology (comparator)", url: "https://bestdaystofish.com/how-it-works" },
+  { label: "BiteButler species catalogue — cited optima and dawn/dusk syntheses", url: "https://bitebutler.app/en/species" },
+];
+const GD_MONTHS=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const GD_SEG=['#1b8cff','#5db2ff','#1b8cff','#7e93a6','#0f6fd6','#a7b8c6','#ff7a1a','#a7b8c6'];
+const gdClamp01=v=>Math.max(0,Math.min(1,v));
+const gdLogistic=x=>1/(1+Math.exp(-x));
+function gdShares(points){const total=points.reduce((a,b)=>a+b,0);if(total<=0)return points.map(()=>0);
+  const exact=points.map(p=>(p/total)*100),tenths=exact.map(v=>Math.floor(v*10));
+  let rem=Math.round(1000-tenths.reduce((a,b)=>a+b,0));
+  const order=exact.map((v,i)=>({i,r:v*10-Math.floor(v*10),p:points[i]||0})).filter(o=>o.p>0).sort((a,b)=>b.r-a.r);
+  for(const o of order){if(rem<=0)break;tenths[o.i]++;rem--;}
+  return tenths.map(t=>t/10);}
+function gdCurve(a,x){const f=a[0],l=a[a.length-1];if(x<=f[0])return f[1];if(x>=l[0])return l[1];
+  for(let i=1;i<a.length;i++){const hi=a[i],lo=a[i-1];if(x<=hi[0])return lo[1]+(hi[1]-lo[1])*((x-lo[0])/(hi[0]-lo[0]));}return l[1];}
+function gdTempSub(water,sp){const c=GD_TEMP[sp];return gdClamp01(c.floor+(1-c.floor)*gdLogistic((water-c.rise)/c.kRise)*gdLogistic((c.fall-water)/c.kFall));}
+function gdCalibrate(raw){const knee=0.78,perfect=0.90;
+  if(raw<=knee)return Math.max(3,Math.min(100,Math.round(100*gdLogistic(6.0*(raw-0.60)))));
+  const t=Math.max(0,Math.min(1,(raw-knee)/(perfect-knee))),y0=100*gdLogistic(6.0*(knee-0.60));
+  const slope0=100*6.0*gdLogistic(6.0*(knee-0.60))*(1-gdLogistic(6.0*(knee-0.60))),m0=slope0*(perfect-knee);
+  return Math.max(3,Math.min(100,Math.round((2*t**3-3*t**2+1)*y0+(t**3-2*t**2+t)*m0+(-2*t**3+3*t**2)*100)));}
+function gdSimulate(inp){const{species,water,month}=inp,temp=gdTempSub(water,species);
+  let trend=gdCurve([[-4,0.12],[-2.5,0.25],[-1.5,0.40],[-0.7,0.52],[0,0.58],[0.7,0.66],[1.8,0.74],[3,0.74]],inp.trend);
+  if(month>=3&&month<=5&&inp.trend>0&&water<16)trend+=0.04*gdClamp01(inp.trend/1.5);
+  if(water>=23&&inp.trend>0)trend-=0.08*gdClamp01(inp.trend/1.5);
+  if(month>=9&&month<=11&&inp.trend<0&&water>10)trend+=(species==='Tench'?-0.05:0.04)*gdClamp01(-inp.trend/1.5);
+  trend=gdClamp01(trend);
+  const wa=species==='Pike'?[[0,0.42],[8,0.60],[15,0.85],[25,1],[35,0.90],[45,0.58],[60,0.28]]
+    :(species==='Tench'||species==='Roach')?[[0,0.55],[5,0.72],[8,0.88],[15,1],[22,0.88],[30,0.60],[40,0.32],[55,0.12]]
+    :[[0,0.48],[5,0.66],[8,0.85],[15,1],[25,0.92],[32,0.66],[40,0.38],[55,0.15]];
+  const wind=gdClamp01(gdCurve(wa,inp.wind)*gdCurve([[30,1],[45,0.93],[55,0.84],[70,0.66],[90,0.45]],inp.gust));
+  const airApprox=[6,7,9,12,15,18,21,21,18,14,10,7][month-1]??12,warm=gdClamp01((airApprox-water+4)/8);
+  const rain=gdClamp01(gdCurve([[0,0.62],[0.5,0.62+0.14*warm],[2,0.60+0.16*warm],[5,0.55],[10,0.38],[20,0.20],[35,0.08]],inp.rain));
+  let cloud;
+  if(species==='Zander')cloud=gdCurve([[0,0.22],[0.3,0.48],[0.6,0.78],[0.85,1],[1,1]],inp.cloud);
+  else if(species==='Perch')cloud=gdCurve([[0,0.74],[0.3,0.90],[0.55,1],[0.8,0.76],[1,0.60]],inp.cloud);
+  else if(species==='Pike')cloud=gdCurve([[0,0.42],[0.3,0.62],[0.55,0.85],[0.8,1],[1,0.95]],inp.cloud);
+  else cloud=gdCurve([[0,0.44],[0.3,0.64],[0.55,0.85],[0.8,1],[1,0.94]],inp.cloud);
+  if(water<8&&species!=='Zander'&&species!=='Perch')cloud=cloud*0.55+0.66*0.45;
+  const SUN=[[480,960],[440,1040],[380,1095],[350,1200],[300,1245],[285,1280],[295,1275],[340,1220],[385,1155],[435,1080],[435,975],[480,950]];
+  const[sunriseMin,sunsetMin]=SUN[month-1]??[420,1020];
+  const dielQ=(a,b)=>{const dawn=Math.exp(-((a-30)**2)/(2*90**2)),dusk=Math.exp(-((b-30)**2)/(2*90**2));
+    const daylight=gdLogistic(a/30)*gdLogistic(b/30),night=1-gdLogistic((Math.max(a,-b)+60)/30),cold=gdClamp01((11-water)/6);
+    switch(species){
+      case 'Zander':return gdClamp01(0.30+0.65*Math.max(dusk,dawn*0.85,night*0.8));
+      case 'Tench':return water>=13?gdClamp01(0.42+0.55*Math.max(dawn,dusk*0.75)):gdClamp01(0.45+0.35*daylight);
+      case 'Perch':return gdClamp01(0.25+0.62*daylight+0.13*Math.max(dawn,dusk));
+      case 'Pike':return gdClamp01(0.45+0.45*Math.max(dusk,dawn*0.9)+0.25*cold*daylight);
+      case 'Carp':case 'Bream':case 'Barbel':return gdClamp01(0.48+0.42*Math.max(dawn,dusk)+0.22*cold*daylight);
+      case 'Roach':return gdClamp01(0.50+0.40*Math.max(dawn,dusk)+0.25*cold*daylight);
+      default:return gdClamp01(0.52+0.36*Math.max(dawn,dusk)+0.18*cold*daylight);}};
+  const hl=[];for(let h=4;h<=23;h++)hl.push(dielQ(h*60+30-sunriseMin,sunsetMin-(h*60+30)));
+  let best3=0;for(let i=0;i+2<hl.length;i++)best3=Math.max(best3,(hl[i]+hl[i+1]+hl[i+2])/3);
+  const sh=hl.slice(2,17),sMean=sh.length?sh.reduce((a,b)=>a+b,0)/sh.length:best3;
+  const light=gdClamp01(0.5*cloud+0.5*(0.65*best3+0.35*sMean));
+  let season=0.58+0.13*Math.cos(((month-9.5)/12)*2*Math.PI);
+  if(species==='Tench')season=0.50+0.22*Math.cos(((month-6.5)/12)*2*Math.PI);
+  if(species==='Pike')season=0.62+0.10*Math.cos(((month-10.5)/12)*2*Math.PI);
+  if(species==='Carp'||species==='Bream'||species==='Barbel')season=0.56+0.14*Math.cos(((month-8.5)/12)*2*Math.PI);
+  season=gdClamp01(season);
+  const points={temp:42,light:20,wind:17,trend:9,rain:6,season:4,pressure:2,moon:0};
+  if(species==='Carp')Object.assign(points,{temp:45,light:19,wind:16,trend:8,rain:6,season:4,pressure:2,moon:0});
+  if(species==='Pike'){points.temp=42*(26/32);points.wind=17*(18/14);points.moon=3;}
+  if(species==='Tench'){points.temp=42*(38/32);points.season=4*(12/8);points.wind=17*(8/14);}
+  if(species==='Zander'){points.light=20*(18/14);points.temp=42*(30/32);}
+  const tp=Object.values(points).reduce((a,b)=>a+b,0);
+  const weights={};Object.entries(points).forEach(([k,w])=>weights[k]=tp>0?(w/tp)*100:0);
+  const values={temp,light,wind,trend,rain,season,pressure:0.55,moon:0.5};
+  let weighted=0,total=0;Object.entries(weights).forEach(([k,w])=>{weighted+=w*(values[k]??0.55);total+=w;});
+  const index=total>0?weighted/total:0.55,sp=GD_SPAWN[species];
+  const inWin=gdLogistic((month-(sp.months[0]-0.5))/0.35)*gdLogistic((sp.months[1]+0.5-month)/0.35);
+  const spawnGate=1-sp.depth*inWin*Math.exp(-((water-sp.trigger)**2)/(2*1.8**2));
+  const oxygenGate=1-0.34*gdClamp01(gdClamp01((water-23)/3)*(0.45+0.55*gdClamp01((12-inp.wind)/8))*(0.55+0.45*gdClamp01((0.45-inp.cloud)/0.35)));
+  const score=gdCalibrate(index*(0.70+0.30*temp)*spawnGate*oxygenGate);
+  const subP=[['Water temperature',temp,points.temp],['Light & dawn/dusk',light,points.light],['Wind & gusts',wind,points.wind],
+    ['Air & trend',trend,points.trend],['Rain',rain,points.rain],['Season',season,points.season],
+    ['Pressure · neutral',0.55,points.pressure],['Moon · neutral',0.5,points.moon]];
+  const shares=gdShares(subP.map(s=>s[2]));
+  return{score,spawnGate,oxygenGate,subs:subP.map((s,i)=>({label:s[0],value:s[1],weight:shares[i]||0}))};}
+const gdVerdict=s=>s>=95?'Exceptional — drop everything and go':s>=85?'Great day — go fishing':s>=65?'Good day — worth going':s>=45?'Fair — a real chance, pick your window':s>=25?'Hard going — go fine, go patient':'Better to wait for a better day';
+const GD_ADD=GD_FACTORS.filter(f=>f.points!=null),GD_ADD_SHARES=gdShares(GD_ADD.map(f=>f.points));
+const GD_SHARE={};GD_ADD.forEach((f,i)=>GD_SHARE[f.label]=GD_ADD_SHARES[i]||0);
+function gdState(){if(!state.guideSim)state.guideSim={species:'general',water:8,trend:-0.7,wind:16,gust:38,rain:1,cloudPct:70,month:12};
+  if(!state.guideTab)state.guideTab='methods';return state.guideSim;}
+window.setGuideTab=t=>{state.guideTab=t;render();};
+window.setGuideSpecies=v=>{gdState().species=v;render();};
+window.setGuideMonth=m=>{gdState().month=m;const el=document.getElementById('gdSimResults');if(el)el.innerHTML=gdSimResultsHTML();
+  document.querySelectorAll('.gd-month').forEach(b=>{const on=+b.dataset.m===m;b.classList.toggle('on',on);b.setAttribute('aria-pressed',on);});};
+window.guideSlider=(key,el)=>{const g=gdState();g[key]=+el.value;
+  const lab=document.getElementById('gdVal-'+key);if(lab)lab.textContent=gdFmt(key,g[key]);
+  const res=document.getElementById('gdSimResults');if(res)res.innerHTML=gdSimResultsHTML();
+  if(key==='water'){const mk=document.getElementById('gdChartMarker');if(mk)mk.innerHTML=gdChartMarkerSVG();}};
+function gdFmt(key,v){return key==='water'?v.toFixed(1)+'°C':key==='trend'?(v>0?'+':'')+v.toFixed(1)+'°C'
+  :key==='wind'||key==='gust'?Math.round(v)+' km/h':key==='rain'?v.toFixed(1)+' mm':Math.round(v)+'%';}
+function gdSimResultsHTML(){const g=gdState(),sim=gdSimulate({...g,cloud:g.cloudPct/100});
+  const picked=GD_SPECIES.find(s=>s.value===g.species)||GD_SPECIES[0];
+  return '<div class="gd-sim-head"><div class="gd-dial" aria-label="Simulator score '+sim.score+' out of 100">'+
+  '<span class="gd-dial-score">'+sim.score+'</span><span class="gd-dial-of">Score / 100</span></div><div class="gd-sim-side">'+
+  '<p class="gd-verdict">'+gdVerdict(sim.score)+'</p><p class="gd-chips"><span class="gd-chip hot">'+esc(picked.label)+'</span>'+
+  '<span class="gd-chip">Water '+g.water.toFixed(1)+'°C</span><span class="gd-chip">'+GD_MONTHS[g.month-1]+'</span></p>'+
+  (sim.spawnGate<0.92?'<p class="gd-callout hot">Spawning gate biting — fish at their trigger temperature in season feed poorly.</p>':'')+
+  (sim.oxygenGate<0.92?'<p class="gd-callout hot">Oxygen heat-risk gate biting — hot, bright and calm is when fish gasp, not feed.</p>':'')+
+  '</div></div><div class="gd-subs">'+sim.subs.map(s=>'<div class="gd-row"><span class="gd-row-label">'+esc(s.label)+'</span>'+
+  '<span class="gd-meter"><span style="width:'+Math.round(gdClamp01(s.value)*100)+'%"></span></span>'+
+  '<span class="gd-row-val">'+Math.round(s.value*100)+' · '+s.weight.toFixed(1)+'%</span></div>').join('')+'</div>';}
+function gdChartMarkerSVG(){const g=gdState(),W=640,H=240,padL=34,padR=10,padT=12,padB=28;
+  const x=t=>padL+(t/30)*(W-padL-padR),y=v=>padT+(1-v)*(H-padT-padB);
+  return '<line x1="'+x(g.water)+'" y1="12" x2="'+x(g.water)+'" y2="'+(H-padB)+'" stroke="#6fc0ff" stroke-width="2" stroke-dasharray="5 4"/>'+
+  '<circle cx="'+x(g.water)+'" cy="'+y(gdTempSub(g.water,g.species))+'" r="6" fill="#6fc0ff"/>';}
+function gdScoreHTML(){const g=gdState(),picked=GD_SPECIES.find(s=>s.value===g.species)||GD_SPECIES[0];
+  const W=640,H=240,padL=34,padR=10,padT=12,padB=28;
+  const x=t=>padL+(t/30)*(W-padL-padR),y=v=>padT+(1-v)*(H-padT-padB);
+  const path=sp=>{const pts=[];for(let t=0;t<=30;t+=0.5)pts.push((t===0?'M':'L')+x(t).toFixed(1)+','+y(gdTempSub(t,sp)).toFixed(1));return pts.join(' ');};
+  const slider=(key,label,min,max,step)=>'<label class="gd-tile gd-slider"><span class="gd-slider-head"><span class="gd-factlabel">'+label+'</span>'+
+    '<span class="gd-slider-val" id="gdVal-'+key+'">'+gdFmt(key,g[key])+'</span></span>'+
+    '<input type="range" class="gd-range" min="'+min+'" max="'+max+'" step="'+step+'" value="'+g[key]+'" aria-label="'+label+'" oninput="guideSlider(\''+key+'\',this)"></label>';
+  return '<article class="gd-card jazz hot" data-mark="Science"><h3>Temperature and light, not pressure and moon</h3>'+
+  '<p class="gd-lead">That is the headline from the research behind the score. Water temperature is the master factor — 42% of the additive index for General, 45% for carp, plus a gate on top — with a broad plateau for each species, not the narrow laboratory growth optima most apps use. Light and the dawn/dusk window (20%) and wind (17%) come next; between them, those three carry roughly four fifths of the score, because they are the three with real evidence behind them. Barometric pressure, the moon and solunar tables, the things angling folklore leans on hardest, are the things the evidence supports least: pressure is down to a 2% frontal-timing residual, the moon scores nothing except a tiny pike term, and solunar times are out entirely.</p>'+
+  '<p class="gd-lead">Honest caveat up front: these weights are evidence-graded starting points, not fitted numbers. Nobody has built a proper catch-rate model for UK stillwater coarse fish, and no commercial fishing score has published validation against real catches. Your own session records — including blanks — are how it would get truly accurate over time.</p></article>'+
+
+  '<article class="gd-card jazz" data-mark="100%"><h3>What the score is made of — and why it adds up to 100%</h3>'+
+  '<p class="gd-lead">The score is built in two parts. <strong>Part one is additive:</strong> each factor earns a 0–1 sub-score, and the factors are combined with percentage weights — for General, water 42 + light 20 + wind 17 + air &amp; trend 9 + rain 6 + season 4 + pressure 2 + moon 0 = 100% of the additive index. For carp it is 45 + 19 + 16 + 8 + 6 + 4 + 2 + 0. The weights were rebalanced so the three factors with real evidence — water, light and wind — carry roughly four fifths of the score, while season and rain shrank: season was partly counting temperature twice. <strong>Part two is gates:</strong> multipliers applied afterwards that can veto a day. A gate is not a slice of a pie, so it never belongs in the percentage bar.</p>'+
+  '<div class="gd-alloc-head"><p class="gd-factlabel">Additive index — General</p><p class="gd-chip hot mono">100.0% allocated</p></div>'+
+  '<div class="gd-alloc" role="img" aria-label="Additive score allocation for General, totalling 100 percent: '+GD_ADD.map(f=>f.label+' '+(GD_SHARE[f.label]||0).toFixed(1)+' percent').join(', ')+'">'+
+  GD_ADD.filter(f=>f.points>0).map(f=>'<div style="width:'+(GD_SHARE[f.label]||0)+'%;background:'+GD_SEG[GD_ADD.indexOf(f)]+'"></div>').join('')+'</div>'+
+  '<ul class="gd-rows">'+GD_ADD.map((f,i)=>'<li class="gd-row"><span class="gd-row-name"><span class="gd-sq" style="background:'+GD_SEG[i]+'"></span><b>'+esc(f.label)+'</b></span><span class="gd-row-pct">'+(GD_SHARE[f.label]||0).toFixed(1)+'%</span></li>').join('')+
+  '<li class="gd-row current"><b>Total additive allocation</b><span class="gd-row-pct strong">'+GD_ADD_SHARES.reduce((a,b)=>a+b,0).toFixed(1)+'%</span></li></ul>'+
+  '<p class="gd-dim">Species tweaks scale proportionally on the General weights, then normalise back to 100%: carp water rises to 45% (light 19%, wind 16%), pike wind rises to 21.9% and moon appears at 3.0% (water 34.1%), tench water rises to 48.6% with season 5.8% and wind down to 9.5%, zander light rises to 24.9% (water 38.2%). The simulator below shows the exact shares for whichever fish you pick. Shares are rounded to one decimal so the printed labels sum to exactly 100.0%.</p>'+
+  '<p class="gd-factlabel gd-mt">Then the gates multiply — they are not percentages</p><div class="gd-gates">'+
+  GD_GATES.map(gt=>'<div class="gd-tile hot"><p class="gd-gate-head"><span>'+esc(gt.label)+'</span><span class="gd-rating">'+esc(gt.range)+'</span></p><p class="gd-dim">'+esc(gt.text)+'</p></div>').join('')+'</div>'+
+  '<p class="gd-dim">After the gates, a calibration stretch spreads the result across 0–100 so scores do not cluster in the middle, and forecast uncertainty shrinks the score toward 50 rather than penalising it. Neither is a factor weight either. So the full accounting is: additive shares totalling 100%, times four gates, then calibration — no unaccounted remainder anywhere. The verdict bands on that scale: under 25 Better to wait, 25–44 Hard going, 45–64 Fair — a real chance, 65–84 Good day, 85–94 Great day, 95+ Exceptional.</p></article>'+
+
+  '<article class="gd-card jazz" data-mark="3 Qs"><h3>Three different questions about every factor</h3>'+
+  '<p class="gd-lead">A single percentage hides three separate judgements, and they do not always move together. Oxygen matters enormously to fish but almost never changes a prediction; pressure is the opposite kind of certainty — we are confident it does almost nothing. So each factor below answers all three questions separately:</p>'+
+  '<ol class="gd-list"><li><strong>Scientific importance</strong> — how much does this variable influence fish behaviour?</li>'+
+  '<li><strong>Predictive importance</strong> — how much does it actually improve predictions of catches?</li>'+
+  '<li><strong>Confidence in the evidence</strong> — how strong is the research, and how well does it transfer to UK stillwaters?</li></ol>'+
+  '<p class="gd-lead">One honest warning on the second question: predictive importance here is <strong>estimated, not measured</strong>. Nobody has fitted a catch-rate model for UK stillwater coarse fish, and no commercial fishing score has published validation against real catches. In the big catch-record studies, angler-related variables — venue, peg, stock, bait, effort, skill, how hard the water was fished yesterday — outweighed every weather factor. The weights in this hub are evidence-graded design priors: reasoned starting points, not fitted coefficients.</p>'+
+  '<div class="gd-factors">'+GD_FACTORS.map(f=>'<div class="gd-mini"><p class="gd-factor-head"><span>'+esc(f.label)+'</span>'+
+    '<span class="gd-chip cool">'+(f.points!=null?(GD_SHARE[f.label]||0).toFixed(1)+'% of additive index · '+esc(f.role):esc(f.role))+'</span></p>'+
+    '<div class="gd-factgrid">'+
+    [['Scientific importance',f.scientific,''],['Predictive importance',f.predictive,''],['Confidence',f.confidence,' hot']].map(([t,s,cls])=>
+      '<div class="gd-tile'+cls+'"><p class="gd-factlabel">'+t+' <span class="gd-rating">'+esc(s.rating)+'</span></p><p class="gd-factval small">'+esc(s.text)+'</p></div>').join('')+
+    '</div></div>').join('')+'</div></article>'+
+
+  '<article class="gd-card jazz" data-mark="°C"><h3>Species temperature plateaus</h3>'+
+  '<p class="gd-dim">Catch plateaus, not lab optima: a steep-ish rise from a species floor, a flat top across the realistic UK range, and a gentle fall only when it is genuinely hot. A curve peaked narrowly at 24–27°C would call most good spring and autumn days mediocre. Pick a fish — the marker is the simulator’s water temperature below.</p>'+
+  '<div class="gd-pills" role="group" aria-label="Pick a species for the temperature curve">'+
+  GD_SPECIES.map(s=>'<button type="button" class="gd-pill'+(g.species===s.value?' on':'')+'" aria-pressed="'+(g.species===s.value)+'" onclick="setGuideSpecies(\''+s.value+'\')">'+esc(s.label)+'</button>').join('')+'</div>'+
+  '<svg viewBox="0 0 '+W+' '+H+'" class="gd-chart" role="img" aria-label="Temperature suitability curve for '+esc(picked.label)+', plateau '+esc(picked.plateau)+'">'+
+  [0,5,10,15,20,25,30].map(t=>'<line x1="'+x(t)+'" y1="12" x2="'+x(t)+'" y2="'+(H-padB)+'" stroke="rgba(140,170,200,.3)" stroke-width="1"/><text x="'+x(t)+'" y="'+(H-8)+'" text-anchor="middle" font-size="13" fill="#9db8d2">'+t+'°</text>').join('')+
+  GD_SPECIES.filter(s=>s.value!==g.species).map(s=>'<path d="'+path(s.value)+'" fill="none" stroke="#9db8d2" stroke-width="1.2" opacity="0.35"/>').join('')+
+  '<path d="'+path(g.species)+'" fill="none" stroke="#ff7a1a" stroke-width="3.5" stroke-linecap="round"/>'+
+  '<g id="gdChartMarker">'+gdChartMarkerSVG()+'</g></svg>'+
+  '<p class="gd-lead"><strong>'+esc(picked.label)+' plateau '+esc(picked.plateau)+'.</strong> '+esc(picked.note)+'</p>'+
+  '<ul class="gd-rows two">'+GD_SPECIES.map(s=>'<li class="gd-row'+(g.species===s.value?' current':'')+'"><b>'+esc(s.label)+'</b><span class="gd-chip cool mono">'+esc(s.plateau)+'</span></li>').join('')+'</ul></article>'+
+
+  '<article class="gd-card jazz hot" data-mark="Try it"><h3>Try the formula</h3>'+
+  '<p class="gd-dim">The same curves, normalised weights, gates and calibration the hub uses, with the inputs in your hands. Each bar shows the factor’s sub-score and its share of the additive index for the fish you picked — the shares total 100.0% for every species. Pressure and moon are held neutral here (no sliders, because they barely move anything), and the gates then multiply on top. Try tench at 8°C, then pike in the same water.</p>'+
+  '<div id="gdSimResults">'+gdSimResultsHTML()+'</div>'+
+  '<div class="gd-sliders">'+slider('water','Water temperature',2,28,0.5)+slider('trend','Temperature trend (3 days)',-4,3,0.1)+
+  slider('wind','Wind (session average)',0,50,1)+slider('gust','Peak gust',10,90,1)+
+  slider('rain','Rain across the day',0,30,0.5)+slider('cloudPct','Cloud cover',0,100,5)+'</div>'+
+  '<p class="gd-factlabel gd-mt" id="gdMonthLabel">Month</p><div class="gd-pills" role="group" aria-labelledby="gdMonthLabel">'+
+  GD_MONTHS.map((m,i)=>'<button type="button" data-m="'+(i+1)+'" class="gd-pill gd-month'+(g.month===i+1?' on':'')+'" aria-pressed="'+(g.month===i+1)+'" onclick="setGuideMonth('+(i+1)+')">'+m+'</button>').join('')+'</div></article>'+
+
+  '<article class="gd-card jazz" data-mark="Studies"><h3>The three studies that decided it</h3><div class="gd-prose">'+
+  '<p><strong>Shaw et al. (2021)</strong> — 13 years of compulsory catch records on a walleye and muskellunge lake. Trip success was most strongly influenced by angler-related variables; lower light helped walleye; pressure change and precipitation were not highly weighted in any analysis.</p>'+
+  '<p><strong>Kuparinen et al. (2010)</strong> — experimental pike angling on a small German lake. Catch rate was significantly higher at low temperature, high wind and dusk — and the most pronounced effect of all was how hard the lake had been fished in the previous two days.</p>'+
+  '<p><strong>Quigley et al. (2023)</strong> — 361 trout trips, 1,355 hours, tested against seven solunar services. No relationship with solunar tables, moon phase or illumination. Air temperature was the only significant predictor.</p>'+
+  '</div></article>'+
+
+  '<article class="gd-card jazz" data-mark="Dropped"><h3>What was dropped, and why</h3><ul class="gd-list">'+
+  ['<strong>Absolute pressure level</strong> — “1015 hPa is best” has no evidence behind it. Only frontal timing keeps a 2% residual share of the additive index.',
+   '<strong>Solunar major/minor times</strong> — directly tested, null. Excluded.',
+   '<strong>Moon for most species</strong> — mixed, tiny, species-specific. Pike keep a capped term worth about two points at most.',
+   '<strong>Compass wind direction</strong> — an east wind is just cold dry air, already counted in temperature and cloud. Direction now only tells you which bank to fish.',
+   '<strong>“Rain oxygenates the water”</strong> — widely repeated, unmeasured on fishing lakes. Rain is scored for what it brings: cloud, colour, washed-in food, or chilling and mud.',
+   '<strong>Humidity and UV</strong> — proxies for cloud and season, already counted. Scoring them would double-count light.',
+   '<strong>Air temperature as its own factor</strong> — once water temperature and trend are in, it is the same signal twice.',
+   '<strong>Band cliffs</strong> — every input runs through a smooth curve, so half a degree or 2 km/h of grid noise moves the score by a point or two, which is all it honestly deserves.'
+  ].map(t=>'<li>'+t+'</li>').join('')+'</ul></article>'+
+
+  '<article class="gd-card jazz" data-mark="Built"><h3>How the number is built</h3><div class="gd-prose">'+
+  '<p><strong>Gates first.</strong> Temperature suitability, spawning, oxygen heat risk and safety multiply the rest, so strengths cannot compensate for a veto — a perfect moon cannot rescue tench at 5°C. Thunderstorms and extreme gusts cap the score the same way, for safety.</p>'+
+  '<p><strong>Best window, not calendar day.</strong> Light is scored over the best rolling three-hour window more than the session average, so dawn and dusk species are not under-scored by a midday average. In December the best hours may be midday warmth rather than dawn, and the formula knows it.</p>'+
+  '<p><strong>The best window shown in Today</strong> is simply the two highest-scoring consecutive hours of the day — the peak pair among the hourly tiles (06:00–20:00), earliest if two pairs tie. Every hour is scored with the same formula as the day, fed that hour’s wind, cloud, rain, air temperature and light, so the best window is by definition the time it is best likely to catch, and the orange outline on the hourly row always sits on those two hours.</p>'+
+  '<p><strong>Probabilities as expected values.</strong> The Open-Meteo ensemble says how likely rain is <em>and</em> how likely it is to be heavy; the score prices the average outcome across those chances, never probability alone.</p>'+
+  '<p><strong>Calibration.</strong> A logistic stretch spreads scores across 0–100 instead of clustering them in the middle, lifting the middle a few points while barely moving the bottom — a cold-water day stays a low score, because the temperature gate still multiplies everything. At the top, the stretch continues smoothly to exactly 100, because a score that can never reach 100 is broken: several sub-scores ceiling below 1, so the raw index itself maxes around 0.85–0.89 even when everything lines up. On the rescaled top end, 65–84 is a good day, 85–94 a great one, 95+ exceptional, and 100 is reachable a handful of days a year when water, light and wind are all right at once. It is a conditions index, not a probability of catching.</p>'+
+  '<p><strong>Uncertainty in plain words.</strong> When the ensemble disagrees, the score shrinks toward 50 and the confidence line in Today says so — uncertainty is shown, never hidden as a penalty. The further ahead the day, the more it shrinks: a day-six score is honestly rougher than today’s. The hub only scores the next 7 days — beyond that the forecast is too uncertain to put a number on.</p>'+
+  '<p><strong>Fishability is separate.</strong> Strong wind may not stop fish feeding, but it can stop you fishing properly. That gets its own plain-English note in Today instead of being folded silently into the fish score.</p>'+
+  '</div></article>'+
+
+  '<article class="gd-card jazz" data-mark="Unknown"><h3>What we still don’t know</h3><ul class="gd-list">'+
+  ['No study estimates all these factors jointly for UK stillwater carp, roach, bream, tench, chub, barbel or zander. The weights are evidence-graded priors.',
+   'Chub thermal biology is especially thin, and stillwater barbel are stocked river fish.',
+   'The trend effect, pre/post-spawn boost, cyprinid wind effect and rain-package effects: direction plausible, exact size uncertain — so each is capped.',
+   'The pike moon effect rests on one lake experiment and a muskellunge analogue. It could be prey behaviour, or chance.',
+   'Oxygen, algae and clarity cannot be read from weather alone — risk flags only. The water temperature estimate itself is ±2–3°C without a sensor, the largest single error source in spring and autumn.',
+   'Venue and angler effects beat weather in the big studies. Peg choice, bait and how hard the water was fished yesterday probably matter more than any of this.'
+  ].map(t=>'<li>'+t+'</li>').join('')+'</ul>'+
+  '<p class="gd-lead"><strong>How it could learn from you:</strong> logging every session — including blanks, hours fished, venue and target species — would let the score be checked against your real results: do 65+ days actually blank less than sub-45 days? Twenty sessions should barely move the weights; a hundred could start to. That is a future batch, not in the hub yet.</p></article>'+
+
+  '<article class="gd-card jazz" data-mark="Swim"><h3>Where to fish: the science</h3>'+
+  '<p class="gd-dim">The “Where to fish” block in Today’s plan is built from the same figures as the score. Here is what sits behind each row — and how much of it is evidence versus angling folklore.</p><div class="gd-prose">'+
+  '<p><strong>Depth — “go deep when it’s cold” is mostly right, for a physical reason.</strong> Deep water changes temperature slowest, so in cold or falling water fish hold in the deepest, most stable water and avoid shallows and cold inflows, which cool fastest. The reverse is also physics: shallow water warms fastest in sun, so a sheltered bay on a bright winter midday, and the margins through spring and summer, can be a degree or two warmer and draw fish in to feed. In very warm, still weather the logic flips again — hot shallows hold little oxygen, worst at dawn, so deeper or windward water wins. The species temperature plateaus above set the thresholds; the exact best depth is venue-specific, and the hub has no depth map for your waters, so the advice stays relative.</p>'+
+  '<p><strong>Wind and bank — mechanism plus one strong catch result.</strong> Wind pushes the warm, oxygenated surface layer and the food in it to the downwind shore, and ripple cuts light. For pike this is catch-study supported: Kuparinen et al. (2010) found catch rate significantly higher at high wind. For carp and silvers the “windward bank” is mechanism plus long angling experience, not a proven catch-rate law — which is why compass direction scores 0% and is used only to name the bank. When gusts make presentation impossible, the sheltered bank wins on fishability, whatever the fish are doing.</p>'+
+  '<p><strong>Light — the best-supported row.</strong> Low-light feeding is directly supported by the catch studies above (Shaw et al. 2021 for walleye, the zander analogue; dusk in Kuparinen et al. 2010), and zander anatomy backs it: a rod-rich retina built for low light and turbid water. Dawn and dusk margins for carp, bream, tench and barbel, shade and overhangs in bright summer, and perch as the visual daytime exception all follow from the same diel pattern the score’s light term uses.</p>'+
+  '<p><strong>Features — natural history, not weather.</strong> Carp in margins and around snags, tench in weed and lily pads, perch tight to structure, pike on weed edges and drop-offs, roach and bream over deeper open water, chub tight to cover, barbel over gravel (a river fish — stillwater advice is secondary), zander in deeper holes at low light. These are well-established species habits; weather decides which feature and when, not whether features matter.</p>'+
+  '<p><strong>Honest limits.</strong> No study tests “fish the deep hole versus the margin” as a randomised trial on UK stillwaters — peg choice and how hard the water was fished yesterday probably matter more than any row here, as the big studies found for the score itself. Treat the block as the best-reasoned starting swim, then let signs of fish overrule it.</p>'+
+  '</div></article>'+
+
+  '<article class="gd-card jazz" data-mark="Sources"><h3>Sources</h3>'+
+  '<p class="gd-dim">Read December 2026. Peer-reviewed catch and physiology studies first; commercial methodology only as a comparator — none of it validated against catches.</p>'+
+  '<ul class="gd-sources">'+GD_SOURCES.map((s,i)=>'<li><span class="gd-num cool">'+String(i+1).padStart(2,'0')+'</span>'+
+  '<a href="'+esc(s.url)+'" target="_blank" rel="noreferrer">'+esc(s.label)+'</a></li>').join('')+'</ul></article>';
 }
+function renderGuide(){gdState();const tab=state.guideTab;
+  const tabBtn=(k,label)=>'<button type="button" class="gd-pill big'+(tab===k?' on':'')+'" aria-pressed="'+(tab===k)+'" onclick="setGuideTab(\''+k+'\')">'+label+'</button>';
+  let body='';
+  if(tab==='score')body='<div class="gd-stack">'+gdScoreHTML()+'</div>';
+  else if(tab==='methods')body='<div class="gd-methods">'+GUIDE_METHODS.map((m,i)=>
+    '<article class="gd-card jazz" data-mark="'+String(i+1).padStart(2,'0')+'"><div class="gd-card-head"><h3>'+esc(m.name)+'</h3>'+
+    '<span class="gd-num" aria-hidden="true">'+String(i+1).padStart(2,'0')+'</span></div>'+
+    '<p class="gd-chiprow"><span class="gd-chip cool">'+esc(m.waters)+'</span></p>'+
+    '<p class="gd-lead">'+esc(m.summary)+'</p><dl class="gd-factgrid">'+
+    '<div class="gd-tile"><dt class="gd-factlabel">Setup</dt><dd class="gd-factval">'+esc(m.setup)+'</dd></div>'+
+    '<div class="gd-tile hot"><dt class="gd-factlabel">Bankside tips</dt><dd class="gd-factval">'+esc(m.tips)+'</dd></div></dl></article>').join('')+'</div>';
+  else body='<div class="gd-stack">'+GUIDE_SEASONS.map((s,i)=>
+    '<article class="gd-card jazz" data-mark="'+esc(s.months.split(' ')[0]||'')+'"><div class="gd-season-head">'+
+    '<span class="gd-chip hot mono">'+esc(s.months)+'</span><span class="gd-num" aria-hidden="true">'+String(i+1).padStart(2,'0')+'</span></div>'+
+    '<h3>'+esc(s.title)+'</h3><p class="gd-lead">'+esc(s.detail)+'</p><dl class="gd-factgrid two">'+
+    [['What’s feeding',s.feeding,' hot'],['Best baits',s.baits,''],['Methods',s.methods,''],['Best times',s.bestTimes,'']]
+      .map(([t,v,cls])=>'<div class="gd-tile'+cls+'"><dt class="gd-factlabel">'+t+'</dt><dd class="gd-factval">'+esc(v)+'</dd></div>').join('')+'</dl>'+
+    (s.riverSeasonNote?'<p class="gd-callout hot">'+esc(s.riverSeasonNote)+'</p>':'')+
+    (s.secondaryNote?'<p class="gd-callout">'+esc(s.secondaryNote)+'</p>':'')+'</article>').join('')+'</div>';
+  const bands=[['<25','Better to wait','#6e7683','#ffffff'],['25–44','Hard going','#5f7e9e','#ffffff'],
+    ['45–64','Fair','#2f9bff','#04263f'],['65–84','Good','#1ed3b2','#04302a'],
+    ['85–94','Great','#ffb25e','#1d1005'],['95+','Exceptional','#ff6b12','#2a1200']];
+  return secHead('The guide','Methods, the fishing year, and how the score works')+
+  '<div class="gd-tabs" role="group" aria-label="Guide sections">'+tabBtn('methods','Methods &amp; rigs')+
+  tabBtn('year','The Fishing Year')+tabBtn('score','How the score works')+'</div>'+body+
+  '<div class="gd-twotone" aria-label="Colour scheme: two tone, blue with an orange accent"><div class="gd-twotone-copy">'+
+  '<h3>Two tone — blue + orange</h3><p>Blue does the structure: navigation, scores, charts and links. Orange means “look here” — best window, PBs, the main button and whatever you’ve picked. Everything else stays neutral.</p>'+
+  '<div class="gd-swatches" aria-hidden="true"><span><i style="background:#1b8cff"></i>Bankside blue · structure</span>'+
+  '<span><i style="background:#ff7a1a"></i>Orange · look here</span></div>'+
+  '<div class="gd-bandstrip" aria-label="Score bands: under 25 better to wait, 25 to 44 hard going, 45 to 64 fair, 65 to 84 good, 85 to 94 great, 95 plus exceptional">'+
+  bands.map(b=>'<span class="gd-bandcell"><span class="gd-bandrange" style="background:'+b[2]+';color:'+b[3]+'">'+b[0]+'</span>'+
+  '<span class="gd-bandlabel">'+b[1]+'</span></span>').join('')+'</div></div></div>';
+}
+
 
 /* ---------- Clubs & waters ----------
    Live nearby waters search plus the user's own Favourites.
@@ -2274,7 +2844,7 @@ function renderPBs(){
       '<div class="fishpad"><h4>'+esc(e.species)+' <span class="angler-tag '+e.angler.toLowerCase()+'">'+e.angler+'</span></h4>'+
       '<p class="sub">'+esc(metaLine(e)||(e.kind==='record'?'PB record':'No venue'))+'</p>'+
       ((e.method||e.bait)?'<p class="sub">'+[e.method,e.bait].filter(Boolean).map(esc).join(' · ')+'</p>':'')+
-      ((e.photos||photosOf(e)).length?'<button class="act blue" onclick="checkRecapture(\''+(e.kind==='record'?'pb:':'catch:')+e.id+'\')">Check recapture</button>':'')+
+      (e.kind==='record'?'<div class="pb-tile-actions"><button class="ghost-pill" aria-label="Edit record for '+e.angler+'\'s '+esc(e.species)+' PB" onclick="openPbRecordForm(\''+e.id+'\',this)">Edit record</button><label class="ghost-pill">Add'+((e.photos||photosOf(e)).length?' another':'')+' photo<input type="file" accept="image/*" multiple hidden onchange="addPbTilePhoto(\''+e.id+'\',this)"></label></div>':'')+
       '</div></div>').join('')+'</div>';
   }
   // Species rows: every logged or PB-record species, PB per person side by side.
@@ -2305,13 +2875,16 @@ function renderPBs(){
     html+=kicker('PB records')+'<div class="card pb-rows">'+records.map(r=>
       '<div class="pb-record-row"><div><b>'+esc(r.species)+'</b> <span class="angler-tag '+r.angler.toLowerCase()+'">'+r.angler+'</span>'+
       '<p class="sub">'+[r.weightLb?lbOz(r.weightLb):'',r.lengthCm?pbMeasureLabel({lengthCm:r.lengthCm}):'',r.venue,r.date?fmtDate(new Date(r.date+'T12:00:00')):''].filter(Boolean).map(esc).join(' · ')+(photosOf(r).length?' · '+photosOf(r).length+' photo'+(photosOf(r).length>1?'s':'')+' added':' · no photo yet')+'</p></div>'+
-      '<div class="pb-record-actions">'+(photosOf(r).length?'<button class="act blue" onclick="checkRecapture(\'pb:'+r.id+'\')">Check recapture</button>':'')+'<button class="act blue" onclick="openPbRecordForm(\''+r.id+'\',this)">Edit</button>'+
+      '<div class="pb-record-actions"><button class="act blue" onclick="openPbRecordForm(\''+r.id+'\',this)">Edit record</button>'+
       '<button class="act" onclick="deletePbRecord(\''+r.id+'\')">Delete</button></div></div>').join('')+'</div>';
   }
   html+='<p class="prov">PBs update themselves from this browser\u2019s log and PB records — biggest per person, per species. Nothing is seeded or shared.</p>';
   return html;
 }
 window.setPbFilter=k=>{state.pbFilter=k;render();};
+window.addPbTilePhoto=async(id,input)=>{const r=state.pbRecords.find(x=>x.id===id);if(!r)return;
+  const photos=photosOf(r).slice();try{for(const f of [...(input.files||[])]){if(photos.length>=10)break;photos.push(await downscaleCatchPhoto(f));}
+  r.photos=photos;r.photo=photos[0]||null;saveAll();render();}catch(e){alert('Could not read that photo — try another.');}};
 let editingPbRecord=null;
 let pendingPbPhotos=undefined;
 function pbPhotoBoxHTML(photos){return photoBoxHTML(photos,'pb');}
