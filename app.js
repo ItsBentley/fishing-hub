@@ -129,6 +129,7 @@ const SPECIES={
   id:'Glassy reflective eye, two separated dorsal fins, dog-like front teeth.',
   lookalikes:'Perch (stripes, red fins), pike (duck-bill snout).'}
 };
+const GUIDE_SPECIES=[{"name": "Carp", "img": "carp", "latin": "Cyprinus carpio", "waters": "Ponds, lakes, canals, rivers", "idFeatures": "Deep body, big overlapping scales (or mirror/leather variants with few or none), a long dorsal fin, and two pairs of barbules at the corners of the mouth. An F1 carp (crucian × common hybrid) is the exception to check: a smaller mouth with no barbules or only tiny ones, a deeper bronze-gold body, and scales larger than a crucian's — log it as F1 carp, its own type.", "bestBaits": ["Boilies", "Sweetcorn", "Bread crust", "Pellets", "Tiger nuts"], "bestMethods": ["Bolt rig / hair rig", "Method feeder", "Surface fishing with bread", "Bomb and pellet"], "tactics": "The stillwater specialist's fish. On ponds and lakes, start with the margins — under your feet, by reeds and pads — and the downwind bank where food collects; method feeder or a hair-rigged bait over a little feed does most of the work, and on warm still days they'll take bread or mixers off the surface. On canals: patrol at dawn and look for fish cruising the far shelf or basking by moored boats — a freelined piece of bread crust dropped ahead of a moving fish is canal carping at its best. Handle big fish low over an unhooking mat and support the full body weight.", "peakMonths": [5, 6, 7, 8, 9]}, {"name": "Tench", "img": "tench", "latin": "Tinca tinca", "waters": "Ponds, lakes, gravel pits, canals", "idFeatures": "Thick olive-green body with tiny scales and a heavy slime coat, rounded fins, and a distinctive red-orange eye. Males have a much larger, curved pelvic fin with a thickened ray.", "bestBaits": ["Worms", "Sweetcorn", "Bread", "Maggots and casters", "Small pellets"], "bestMethods": ["Float fishing the margins", "Lift method", "Feeder over groundbait"], "tactics": "A fish of dawn in early summer, and a classic pond and lake species. Rake or feed a marginal swim by lily pads and reeds, then float-fish worm or corn over it at first light — strings of tiny bubbles ('fizzing') betray tench rooting in the silt. By mid-morning the swim usually goes quiet until evening. On canals: look for tench in the quieter pounds, wide basins and off-line marinas, fished the same marginal way.", "peakMonths": [5, 6, 7, 8]}, {"name": "Bream", "img": "bream", "latin": "Abramis brama", "waters": "Lakes, ponds, reservoirs, slow rivers, canals", "idFeatures": "Deep, flat, slab-sided body. Young fish (skimmers) are silver; bigger bream turn dark bronze-gold with grey-black fins. Slimy to handle — keep a damp towel for the net, not the fish. A skimmer is simply a young bream under roughly 1–2lb.", "bestBaits": ["Worms", "Sweetcorn", "Maggots", "Bread", "Small pellets"], "bestMethods": ["Groundbait feeder", "Method feeder", "Bomb and pellet", "Pole over groundbait"], "tactics": "Bream travel in shoals and feed over beds of groundbait, so the first hour on a lake or pond is about building the swim — feeder or pole over a groundbait bed in open water. Once one bream rolls over your bait, expect the shoal: recast quietly and keep the feed going in. On canals: fish the far shelf where the boat channel flattens out.", "peakMonths": [4, 5, 6, 7, 8, 9]}, {"name": "Roach", "img": "roach", "latin": "Rutilus rutilus", "waters": "Ponds, lakes, rivers, canals", "idFeatures": "Bright silver flanks, red-orange fins and a red iris in the eye. The dorsal fin starts directly above the pelvic fins — that alignment separates roach from rudd, whose dorsal sits further back.", "bestBaits": ["Maggots", "Bread punch", "Hemp and tares", "Casters", "Sweetcorn"], "bestMethods": ["Pole fishing", "Waggler float", "Bomb with maggots"], "tactics": "The bread-and-butter stillwater fish. On ponds and lakes, feed little and often — a pinch of groundbait or a few maggots every cast — and fish fine on the waggler or pole: a size 18–20 hook and light line, with most bites coming on the drop. In winter they shoal in the deepest, most sheltered water. On canals: the same little-and-often approach works; roach gather in the deepest stretches and marinas, and bread punch comes into its own.", "peakMonths": [6, 7, 8, 9, 2, 3]}, {"name": "Perch", "img": "perch", "latin": "Perca fluviatilis", "waters": "Ponds, lakes, rivers, canals — everywhere", "idFeatures": "Olive-green flanks with 5–7 dark vertical bars, a spiny first dorsal fin, and unmistakable red-orange pelvic, anal and tail fins. The bigger the perch, the deeper the hump behind the head.", "bestBaits": ["Worms", "Maggots", "Prawns", "Small lures"], "bestMethods": ["Float-fished worm", "Dropshot", "Jigging small soft lures", "Bomb with maggots"], "tactics": "On ponds and lakes, look for perch around lily pads, reed stems, jetties, sunken trees and any shade or structure — they sit tight to cover and ambush from it. Float-fish a lobworm over a bed of chopped worm and casters, which is deadly in autumn and winter, or work a dropshot slowly along those features. On canals: the same feature-fishing works tight to moored boats, lock gates and pilings.", "peakMonths": [9, 10, 11, 2, 3]}, {"name": "Chub", "img": "chub", "latin": "Squalius cephalus", "waters": "Rivers, some lakes, ponds and canals", "idFeatures": "Chunky cylindrical body, big blunt head with thick white lips, and large scales each edged in black like a net pattern. The anal and pelvic fins are orange-red.", "bestBaits": ["Bread crust and flake", "Cheesepaste", "Luncheon meat", "Worms"], "bestMethods": ["Freelined bread", "Link-legered meat", "Float-fished breadflake"], "tactics": "Best known as a river fish, but chub are stocked in some lakes and ponds too, where they haunt overhanging trees, reed lines and shady margins and will take bread off the surface on warm days — fish tight to that cover and keep low, because a chub that sees you won't feed. On rivers and canals: the same opportunist lives in the snags, by bridge pilings and rafts of debris, and in winter floods cheesepaste in the slacks behind cover is a classic big-chub tactic.", "peakMonths": [6, 7, 8, 12, 1, 2]}, {"name": "Pike", "img": "pike", "latin": "Esox lucius", "waters": "Lakes, ponds, reservoirs, rivers, canals", "idFeatures": "Long torpedo body, flattened duck-bill snout full of sharp teeth, and pale bean-shaped spots over an olive-green back. Eyes sit high on the head for striking upwards.", "bestBaits": ["Deadbaits (roach, smelt, mackerel tail)", "Large soft shads", "Spinnerbaits"], "bestMethods": ["Ledgered deadbait", "Lure casting", "Sink-and-draw deadbait"], "tactics": "Secondary on most stillwaters — worth a go in the colder months. Always use a wire trace and an unhooking mat, and carry long forceps. On lakes and ponds, work lures along reed lines, drop-offs and the edges of weedbeds where pike lie in ambush; in winter, a static deadbait in the deepest water works when lures fail. On canals: cast lures along the far shelf and beside moored boats. Handle with a wet hand under the chin — never hang a pike by its eye sockets.", "peakMonths": [10, 11, 12, 1, 2]}, {"name": "Zander", "img": "zander", "latin": "Sander lucioperca", "waters": "Reservoirs, large lakes, rivers, canals (Midlands network)", "idFeatures": "A perch-pike cross in looks: elongated body, two dorsal fins (the first spiny and spotty), glassy opaque eyes that shine at night, and small vampire-like fangs at the front of the jaw.", "bestBaits": ["Small deadbaits (roach, gudgeon)", "Soft shads and jigs", "Worms (for schoolies)"], "bestMethods": ["Jigging soft lures", "Dropshot", "Ledgered deadbait"], "tactics": "A secondary, mostly larger-water species. On big lakes and reservoirs, zander hunt deep, open water and the edges of drop-offs, feeding hardest at dusk and after dark. Work a jig slowly along the bottom, expect plucks rather than slams, and use a wire trace where pike share the water. On canals: the Midlands network is famous for them — fish the deep boat channel the same way, especially into dark.", "peakMonths": [9, 10, 11, 12, 1, 2, 3]}, {"name": "Barbel", "img": "barbel", "latin": "Barbus barbus", "waters": "Rivers (Trent, Severn, Wye, Thames and others)", "idFeatures": "Torpedo-shaped bronze body built for fast water, a downturned mouth with four fleshy barbules, and a big fleshy-lipped underslung jaw. A running-water fish at heart — a few stillwaters stock them, but there are no barbel in canals.", "bestBaits": ["Luncheon meat", "Pellets", "Boilies", "Worms"], "bestMethods": ["Ledgering with a feeder", "Rolling meat through a swim"], "tactics": "The one fish here that isn't really a stillwater species: barbel belong to rivers, though a handful of commercial lakes stock them, where they feed over gravel and respond to pellets and meat fished on the feeder. On rivers, fish the gravel runs and the crease where fast water meets a slack. Feed via a big feeder, rest the swim, and expect savage bites — hold the rod or use a baitrunner. Rest every barbel well in the net before release; they fight to exhaustion.", "peakMonths": [7, 8, 9, 10, 2, 3]}];
 const SPECIES_KEYS=Object.keys(SPECIES);
 const VERDICTS=[[95,'Exceptional','EXCEPTIONAL'],[85,'Great day','GREAT DAY'],[65,'Good day','GOOD DAY'],[45,'Fair — a real chance','FAIR — A REAL CHANCE'],[25,'Hard going — go fine, go patient','HARD GOING — GO FINE, GO PATIENT'],[0,'Better to wait for a better day','BETTER TO WAIT FOR A BETTER DAY']];
 const verdictFor=s=>VERDICTS.find(v=>s>=v[0]);
@@ -166,7 +167,7 @@ let state={
   weightReference:store.get('weightReference',{type:'',sizeIn:null}),
   weather:null, weatherAt:null, weatherErr:null, weatherRefreshing:false, weatherRefreshErr:null, compareRows:null, compareKey:null, compareLoading:false,
   clubOrigin:null, clubRadius:store.get('clubRadius',25),
-  speciesDetail:null, expandedSession:null, anglerFilter:'everyone', pbFilter:'all',
+  speciesDetail:null, speciesSearch:'', expandedSession:null, anglerFilter:'everyone', pbFilter:'all',
   compareA:null, compareB:null, comparePhotoA:0, comparePhotoB:0, compareMarkers:[], compareNote:'', compareFlipA:false, compareFlipB:false,
   foundNearby:null, foundStatus:'idle', foundError:null, foundFor:null, foundAttempt:1
 };
@@ -1334,36 +1335,45 @@ window.saveWeighToLog=()=>{
     if($('#cLb')){$('#cLb').value=lb;$('#cOz').value=oz;}},50);
 };
 
-/* ---------- Species ---------- */
+/* ---------- Species (hub Species Guide parity) ---------- */
 function speciesScores(){
   const d=state.weather?dayData(state.dayOffset):null;
   const out={}; SPECIES_KEYS.forEach(k=>out[k]=d?scoreDay(d,k).score:null); return out;
 }
+window.toggleSpeciesGuide=name=>{state.speciesDetail=state.speciesDetail===name?null:name;render();};
+window.speciesSearchInput=v=>{state.speciesSearch=v;render();const el=document.getElementById('speciesSearch');if(el){el.focus();el.setSelectionRange(el.value.length,el.value.length);}};
 function renderSpecies(){
-  if(state.speciesDetail)return renderSpeciesDetail(state.speciesDetail);
-  const scores=speciesScores();
-  const dayLabel=state.dayOffset===0?'Today '+dayDate(0).getDate():fmtDate(dayDate(state.dayOffset));
-  return secHead('Species',dayLabel)+
-  '<div class="speciesgrid">'+SPECIES_KEYS.map(k=>{const sp=SPECIES[k];
-    return '<div class="spcard" onclick="state.speciesDetail=\''+k+'\';render()"><img src='+SPECIES_IMG[sp.img]+' alt="'+sp.name+'">'+
-    '<div class="row"><b>'+sp.name+'</b><span class="sc" style="color:'+(scores[k]!=null?bandColour(scores[k]):'var(--dim)')+'">'+(scores[k]??'—')+'</span></div></div>';}).join('')+'</div>'+
-  '<p class="prov">Scores for '+esc(dayLabel.toLowerCase())+' at '+(venue()?esc(venue().name):'your venue')+'. Tap a fish for full detail.</p>';
-}
-function renderSpeciesDetail(k){
-  const sp=SPECIES[k], scores=speciesScores(), d=state.weather?dayData(state.dayOffset):null;
-  const mine=state.catches.filter(c=>c.species.toLowerCase().includes(sp.name.toLowerCase())||(k==='Carp'&&/carp/i.test(c.species)));
-  const pb=mine.filter(c=>c.weightLb).sort((a,b)=>b.weightLb-a.weightLb)[0];
-  const card=(t,body)=>'<div class="card">'+kicker(t)+'<p>'+esc(body)+'</p></div>';
-  return kicker('Species detail · '+sp.name)+
-  '<figure><img src='+SPECIES_IMG[sp.img]+' alt="'+sp.name+'" style="height:clamp(200px,32vw,340px)"></figure>'+
-  '<div style="display:flex;align-items:center;gap:18px;flex-wrap:wrap"><div class="big">'+sp.name.toUpperCase()+' <span style="color:'+(scores[k]!=null?bandColour(scores[k]):'var(--dim)')+'">'+(scores[k]??'—')+'</span></div>'+
-  '<button class="act" onclick="targetSpecies(\''+k+'\')">Target '+sp.name.toLowerCase()+'</button></div>'+
-  card('Best water','Plateau '+sp.plateau[0]+'–'+sp.plateau[1]+'°C'+(d?' · today est. '+d.water.toFixed(1)+'°C '+(d.waterTrend<=-0.5?'falling':d.waterTrend>=0.5?'rising':'steady'):'')+
-    ' · Logged by you: '+mine.length+(pb?' · PB '+lbOz(pb.weightLb):''))+
-  card('Best conditions',sp.conditions)+card('Where to fish',sp.where)+card('Depth',sp.depth)+
-  card('Baits & methods',sp.baits)+card('Behaviour',sp.behaviour)+card('Season',sp.season)+
-  card('ID points',sp.id)+card('Lookalikes',sp.lookalikes)+
-  '<button class="act blue" onclick="state.speciesDetail=null;render()">← All species</button>';
+  const q=(state.speciesSearch||'').trim().toLowerCase();
+  const list=GUIDE_SPECIES.filter(sp=>!q||sp.name.toLowerCase().includes(q));
+  const now=new Date(), month=now.getMonth()+1;
+  const monthName=now.toLocaleString('en-GB',{month:'long'});
+  const months=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+  const chips=(arr,cls)=>'<div class="sg-chips">'+arr.map((b,i)=>'<span class="sg-chip '+(cls||(i===0?'hot':''))+'">'+esc(b)+'</span>').join('')+'</div>';
+  const card=sp=>{
+    const open=state.speciesDetail===sp.name;
+    const peak=sp.peakMonths.includes(month);
+    const baits=open?sp.bestBaits:sp.bestBaits.slice(0,3);
+    let h='<article class="sg-card'+(open?' open':'')+'">'+
+    '<button class="sg-photo" onclick="toggleSpeciesGuide(\''+sp.name+'\')" aria-label="Toggle '+sp.name+' guide"><span class="sg-frame"><img src='+SPECIES_IMG[sp.img]+' alt="'+sp.name+'" loading="lazy"></span></button>'+
+    '<div class="sg-body"><div class="sg-title"><div class="sg-names"><h3>'+sp.name+'</h3><p class="sg-latin">'+esc(sp.latin)+'</p></div>'+
+    (peak?'<span class="sg-peak">Peak in '+monthName+'</span>':'')+
+    '<span class="sg-chev" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></span></div>'+
+    '<p class="sg-waters">'+esc(sp.waters)+'</p><p class="sg-id">'+esc(sp.idFeatures)+'</p>'+
+    '<div class="sg-factlabel">Best baits</div>'+chips(baits)+(!open&&sp.bestBaits.length>3?'<div class="sg-chips sg-more"><span class="sg-chip">+'+(sp.bestBaits.length-3)+' more</span></div>':'');
+    if(open){
+      h+='<div class="sg-open"><div><div class="sg-factlabel">Best methods</div>'+chips(sp.bestMethods,'cool')+'</div>'+
+      '<div><div class="sg-factlabel hot">Tactics</div><p class="sg-tactics">'+esc(sp.tactics)+'</p></div>'+
+      '<div><div class="sg-factlabel">Peak months</div><div class="sg-chips">'+months.map((m,i)=>{
+        const mm=i+1, isPeak=sp.peakMonths.includes(mm);
+        return '<span class="sg-chip mono '+(isPeak&&mm===month?'hot':isPeak?'cool':'dim')+'">'+m+'</span>';}).join('')+'</div></div>'+
+      '<button class="sg-cta" onclick="targetSpecies(\''+sp.name+'\')">Get today\'s plan for '+sp.name+'</button></div>';
+    }
+    h+='<button class="sg-footer" onclick="toggleSpeciesGuide(\''+sp.name+'\')">'+(open?'Hide the guide':'Full guide →')+'</button></div></article>';
+    return h;
+  };
+  return secHead('Species Guide','Pond and lake tactics first — tap a fish for the full guide')+
+  '<input id="speciesSearch" class="sg-search" type="search" placeholder="Search species…" value="'+esc(state.speciesSearch||'')+'" oninput="speciesSearchInput(this.value)" aria-label="Search species">'+
+  (list.length?'<div class="speciesgrid">'+list.map(card).join('')+'</div>':'<p class="sg-empty">No species match that search.</p>');
 }
 window.targetSpecies=k=>{state.species=k;state.speciesDetail=null;state.section='today';saveAll();render();window.scrollTo(0,0);};
 
