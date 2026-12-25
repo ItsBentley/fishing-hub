@@ -92,12 +92,10 @@ h1.headline .last{color:var(--orange)}
 /* ticker */
 .ticker{overflow:hidden;border:1px solid rgba(120,180,240,.22);border-radius:999px;background:rgba(11,34,57,.55);padding:12px 6px;margin:20px 0;
 mask-image:linear-gradient(90deg,transparent,#000 6%,#000 94%,transparent);-webkit-mask-image:linear-gradient(90deg,transparent,#000 6%,#000 94%,transparent)}
-.ticker .track{display:flex;width:max-content;animation:tick 38s linear infinite}
-.ticker:hover .track{animation-play-state:paused}
+.ticker .track{display:flex;width:max-content;animation:tick 38s linear infinite;will-change:transform}
 .ticker .set{display:flex;gap:30px;padding-right:30px;white-space:nowrap;font-family:'Barlow Condensed';font-weight:600;font-size:17px;letter-spacing:.12em;text-transform:uppercase;color:var(--text);align-items:center}
 .ticker .r{color:var(--orange)}.ticker .g{color:var(--blue);font-size:13px}
-@keyframes tick{to{transform:translateX(-50%)}}
-@media(prefers-reduced-motion:reduce){.ticker .track{animation:none}}
+@keyframes tick{from{transform:translate3d(0,0,0)}to{transform:translate3d(-50%,0,0)}}
 /* cards */
 .card{background:linear-gradient(155deg,#0e2a47,#0b2239 60%);border:1px solid rgba(120,180,240,.22);border-radius:26px;padding:20px;box-shadow:0 16px 40px rgba(0,0,0,.30);margin:14px 0;position:relative}
 .card.err{border-color:rgba(255,138,51,.55)}
