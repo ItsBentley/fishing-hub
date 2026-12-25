@@ -132,17 +132,16 @@ const SPECIES={
 const SPECIES_KEYS=Object.keys(SPECIES);
 const VERDICTS=[[95,'Exceptional','EXCEPTIONAL'],[85,'Great day','GREAT DAY'],[65,'Good day','GOOD DAY'],[45,'Fair — a real chance','FAIR — A REAL CHANCE'],[25,'Hard going — go fine, go patient','HARD GOING — GO FINE, GO PATIENT'],[0,'Better to wait for a better day','BETTER TO WAIT FOR A BETTER DAY']];
 const verdictFor=s=>VERDICTS.find(v=>s>=v[0]);
-/* Score bands, two-tone blue + orange: muted neutral, then blues, then
-   orange. Great 85–94 is the lighter orange #ff8a33 (dark text on a filled
-   band); Exceptional 95+ is the deeper #f96d00 (white text). Aaron is blue,
-   Arthur is orange; everything else is neutral. */
+/* Score bands Option B (grey / blue / teal / orange): grey under 25,
+   washed blue-grey 25-44, blue 45-64, teal 65-84, lighter orange 85-94,
+   deeper orange 95+. Aaron is blue, Arthur is orange. */
 const SCORE_BANDS=[
-  {min:95,range:'95+',label:'Exceptional',hex:'#f96d00',text:'#fff'},
-  {min:85,range:'85–94',label:'Great day',hex:'#ff8a33',text:'#241100'},
-  {min:65,range:'65–84',label:'Good day',hex:'#6fc0ff',text:'#06263f'},
-  {min:45,range:'45–64',label:'Fair',hex:'#3d9bff',text:'#fff'},
-  {min:25,range:'25–44',label:'Hard going',hex:'#4a7fb5',text:'#fff'},
-  {min:0,range:'Under 25',label:'Better to wait',hex:'#64798d',text:'#fff'}];
+  {min:95,range:'95+',label:'Exceptional',hex:'#FF6B12',text:'#fff'},
+  {min:85,range:'85–94',label:'Great day',hex:'#FFB25E',text:'#241100'},
+  {min:65,range:'65–84',label:'Good day',hex:'#1ED3B2',text:'#04263f'},
+  {min:45,range:'45–64',label:'Fair',hex:'#2F9BFF',text:'#fff'},
+  {min:25,range:'25–44',label:'Hard going',hex:'#5F7E9E',text:'#fff'},
+  {min:0,range:'Under 25',label:'Better to wait',hex:'#6E7683',text:'#fff'}];
 const bandFor=s=>SCORE_BANDS.find(b=>s>=b.min)||SCORE_BANDS[SCORE_BANDS.length-1];
 const bandColour=s=>bandFor(s).hex;
 const bandHex=s=>bandFor(s).hex;
@@ -158,6 +157,8 @@ let state={
   spot:store.get('spot',null), /* current unsaved spot (postcode/town, map pin, current location) */
   catches:store.get('catches',[]),
   pbRecords:store.get('pbRecords',[]),
+  recaptureChecks:store.get('recaptureChecks',[]),
+  recaptureFlags:store.get('recaptureFlags',[]),
   slings:store.get('slings',[]),
   favourites:store.get('favourites',[]),
   remembered:store.get('remembered',{venue:[],method:[],bait:[]}),
@@ -166,13 +167,14 @@ let state={
   weather:null, weatherAt:null, weatherErr:null, weatherRefreshing:false, weatherRefreshErr:null, compareRows:null, compareKey:null, compareLoading:false,
   clubOrigin:null, clubRadius:store.get('clubRadius',25),
   speciesDetail:null, expandedSession:null, anglerFilter:'everyone', pbFilter:'all',
+  compareA:null, compareB:null, comparePhotoA:0, comparePhotoB:0, compareMarkers:[], compareNote:'', compareFlipA:false, compareFlipB:false,
   foundNearby:null, foundStatus:'idle', foundError:null, foundFor:null, foundAttempt:1
 };
 if(!SPECIES[state.species])state.species='general';
 const venue=()=>state.venues.find(v=>v.id===state.venueId)||
   (state.venueId==='__spot'&&state.spot?{id:'__spot',name:state.spot.name||'Current spot',lat:+state.spot.lat,lon:+state.spot.lon}:null);
 function saveAll(){store.set('species',state.species);store.set('venues',state.venues);store.set('venueId',state.venueId);store.set('spot',state.spot);
-  const catchesSaved=store.set('catches',state.catches)&&store.set('pbRecords',state.pbRecords);store.set('slings',state.slings);store.set('remembered',state.remembered);
+  const catchesSaved=store.set('catches',state.catches)&&store.set('pbRecords',state.pbRecords)&&store.set('recaptureChecks',state.recaptureChecks)&&store.set('recaptureFlags',state.recaptureFlags);store.set('slings',state.slings);store.set('remembered',state.remembered);
   store.set('checklist',state.checklist);store.set('favourites',state.favourites);store.set('weightReference',state.weightReference);
   try{localStorage.removeItem('bankside.clubs');}catch(e){}
   try{localStorage.removeItem('bankside.clubOrigin');}catch(e){}store.set('clubRadius',state.clubRadius);return catchesSaved;}
@@ -1337,12 +1339,13 @@ function renderGuide(){
   card('Finding waters','Clubs searches live OpenStreetMap waters (unverified) anywhere you look — search by postcode or town and pick a radius; distances recompute from where you search. Nothing is hard-stored: star a water, or a saved venue, to keep it in Favourites at the top of Clubs. Check access and permission before going.')+
   card('Estimated weights','If you enter a weight, that exact weight counts towards personal bests. If you leave it blank, you can add an estimated range instead — shown as a pill on the fish photo and never counted as a PB. The session card totals them by midpoint next to the species pills (exact total when every fish was weighed). Set your net-ring or mat size once in Log so photo estimates have a known-size reference; without a reference, leave the estimate blank.')+
   card('Anglers & PBs','Log fish for Aaron or Arthur. Everyone / Aaron / Arthur columns at the top of Log filter the stats, sessions and water chart; each session tile splits into an Aaron half and an Arthur half with their own counts and totals, and its Recap button opens the head-to-head for that session — counts, species split, biggest fish, estimated totals, predicted score vs what actually happened, conditions and best photo, with a Share recap button that makes a PNG image of it. The PBs page updates itself from weighed fish and PB-only records you add there (exact weight lb/oz or length cm, with a photo) — biggest per person per species, weight and length separately, estimates never count. F1 carp is its own log type (small mouth, no or tiny barbules, deeper bronze-gold body), scored and pictured as carp.')+
+  card('Compare — same fish again?','Compare in the menu puts two fish photos side by side. Pick both fish yourself, tap each photo to drop matching numbered markers on the same mark, then call it Yes, Not sure or No. There are no automatic suggestions — mirror and ghost markings are the strongest evidence, and common, F1 and bream are only ever possible matches, never certain. A No is never suggested again; a Yes links the captures into a known-fish history.')+
   card('Your data','Venues, favourites, catches, slings and checklist are stored in this browser only — nothing is uploaded. Export a backup from Log to move to another phone or keep a copy. Clearing browser data wipes it.')+
   card('Fish care','Wet hands and mat, support the fish horizontally, keep it low over the mat, unhook quickly and return it promptly. Rest barbel and pike in the net before release.')+
   card('Honest science','Weights are evidence-graded priors, not a fitted catch model. Pressure and solunar effects are weak. The water-temperature estimate is the main uncertainty. Weather: Open-Meteo (free, no API key), modelled — not direct Met Office, and no severe-weather warnings.')+
   '<div class="card">'+kicker('Colour key')+
   '<p><span class="swatch" style="background:var(--blue)"></span> Blue — Aaron, and the score up to a good day<br>'+
-  '<span class="swatch" style="background:var(--orange)"></span> Orange — Arthur, best window and headline accents; a great or exceptional score turns orange<br>'+
+  '<span class="swatch" style="background:var(--orange)"></span> Orange — Arthur, best window and headline accents; 85–94 lighter orange, 95+ deeper orange<br>'+
   '<span class="swatch" style="background:var(--neutral)"></span> Neutrals — everything else</p>'+
   '<div class="band-strip" role="img" aria-label="Score bands: under 25 better to wait, 25 to 44 hard going, 45 to 64 fair, 65 to 84 good day, 85 to 94 great day, 95 plus exceptional">'+
   [...SCORE_BANDS].reverse().map(b=>'<span class="band-seg" style="background:'+b.hex+';color:'+b.text+'"><b>'+b.range+'</b>'+b.label+'</span>').join('')+
@@ -1761,7 +1764,7 @@ window.openRecap=(key,anchor)=>{
     '<p class="sub" id="recapStatus" role="status"></p>';
   openSheetHTML(html,anchor,'recap');
 };
-/* Draw the recap as a shareable PNG (1080×1440). Blue for Aaron, orange
+/* Draw the recap as a shareable PNG (1080×1560). Blue for Aaron, orange
    for Arthur, neutrals elsewhere; best photo across the top. */
 async function drawRecapPNG(sess,d,photoSrc){
   try{await Promise.race([document.fonts.ready,new Promise(r=>setTimeout(r,800))]);}catch(e){}
@@ -1776,7 +1779,7 @@ async function drawRecapPNG(sess,d,photoSrc){
       im.src=photoSrc;
     });
   }
-  const W=1080,H=1440,cv=document.createElement('canvas');
+  const W=1080,H=1560,cv=document.createElement('canvas');
   cv.width=W;cv.height=H;
   const x=cv.getContext('2d');
   const BLUE='#3d9bff',ORANGE='#ff8a33',DIM='#9db8d2',WHITE='#ffffff';
@@ -1833,51 +1836,51 @@ async function drawRecapPNG(sess,d,photoSrc){
   }
   y+=photoH+28;
   // head-to-head columns
-  const colW=(CW-24)/2,colH=424;
+  const colW=(CW-24)/2,colH=460;
   [[d.aaron,BLUE,M],[d.arthur,ORANGE,M+colW+24]].forEach(([r,colour,cx])=>{
     rr(cx,y,colW,colH,24);x.fillStyle='rgba(7,26,46,.82)';x.fill();
     x.strokeStyle='rgba(120,180,240,.28)';x.lineWidth=2;x.stroke();
     x.fillStyle=colour;x.fillRect(cx+24,y,colW-48,8);
     let cy=y+72;
     x.font='italic 800 54px "Barlow Condensed", sans-serif';x.fillStyle=colour;
-    x.fillText(r.name.toUpperCase(),cx+28,cy);cy+=118;
+    x.fillText(r.name.toUpperCase(),cx+28,cy);cy+=104;
     x.fillStyle=WHITE;x.font='italic 800 128px "Barlow Condensed", sans-serif';
     x.fillText(String(r.count),cx+28,cy);
     const countW=x.measureText(String(r.count)).width;
     x.font='700 40px Barlow, sans-serif';x.fillStyle=DIM;
-    x.fillText('fish',cx+44+countW,cy);cy+=56;
+    x.fillText('fish',cx+44+countW,cy);cy+=64;
     x.font='600 34px Barlow, sans-serif';
     const lines=r.species.slice(0,4).map(([sp,n])=>n+'× '+sp);
     if(r.species.length>4)lines.push('+'+(r.species.length-4)+' more species');
     if(!lines.length)lines.push('No fish');
     lines.forEach(line=>{x.fillStyle='#d9e9f7';x.fillText(fit(line,colW-56),cx+28,cy);cy+=44;});
-    cy=y+colH-104;
+    cy=y+colH-118;
     x.font='700 26px Barlow, sans-serif';x.fillStyle=DIM;x.fillText('BIGGEST',cx+28,cy);cy+=42;
     x.font='700 34px Barlow, sans-serif';x.fillStyle=WHITE;
-    x.fillText(fit(recapBiggestLabel(r),colW-56),cx+28,cy);cy+=46;
+    x.fillText(fit(recapBiggestLabel(r),colW-56),cx+28,cy);cy+=48;
     x.font='700 34px Barlow, sans-serif';x.fillStyle=colour;
     x.fillText(fit(r.totalLabel||'',colW-56),cx+28,cy);
   });
   y+=colH+28;
   // predicted vs actual
-  const vsH=158;
+  const vsH=176;
   rr(M,y,CW,vsH,24);x.fillStyle='rgba(7,26,46,.82)';x.fill();
   x.strokeStyle='rgba(120,180,240,.28)';x.lineWidth=2;x.stroke();
   const s=d.snapshot;
   x.font='700 26px Barlow, sans-serif';x.fillStyle=DIM;
-  x.fillText('PREDICTED',M+32,y+48);x.fillText('ACTUAL',M+CW-32-x.measureText('ACTUAL').width,y+48);
+  x.fillText('PREDICTED',M+36,y+52);x.fillText('ACTUAL',M+CW-36-x.measureText('ACTUAL').width,y+52);
   x.font='italic 800 76px "Barlow Condensed", sans-serif';
   x.fillStyle=s&&s.score!=null?bandHex(s.score):DIM;
-  x.fillText(s&&s.score!=null?String(Math.round(s.score)):'—',M+32,y+122);
+  x.fillText(s&&s.score!=null?String(Math.round(s.score)):'—',M+36,y+132);
   x.font='600 32px Barlow, sans-serif';x.fillStyle=DIM;
   const predLabel=s&&s.score!=null?
     verdictFor(s.score)[1].replace(/ —.*/,'').replace(' for a better day',''):'No score saved';
-  x.fillText(fit(predLabel,330),M+150,y+122);
+  x.fillText(fit(predLabel,300),M+168,y+132);
   x.font='italic 800 52px "Barlow Condensed", sans-serif';x.fillStyle=ORANGE;
-  x.fillText('VS',W/2-x.measureText('VS').width/2,y+104);
+  x.fillText('VS',W/2-x.measureText('VS').width/2,y+112);
   x.font='italic 800 76px "Barlow Condensed", sans-serif';x.fillStyle=WHITE;
   const actual=d.totalFish+' fish'+(d.pbCount?' + '+d.pbCount+' PB':'');
-  x.fillText(actual,M+CW-32-x.measureText(actual).width,y+122);
+  x.fillText(actual,M+CW-36-x.measureText(actual).width,y+132);
   y+=vsH+30;
   if(s){
     const num=(v,fix)=>v==null||isNaN(+v)?'—':(+v).toFixed(fix||0);
@@ -1994,6 +1997,7 @@ function renderLog(){
           ((c.method||c.bait)?'<p class="sub">'+[c.method,c.bait].filter(Boolean).map(esc).join(' · ')+'</p>':'')+
           (c.water?'<p class="sub">'+esc(c.water)+'</p>':'')+
           (c.notes?'<p class="sub">'+esc(c.notes)+'</p>':'')+
+          (photosOf(c).length?'<button class="act blue" onclick="event.stopPropagation();checkRecapture(\'catch:'+c.id+'\')">Check recapture</button>':'')+
           '<button class="act blue" onclick="event.stopPropagation();openCatchForm(\''+c.id+'\',this)">Edit</button>'+
           '<button class="act" onclick="event.stopPropagation();deleteCatch(\''+c.id+'\')">Delete</button>'+
           '</div></div>').join('')+'</div>';
@@ -2164,8 +2168,8 @@ window.saveCatch=()=>{
   pendingCatchPhotos=undefined;closeSheets();render();
 };
 window.exportData=()=>{
-  const blob=new Blob([JSON.stringify({app:'bankside-hub',version:6,exportedAt:new Date().toISOString(),
-    venues:state.venues,catches:state.catches,pbRecords:state.pbRecords,slings:state.slings,remembered:state.remembered,
+  const blob=new Blob([JSON.stringify({app:'bankside-hub',version:7,exportedAt:new Date().toISOString(),
+    venues:state.venues,catches:state.catches,pbRecords:state.pbRecords,recaptureChecks:state.recaptureChecks,recaptureFlags:state.recaptureFlags,slings:state.slings,remembered:state.remembered,
     checklist:state.checklist,favourites:state.favourites,species:state.species,weightReference:state.weightReference},null,2)],{type:'application/json'});
   const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='bankside-backup.json';a.click();
 };
@@ -2176,6 +2180,8 @@ window.importData=input=>{
     if(!confirm('Replace this browser\u2019s Bankside data with the backup?'))return;
     state.venues=j.venues||[];state.catches=(j.catches||[]).map(c=>({...c,angler:anglerOf(c),weightLb:c.weightLb>0?+c.weightLb:null,estimatedWeight:c.weightLb>0?null:cleanEstimate(c.estimatedWeight),photos:cleanPhotos(c),photo:cleanPhotos(c)[0]||null}));
     state.pbRecords=(Array.isArray(j.pbRecords)?j.pbRecords:[]).map(cleanPbRecord).filter(Boolean);
+    state.recaptureChecks=Array.isArray(j.recaptureChecks)?j.recaptureChecks:[];
+    state.recaptureFlags=Array.isArray(j.recaptureFlags)?j.recaptureFlags:[];
     state.weightReference=cleanWeightReference(j.weightReference);state.slings=j.slings||[];
     state.remembered=j.remembered||{venue:[],method:[],bait:[]};state.checklist=j.checklist||{};
     state.favourites=Array.isArray(j.favourites)?j.favourites:[];
@@ -2214,6 +2220,7 @@ function renderPBs(){
       '<div class="fishpad"><h4>'+esc(e.species)+' <span class="angler-tag '+e.angler.toLowerCase()+'">'+e.angler+'</span></h4>'+
       '<p class="sub">'+esc(metaLine(e)||(e.kind==='record'?'PB record':'No venue'))+'</p>'+
       ((e.method||e.bait)?'<p class="sub">'+[e.method,e.bait].filter(Boolean).map(esc).join(' · ')+'</p>':'')+
+      ((e.photos||photosOf(e)).length?'<button class="act blue" onclick="checkRecapture(\''+(e.kind==='record'?'pb:':'catch:')+e.id+'\')">Check recapture</button>':'')+
       '</div></div>').join('')+'</div>';
   }
   // Species rows: every logged or PB-record species, PB per person side by side.
@@ -2244,7 +2251,7 @@ function renderPBs(){
     html+=kicker('PB records')+'<div class="card pb-rows">'+records.map(r=>
       '<div class="pb-record-row"><div><b>'+esc(r.species)+'</b> <span class="angler-tag '+r.angler.toLowerCase()+'">'+r.angler+'</span>'+
       '<p class="sub">'+[r.weightLb?lbOz(r.weightLb):'',r.lengthCm?pbMeasureLabel({lengthCm:r.lengthCm}):'',r.venue,r.date?fmtDate(new Date(r.date+'T12:00:00')):''].filter(Boolean).map(esc).join(' · ')+(photosOf(r).length?' · '+photosOf(r).length+' photo'+(photosOf(r).length>1?'s':'')+' added':' · no photo yet')+'</p></div>'+
-      '<div class="pb-record-actions"><button class="act blue" onclick="openPbRecordForm(\''+r.id+'\',this)">Edit</button>'+
+      '<div class="pb-record-actions">'+(photosOf(r).length?'<button class="act blue" onclick="checkRecapture(\'pb:'+r.id+'\')">Check recapture</button>':'')+'<button class="act blue" onclick="openPbRecordForm(\''+r.id+'\',this)">Edit</button>'+
       '<button class="act" onclick="deletePbRecord(\''+r.id+'\')">Delete</button></div></div>').join('')+'</div>';
   }
   html+='<p class="prov">PBs update themselves from this browser\u2019s log and PB records — biggest per person, per species. Nothing is seeded or shared.</p>';
@@ -2319,8 +2326,190 @@ window.savePbRecord=()=>{
 window.deletePbRecord=id=>{if(!confirm('Delete this PB record?'))return;
   state.pbRecords=state.pbRecords.filter(r=>r.id!==id);saveAll();render();};
 
+
+/* ---------- Compare: recapture check (manual only, no suggestions) ----------
+   Pick any two photographed fish (catch or PB record) side by side, drop
+   matching numbered markers on the same mark, then Yes / Not sure / No.
+   Jarvis-flagged pairs (static snapshot / imported) show at the top with
+   their reason and markers. No automatic suggestions are generated. */
+function compareFish(){
+  const out=[];
+  state.catches.forEach(c=>{const ph=photosOf(c);if(ph.length)out.push({key:'catch:'+c.id,id:c.id,kind:'catch',
+    angler:anglerOf(c),species:c.species,venue:c.venue||'No venue',date:c.date||'',photos:ph,
+    weight:c.weightLb>0?lbOz(c.weightLb):(estimateLabel(c)||'not weighed')});});
+  state.pbRecords.forEach(r=>{const ph=photosOf(r);if(ph.length)out.push({key:'pb:'+r.id,id:r.id,kind:'pb',
+    angler:r.angler,species:r.species,venue:r.venue||'PB record',date:r.date||'',photos:ph,
+    weight:r.weightLb?lbOz(r.weightLb):(r.lengthCm?r.lengthCm+' cm':'PB')});});
+  return out.sort((a,b)=>(b.date||'').localeCompare(a.date||'')||a.species.localeCompare(b.species));
+}
+const compareByKey=k=>compareFish().find(f=>f.key===k)||null;
+const pairId=(a,b)=>[a,b].sort().join('|');
+function cleanMarkers(m){return (Array.isArray(m)?m:[]).filter(x=>x&&isFinite(x.ax)&&isFinite(x.ay)&&isFinite(x.bx)&&isFinite(x.by))
+  .map(x=>({ax:+x.ax,ay:+x.ay,bx:+x.bx,by:+x.by})).slice(0,12);}
+function compareCheckFor(a,b){return (state.recaptureChecks||[]).find(c=>pairId(c.a,c.b)===pairId(a,b))||null;}
+function compareFlagFor(a,b){return (state.recaptureFlags||[]).find(c=>pairId(c.a,c.b)===pairId(a,b))||null;}
+function loadComparePair(a,b,markers,note){
+  state.compareA=a;state.compareB=b;state.comparePhotoA=0;state.comparePhotoB=0;
+  state.compareFlipA=false;state.compareFlipB=false;
+  const chk=a&&b?compareCheckFor(a,b):null, flg=a&&b?compareFlagFor(a,b):null;
+  let m=markers;
+  if(!m&&chk)m=chk.markers;
+  if(!m&&flg){ // flag markers are stored against flag a/b order; flip if needed
+    m=cleanMarkers(flg.markers);
+    if(flg.a!==a)m=m.map(x=>({ax:x.bx,ay:x.by,bx:x.ax,by:x.ay}));
+  }
+  state.compareMarkers=cleanMarkers(m||[]);
+  state.compareNote=note!=null?note:(chk?chk.note||'':flg?flg.reason||'':'');
+}
+window.checkRecapture=key=>{
+  state.section='compare';
+  if(state.compareA&&state.compareA!==key&&!state.compareB)loadComparePair(state.compareA,key);
+  else if(state.compareA!==key)loadComparePair(key,state.compareB&&state.compareB!==key?state.compareB:null);
+  setDrawer(false);render();window.scrollTo(0,0);
+};
+window.openComparePair=(a,b)=>{loadComparePair(a,b);state.section='compare';render();window.scrollTo(0,0);};
+window.pickCompare=(side,key)=>{
+  if(side==='a')loadComparePair(key||null,state.compareB===key?null:state.compareB);
+  else loadComparePair(state.compareA===key?null:state.compareA,key||null);
+  render();
+};
+window.comparePhoto=(side,i)=>{if(side==='a')state.comparePhotoA=i;else state.comparePhotoB=i;render();};
+window.flipCompare=side=>{if(side==='a')state.compareFlipA=!state.compareFlipA;else state.compareFlipB=!state.compareFlipB;render();};
+window.tapCompare=(side,ev)=>{
+  const el=ev.currentTarget,r=el.getBoundingClientRect();
+  let x=(ev.clientX-r.left)/r.width,y=(ev.clientY-r.top)/r.height;
+  if(side==='a'&&state.compareFlipA)x=1-x;
+  if(side==='b'&&state.compareFlipB)x=1-x;
+  x=Math.min(1,Math.max(0,x));y=Math.min(1,Math.max(0,y));
+  const m=state.compareMarkers;
+  const last=m[m.length-1];
+  if(side==='a'){
+    if(last&&last.bx!=null&&last.ax==null)last.ax=x,last.ay=y;
+    else if(last&&last.ax!=null&&last.bx==null){last.ax=x;last.ay=y;}
+    else m.push({ax:x,ay:y,bx:null,by:null});
+  }else{
+    if(last&&last.ax!=null&&last.bx==null){last.bx=x;last.by=y;}
+    else if(last&&last.bx!=null&&last.ax==null){last.bx=x;last.by=y;}
+    else m.push({ax:null,ay:null,bx:x,by:y});
+  }
+  render();
+};
+window.undoCompareMarker=()=>{state.compareMarkers.pop();render();};
+window.clearCompareMarkers=()=>{state.compareMarkers=[];render();};
+window.saveCompareVerdict=verdict=>{
+  const a=state.compareA,b=state.compareB;if(!a||!b||a===b)return;
+  const noteEl=$('#compareNote');if(noteEl)state.compareNote=noteEl.value;
+  const markers=cleanMarkers(state.compareMarkers);
+  state.recaptureChecks=(state.recaptureChecks||[]).filter(c=>pairId(c.a,c.b)!==pairId(a,b));
+  state.recaptureChecks.push({a,b,verdict,markers,note:state.compareNote||'',updatedAt:new Date().toISOString()});
+  if(!saveAll())alert('Could not save — browser storage is full.');
+  render();
+};
+window.clearCompareVerdict=(a,b)=>{
+  state.recaptureChecks=(state.recaptureChecks||[]).filter(c=>pairId(c.a,c.b)!==pairId(a,b));
+  saveAll();render();
+};
+function compareLabel(f){return f.species+' · '+f.angler+(f.date?' · '+fmtDate(new Date(f.date+'T12:00:00')):'')+' · '+f.venue+' · '+f.weight;}
+function compareSideHTML(side,f,photoIdx,flip){
+  const fish=compareFish();
+  const opts='<option value="">Pick a fish…</option>'+fish.map(x=>
+    '<option value="'+esc(x.key)+'"'+(f&&x.key===f.key?' selected':'')+'>'+esc(compareLabel(x))+'</option>').join('');
+  let html='<div class="compare-side"><label>'+(side==='a'?'First fish':'Second fish')+'</label>'+
+    '<select onchange="pickCompare(\''+side+'\',this.value)">'+opts+'</select>';
+  if(!f){html+='<div class="compare-empty">Pick a photographed fish</div></div>';return html;}
+  const idx=Math.min(photoIdx,f.photos.length-1);
+  const markers=state.compareMarkers.map((m,i)=>{
+    const x=side==='a'?m.ax:m.bx,y=side==='a'?m.ay:m.by;
+    if(x==null||y==null)return '';
+    const left=flip?1-x:x;
+    return '<span class="compare-marker '+(side==='a'?'blue':'orange')+'" style="left:'+(left*100)+'%;top:'+(y*100)+'%">'+(i+1)+'</span>';
+  }).join('');
+  html+='<div class="compare-photo" onclick="tapCompare(\''+side+'\',event)" role="button" aria-label="Tap to drop a marker on '+esc(f.species)+'">'+
+    '<img src="'+esc(f.photos[idx])+'" alt="'+esc(f.species)+'"'+(flip?' style="transform:scaleX(-1)"':'')+'>'+markers+'</div>';
+  if(f.photos.length>1)html+='<div class="photo-dots compare-dots">'+f.photos.map((_,i)=>
+    '<button type="button" class="photo-dot'+(i===idx?' on':'')+'" aria-label="Photo '+(i+1)+'" onclick="comparePhoto(\''+side+'\','+i+')"></button>').join('')+'</div>';
+  html+='<p class="sub"><b>'+esc(f.species)+'</b> · '+esc(f.angler)+' · '+esc(f.weight)+'<br>'+
+    esc(f.venue)+(f.date?' · '+esc(fmtDate(new Date(f.date+'T12:00:00'))):'')+'</p>'+
+    '<button type="button" class="chip" onclick="flipCompare(\''+side+'\')">Flip photo</button></div>';
+  return html;
+}
+function renderCompare(){
+  const fish=compareFish();
+  let html=secHead('Compare','Same fish again?');
+  html+='<p class="sub">Pick two fish yourself and compare the markings. No automatic suggestions — mirror and ghost markings are strongest; common, F1 and bream are only ever a possible match.</p>';
+  const flags=(state.recaptureFlags||[]).filter(fl=>compareByKey(fl.a)&&compareByKey(fl.b));
+  if(flags.length){
+    html+=kicker('Flagged by Jarvis')+'<div class="card compare-flags">'+flags.map(fl=>{
+      const A=compareByKey(fl.a),B=compareByKey(fl.b),chk=compareCheckFor(fl.a,fl.b);
+      return '<div class="compare-flag"><div class="compare-flag-photos">'+
+        '<img src="'+esc(A.photos[0])+'" alt="'+esc(A.species)+'"><img src="'+esc(B.photos[0])+'" alt="'+esc(B.species)+'"></div>'+
+        '<div><b>'+esc(A.species)+'</b> '+esc(A.date?fmtDate(new Date(A.date+'T12:00:00')):'')+' · '+esc(A.angler)+
+        ' vs '+esc(B.date?fmtDate(new Date(B.date+'T12:00:00')):'')+' · '+esc(B.angler)+
+        '<p class="sub">'+esc(fl.reason||'Flagged for a closer look.')+'</p>'+
+        (chk?'<p class="sub">Verdict: <b>'+esc(chk.verdict==='yes'?'Yes — same fish':chk.verdict==='no'?'No — different fish':'Not sure')+'</b></p>':'')+
+        '<button type="button" class="act blue" onclick="openComparePair(\''+fl.a+'\',\''+fl.b+'\')">Open compare</button></div></div>';
+    }).join('')+'</div>';
+  }
+  if(!fish.length){
+    html+='<div class="card"><h3>No photographed fish yet</h3><p class="sub">Log a fish with a photo, or add a PB record photo, then compare it here.</p></div>';
+    return html;
+  }
+  const A=state.compareA?compareByKey(state.compareA):null;
+  const B=state.compareB?compareByKey(state.compareB):null;
+  html+='<div class="card compare-card2"><div class="compare-grid">'+
+    compareSideHTML('a',A,state.comparePhotoA,state.compareFlipA)+
+    compareSideHTML('b',B,state.comparePhotoB,state.compareFlipB)+'</div>';
+  if(A&&B){
+    const flg=compareFlagFor(A.key,B.key),chk=compareCheckFor(A.key,B.key);
+    if(flg)html+='<p class="compare-flag-note"><b>Flagged by Jarvis:</b> '+esc(flg.reason||'')+'</p>';
+    html+='<p class="sub">Tap a photo to drop marker '+(state.compareMarkers.length+1)+' on a mark, then tap the same mark on the other photo. Markers: '+state.compareMarkers.length+'</p>'+
+      '<div class="compare-actions"><button type="button" class="chip" onclick="undoCompareMarker()">Undo marker</button>'+
+      '<button type="button" class="chip" onclick="clearCompareMarkers()">Clear markers</button></div>'+
+      '<label>Note (optional)</label><textarea id="compareNote" rows="2" placeholder="Same dark patch behind the gill…">'+esc(state.compareNote||'')+'</textarea>'+
+      '<p class="compare-q">Same fish?</p><div class="compare-verdicts">'+
+      [['yes','Yes — same fish'],['unsure','Not sure'],['no','No — different fish']].map(([v,label])=>
+        '<button type="button" class="act '+(chk&&chk.verdict===v?'orange':'blue')+'" onclick="saveCompareVerdict(\''+v+'\')">'+label+'</button>').join('')+
+      '</div>'+(chk?'<p class="sub">Saved: <b>'+esc(chk.verdict)+'</b>. Tap another verdict to change it, or clear it below.</p>':'');
+  }else{
+    html+='<p class="sub">Pick both fish to drop markers and make the call.</p>';
+  }
+  html+='</div>';
+  const checks=(state.recaptureChecks||[]).filter(c=>compareByKey(c.a)&&compareByKey(c.b));
+  const unsure=checks.filter(c=>c.verdict==='unsure');
+  const decided=checks.filter(c=>c.verdict!=='unsure');
+  const checkRow=c=>{
+    const A2=compareByKey(c.a),B2=compareByKey(c.b);
+    return '<div class="compare-check"><div class="compare-flag-photos"><img src="'+esc(A2.photos[0])+'" alt=""><img src="'+esc(B2.photos[0])+'" alt=""></div>'+
+      '<div class="compare-check-body"><b>'+esc(A2.species)+'</b> — '+esc(compareLabel(A2))+'<br>vs '+esc(compareLabel(B2))+
+      (c.note?'<p class="sub">'+esc(c.note)+'</p>':'')+
+      '<p class="sub">'+(c.markers?c.markers.length:0)+' marker pair(s)</p></div>'+
+      '<div class="compare-check-actions"><span class="tagpill '+(c.verdict==='yes'?'sp-orange':'sp-blue')+'">'+
+      esc(c.verdict==='yes'?'Same fish':c.verdict==='no'?'Different fish':'Not sure')+'</span>'+
+      '<button type="button" class="chip" onclick="openComparePair(\''+c.a+'\',\''+c.b+'\')">Open</button>'+
+      '<button type="button" class="chip" onclick="clearCompareVerdict(\''+c.a+'\',\''+c.b+'\')">Clear</button></div></div>';
+  };
+  if(unsure.length)html+=kicker('Still to decide')+'<div class="card">'+unsure.map(checkRow).join('')+'</div>';
+  // Known fish: union-find over Yes verdicts
+  const yes=checks.filter(c=>c.verdict==='yes');
+  if(yes.length){
+    const parent={};const find=x=>parent[x]===x?x:(parent[x]=find(parent[x]));
+    yes.forEach(c=>{parent[c.a]=parent[c.a]||c.a;parent[c.b]=parent[c.b]||c.b;
+      const ra=find(c.a),rb=find(c.b);if(ra!==rb)parent[rb]=ra;});
+    const groups={};Object.keys(parent).forEach(k=>{const r=find(k);(groups[r]=groups[r]||[]).push(k);});
+    html+=kicker('Known fish')+Object.values(groups).filter(g=>g.length>1).map(g=>{
+      const members=g.map(compareByKey).filter(Boolean).sort((a,b)=>(a.date||'').localeCompare(b.date||''));
+      return '<div class="card"><h3>'+esc(members[0].species)+' — caught '+members.length+' times</h3>'+
+        '<div class="compare-history">'+members.map(f=>'<figure><img src="'+esc(f.photos[0])+'" alt="'+esc(f.species)+'">'+
+          '<figcaption>'+esc(f.date?fmtDate(new Date(f.date+'T12:00:00')):'PB record')+' · '+esc(f.angler)+' · '+esc(f.venue)+'</figcaption></figure>').join('')+
+        '</div></div>';
+    }).join('');
+  }
+  if(decided.length)html+=kicker('Decided')+'<div class="card">'+decided.map(checkRow).join('')+'</div>';
+  return html;
+}
+
 /* ---------- shell: drawer, sheets, top bar ---------- */
-const SECTIONS=[['today','Today'],['weigh','Weigh'],['species','Species'],['guide','Guide'],['clubs','Clubs'],['log','Log'],['pbs','PBs']];
+const SECTIONS=[['today','Today'],['weigh','Weigh'],['species','Species'],['guide','Guide'],['clubs','Clubs'],['log','Log'],['pbs','PBs'],['compare','Compare']];
 const refreshIcon='<svg class="refresh-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>';
 /* Hub position: in the hero, next to the date/venue pill — not the top bar. */
 function refreshPillHTML(){return '<button class="pill refresh-pill" id="refreshPill" type="button" onclick="refreshWeather()" aria-label="Refresh weather" title="Refresh weather"></button>';}
@@ -2357,7 +2546,7 @@ function renderTop(){
 function render(){
   renderTop();
   const main=$('#main');
-  main.innerHTML={today:renderToday,weigh:renderWeigh,species:renderSpecies,guide:renderGuide,clubs:renderClubs,log:renderLog,pbs:renderPBs}[state.section]();
+  main.innerHTML=({today:renderToday,weigh:renderWeigh,species:renderSpecies,guide:renderGuide,clubs:renderClubs,log:renderLog,pbs:renderPBs,compare:renderCompare}[state.section]||renderToday)();
   renderRefreshPill(); /* pill lives in the hero now, so fill it after main renders */
   $$('.navitem').forEach(n=>{const on=n.dataset.section===state.section;n.classList.toggle('on',on);const h=n.querySelector('.here');if(on&&!h)n.insertAdjacentHTML('beforeend','<span class="here">You are here</span>');if(!on&&h)h.remove();});
 }

@@ -19,11 +19,12 @@ estimated range can be shown as a pill on the fish photo instead; estimates
 never count as PBs. Set your net-ring or mat size once in Log as the photo
 reference.
 
-Sections: Today · Weigh (lb + oz) · Species · Guide · Clubs & waters · Log · PBs.
+Sections: Today · Weigh (lb + oz) · Species · Guide · Clubs & waters · Log · PBs · Compare.
 
 Log fish for Aaron (blue) or Arthur (orange) — the site is two-tone blue and
-orange with neutrals only, and a great (85–94) or exceptional (95+) score
-turns orange. Everyone / Aaron / Arthur columns filter the stats and
+orange with neutrals only. Score bands run grey (under 25), washed
+blue-grey (25–44), blue (45–64), teal (65–84), lighter orange (85–94)
+and deeper orange (95+). Everyone / Aaron / Arthur columns filter the stats and
 sessions, and each session splits into an Aaron half and an Arthur half.
 Every session has a **Recap** button: a head-to-head for that session with
 counts, species split, biggest fish, estimated totals, predicted score vs
@@ -40,3 +41,9 @@ your own browser; nothing is seeded or shared.
 Clubs & waters is a live nearby-waters search (OpenStreetMap, unverified)
 plus your own Favourites — star a water or a saved venue to keep it there.
 Nothing is hard-stored.
+
+Compare puts two photographed fish side by side: pick both yourself, drop
+matching numbered markers on the same mark, then call it Yes, Not sure or
+No. There are no automatic suggestions; verdicts and markers are stored in
+your browser and carried in the export/import backup, and a Yes links the
+captures into a known-fish history.
