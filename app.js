@@ -214,16 +214,60 @@ const pbMapFor=list=>{const m={};(list||[]).filter(c=>c.weightLb>0).forEach(c=>{
 function cleanPhotos(v){const out=[];const add=x=>{if(validCatchPhoto(x)&&!out.includes(x))out.push(x);};
   if(v&&Array.isArray(v.photos))v.photos.forEach(add); if(v)add(v.photo); return out.slice(0,10);}
 const photosOf=v=>cleanPhotos(v);
+/* Photo fit A: whole photo uncropped (contain) in a 4:3 frame, blurred
+   copy filling the sides; tap photo/expand for full-size lightbox.
+   Icons A: minimal white icons, soft shadow, no dark circles; dots 6px,
+   arrows 18px, expand 16px, invisible 48px tap areas. */
 function fishPhotoHTML(photos,species,pill){
   const list=(photos&&photos.length)?photos:null;
-  const imgs=list?list.map((ph,i)=>'<img class="carousel-img'+(i===0?' active':'')+'" src="'+esc(ph)+'" alt="'+esc(species)+' photo '+(i+1)+'">').join('')
-    :'<img class="carousel-img active" src='+SPECIES_IMG[catchImage(species)]+' alt="'+esc(species)+'">';
-  const dots=list&&list.length>1?'<span class="photo-dots">'+list.map((_,i)=>'<button type="button" class="photo-dot'+(i===0?' on':'')+'" aria-label="Photo '+(i+1)+' of '+list.length+'" onclick="event.stopPropagation();showPhoto(this,'+i+')"></button>').join('')+'</span>':'';
-  return '<figure class="fish-photo">'+imgs+(pill||'')+dots+'</figure>';
+  const srcs=list||['+SPECIES_IMG[catchImage(species)]+'];
+  const slides=srcs.map((ph,i)=>'<span class="photo-slide'+(i===0?' active':'')+'">'+
+    '<img class="photo-bg" src="'+esc(ph)+'" alt="" aria-hidden="true">'+
+    '<img class="carousel-img photo-main'+(i===0?' active':'')+'" src="'+esc(ph)+'" alt="'+esc(species)+(list?' photo '+(i+1)+' of '+list.length:'')+'"></span>').join('');
+  const multi=srcs.length>1;
+  const arrows=multi?
+    '<button type="button" class="photo-nav prev" aria-label="Previous photo" onclick="event.stopPropagation();stepPhoto(this,-1)"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>'+
+    '<button type="button" class="photo-nav next" aria-label="Next photo" onclick="event.stopPropagation();stepPhoto(this,1)"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>':'';
+  const dots=multi?'<span class="photo-dots">'+srcs.map((_,i)=>'<button type="button" class="photo-dot'+(i===0?' on':'')+'" aria-label="Photo '+(i+1)+' of '+srcs.length+'" onclick="event.stopPropagation();showPhoto(this,'+i+')"></button>').join('')+'</span>':'';
+  const expand='<button type="button" class="photo-expand" aria-label="Expand photo full size" onclick="event.stopPropagation();openPhotoLightbox(this)"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4H4v5M15 4h5v5M9 20H4v-5M15 20h5v-5"/></svg></button>';
+  return '<figure class="fish-photo" data-idx="0" onclick="event.stopPropagation();openPhotoLightbox(this)">'+slides+(pill||'')+arrows+expand+dots+'</figure>';
 }
 window.showPhoto=(btn,i)=>{const fig=btn.closest('.fish-photo');if(!fig)return;
+  const n=fig.querySelectorAll('.photo-slide').length;if(!n)return;
+  i=((i%n)+n)%n;fig.dataset.idx=i;
+  fig.querySelectorAll('.photo-slide').forEach((sl,j)=>sl.classList.toggle('active',j===i));
   fig.querySelectorAll('.carousel-img').forEach((im,j)=>im.classList.toggle('active',j===i));
   fig.querySelectorAll('.photo-dot').forEach((d,j)=>d.classList.toggle('on',j===i));};
+window.stepPhoto=(btn,dir)=>{const fig=btn.closest('.fish-photo');if(fig)showPhoto(btn,(+fig.dataset.idx||0)+dir);};
+window.openPhotoLightbox=el=>{
+  const fig=el.closest?el.closest('.fish-photo'):null;if(!fig)return;
+  const imgs=[...fig.querySelectorAll('.photo-main')];if(!imgs.length)return;
+  let idx=+fig.dataset.idx||0;
+  document.querySelector('.photo-lightbox')?.remove();
+  const box=document.createElement('div');box.className='photo-lightbox';box.setAttribute('role','dialog');box.setAttribute('aria-label','Full size photo');
+  const img=document.createElement('img');img.className='photo-lightbox-img';
+  const cap=document.createElement('div');cap.className='photo-lightbox-cap';
+  const mk=(cls,label,svg,fn)=>{const b=document.createElement('button');b.type='button';b.className=cls;b.setAttribute('aria-label',label);b.innerHTML=svg;b.onclick=e=>{e.stopPropagation();fn();};return b;};
+  const svgP='<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>';
+  const svgN='<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg>';
+  const svgX='<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>';
+  const dots=document.createElement('span');dots.className='photo-dots lightbox-dots';
+  const dotBtns=imgs.map((_,i)=>{const d=document.createElement('button');d.type='button';d.className='photo-dot';d.setAttribute('aria-label','Photo '+(i+1)+' of '+imgs.length);d.onclick=e=>{e.stopPropagation();go(i);};dots.appendChild(d);return d;});
+  const go=i=>{idx=((i%imgs.length)+imgs.length)%imgs.length;img.src=imgs[idx].src;img.alt=imgs[idx].alt;
+    cap.textContent=imgs.length>1?(idx+1)+' of '+imgs.length:'';dotBtns.forEach((d,j)=>d.classList.toggle('on',j===idx));};
+  const close=()=>{box.remove();document.removeEventListener('keydown',onKey);document.body.style.overflow='';};
+  const onKey=e=>{if(e.key==='Escape')close();else if(e.key==='ArrowRight')go(idx+1);else if(e.key==='ArrowLeft')go(idx-1);};
+  box.append(img,cap,mk('photo-lightbox-close','Close photo',svgX,close));
+  if(imgs.length>1)box.append(mk('photo-nav prev','Previous photo',svgP,()=>go(idx-1)),mk('photo-nav next','Next photo',svgN,()=>go(idx+1)),dots);
+  box.onclick=e=>{if(e.target===box)close();};
+  let tx=null;
+  box.addEventListener('touchstart',e=>{tx=e.changedTouches[0].clientX;},{passive:true});
+  box.addEventListener('touchend',e=>{if(tx==null)return;const dx=e.changedTouches[0].clientX-tx;tx=null;
+    if(Math.abs(dx)>40)go(idx+(dx<0?1:-1));},{passive:true});
+  document.body.appendChild(box);document.body.style.overflow='hidden';
+  document.addEventListener('keydown',onKey);go(idx);
+  box.querySelector('.photo-lightbox-close')?.focus();
+};
 const cleanPbRecord=v=>{
   if(!v||typeof v!=='object')return null;
   const species=String(v.species||'').trim().slice(0,80); if(!species)return null;

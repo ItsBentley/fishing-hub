@@ -539,7 +539,7 @@ h1.headline{font-size:clamp(42px,10vw,64px);text-wrap:balance}.hero-sub{font-siz
 .pb-filter{margin:6px 0 14px}
 .pb-wall{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px;margin-bottom:18px}
 .pb-card{background:rgba(7,26,46,.72);border:1px solid rgba(255,138,51,.35);border-radius:16px;overflow:hidden}
-.pb-card figure{margin:0}.pb-card figure img{height:190px;border-radius:0;box-shadow:none;width:100%;object-fit:cover}
+.pb-card figure{margin:0}
 .pb-card .fish-photo{position:relative}
 .pb-empty{text-align:left}.pb-empty svg{color:var(--orange)}
 .pb-rows{padding-top:6px;padding-bottom:6px}
@@ -560,12 +560,29 @@ h1.headline{font-size:clamp(42px,10vw,64px);text-wrap:balance}.hero-sub{font-siz
 .pb-record-actions{display:flex;gap:8px;flex:none}
 @media(max-width:560px){.pb-record-row{flex-direction:column}.pb-record-actions{flex-wrap:wrap}}
 
-/* multi-photo carousel: dots in corner */
-.fish-photo .carousel-img{display:none}
-.fish-photo .carousel-img.active{display:block}
-.photo-dots{position:absolute;right:10px;bottom:10px;z-index:3;display:flex;gap:6px;background:rgba(4,18,34,.55);padding:6px 8px;border-radius:999px}
-.photo-dot{width:10px;height:10px;border-radius:50%;border:0;padding:0;background:rgba(255,255,255,.45);cursor:pointer}
-.photo-dot.on{background:var(--orange)}
+/* Photo fit A + icons A: whole photo contain in 4:3 frame, blurred sides;
+   minimal white icons, soft shadow, no dark circles; dots 6px. */
+.fish-photo{position:relative;margin:0;aspect-ratio:4/3;overflow:hidden;background:#071a2e;cursor:zoom-in}
+.fish-photo .photo-slide{position:absolute;inset:0;display:none}
+.fish-photo .photo-slide.active{display:block}
+.fish-photo .photo-bg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;filter:blur(22px) saturate(1.15) brightness(.72);transform:scale(1.18);border-radius:0;box-shadow:none}
+.fish-photo .photo-main{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;border-radius:0;box-shadow:none}
+.fishcard .fish-photo{border-radius:20px}
+.pb-card .fish-photo{border-radius:0}
+.recap-photo .fish-photo{border-radius:16px}
+.photo-dots{position:absolute;right:8px;bottom:2px;z-index:3;display:flex;gap:2px;background:none;padding:0}
+.photo-dot{width:18px;height:18px;min-height:18px;border-radius:50%;border:0;padding:0;background:none;cursor:pointer;position:relative}
+.photo-dot::after{content:"";position:absolute;left:50%;top:50%;width:6px;height:6px;border-radius:50%;transform:translate(-50%,-50%);background:rgba(255,255,255,.5);box-shadow:0 1px 4px rgba(0,0,0,.65)}
+.photo-dot.on::after{background:#fff}
+.photo-nav,.photo-expand,.photo-lightbox-close{position:absolute;z-index:4;width:48px;height:48px;min-height:48px;border:0;background:none;color:#fff;display:grid;place-items:center;cursor:pointer;padding:0;filter:drop-shadow(0 1px 4px rgba(0,0,0,.75))}
+.photo-nav.prev{left:0;top:50%;transform:translateY(-50%)}
+.photo-nav.next{right:0;top:50%;transform:translateY(-50%)}
+.photo-expand{left:0;bottom:0}
+.photo-lightbox{position:fixed;inset:0;z-index:90;background:rgba(2,8,16,.96);display:grid;place-items:center}
+.photo-lightbox-img{max-width:100vw;max-height:100dvh;width:auto;height:auto;object-fit:contain;display:block}
+.photo-lightbox-close{right:4px;top:calc(env(safe-area-inset-top) + 4px)}
+.photo-lightbox-cap{position:absolute;left:0;right:0;bottom:calc(env(safe-area-inset-bottom) + 34px);text-align:center;color:rgba(255,255,255,.85);font-size:13px;font-weight:700;text-shadow:0 1px 4px rgba(0,0,0,.8);pointer-events:none}
+.photo-lightbox .photo-dots{right:50%;transform:translateX(50%);bottom:calc(env(safe-area-inset-bottom) + 8px)}
 .photo-thumbs{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}
 .photo-thumb{position:relative;margin:0;width:96px}
 .photo-thumb img{width:96px;height:96px;object-fit:cover;border-radius:12px;display:block}
@@ -605,7 +622,6 @@ h1.headline{font-size:clamp(42px,10vw,64px);text-wrap:balance}.hero-sub{font-siz
 .recap-vs-mid{font-family:'Barlow Condensed';font-style:italic;font-weight:800;font-size:24px;color:var(--orange);text-transform:uppercase}
 .recap-photo{margin:8px 0 14px}
 .recap-photo .fish-photo{margin:0}
-.recap-photo .fish-photo img{height:230px}
 
 .session-half.aaron .tagpill.total{border-color:var(--blue);color:var(--lake-bright);background:rgba(61,155,255,.12)}
 
