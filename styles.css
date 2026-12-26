@@ -1379,3 +1379,9 @@ button.act.orange{background:linear-gradient(120deg,#3ea6ff,#1663b8);color:#fff;
 .sg-legend li.active{background:rgba(47,155,255,.16);color:#fff}
 .sg-legend li span{flex:none;width:22px;height:22px;border-radius:50%;background:#2f9bff;color:#fff;font-weight:700;font-size:12.5px;display:flex;align-items:center;justify-content:center;margin-top:1px}
 .sg-legend li.active span{background:#ff6b12}
+
+/* Species Guide caught badges: Aaron blue / Arthur orange counts */
+.sg-caught{position:absolute;top:12px;left:12px;display:flex;gap:6px;z-index:2;pointer-events:none}
+.sg-caught span{padding:4px 10px;border-radius:999px;font-size:12px;font-weight:800;letter-spacing:.02em;color:#fff;box-shadow:0 2px 8px rgba(0,0,0,.35);backdrop-filter:blur(4px);white-space:nowrap}
+.sg-caught .aaron{background:rgba(11,111,194,.88)}
+.sg-caught .arthur{background:rgba(255,107,18,.92);color:#241100}
