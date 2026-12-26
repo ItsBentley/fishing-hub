@@ -1611,10 +1611,21 @@ let sgMarkerActive=null;
 window.sgMarkerTap=(ev,name,i)=>{ev.stopPropagation();const k=name+'|'+i;sgMarkerActive=sgMarkerActive===k?null:k;render();};
 window.sgMarkerHover=(name,i)=>{if(window.matchMedia&&matchMedia('(hover:hover) and (pointer:fine)').matches){sgMarkerActive=name+'|'+i;render();}};
 window.sgMarkersToggle=(ev,name)=>{ /* phone: tap picture toggles markers via open state; marker taps handled above */ };
-const sgCaughtCounts=name=>{const key=name==='Carp'?'common carp':name.toLowerCase();
-  const match=c=>{const sp=(c.species||'').toLowerCase();return sp===key||(key==='bream'&&sp==='skimmer');};
-  return{Aaron:state.catches.filter(c=>match(c)&&anglerOf(c)==='Aaron').length,
-         Arthur:state.catches.filter(c=>match(c)&&anglerOf(c)==='Arthur').length};};
+const sgCaught=name=>{const key=name==='Carp'?'common carp':name.toLowerCase();
+  const match=sp=>{sp=(sp||'').toLowerCase();return sp===key||(key==='bream'&&sp==='skimmer');};
+  const person=who=>({n:state.catches.filter(c=>match(c.species)&&anglerOf(c)===who).length,
+    pb:state.catches.some(c=>match(c.species)&&anglerOf(c)===who&&c.weightLb>0)||
+       (state.pbRecords||[]).some(r=>match(r.species)&&r.angler===who)});
+  return{Aaron:person('Aaron'),Arthur:person('Arthur')};};
+const sgCaughtPerson=(name,p,cls)=>!(p.n>0||p.pb)
+  ?'<span class="sg-caught-person muted"><span class="sg-caught-dot none"></span>'+name+' \u2014</span>'
+  :'<span class="sg-caught-person"><span class="sg-caught-dot '+cls+'"></span>'+name+
+   (p.n>0?' '+p.n+(p.pb?' <span class="sg-caught-star">\u2605</span>':'')
+         :' <span class="sg-caught-star">\u2605</span> PB')+'</span>';
+const sgCaughtRow=name=>{const c=sgCaught(name);
+  return '<span class="sg-caught-row" aria-label="Caught: Aaron '+c.Aaron.n+(c.Aaron.pb?', PB':'')+', Arthur '+c.Arthur.n+(c.Arthur.pb?', PB':'')+'">'+
+  sgCaughtPerson('Aaron',c.Aaron,'aaron')+'<span class="sg-caught-sep">\u00B7</span>'+
+  sgCaughtPerson('Arthur',c.Arthur,'arthur')+'</span>';};
 function renderSpecies(){
   const q=(state.speciesSearch||'').trim().toLowerCase();
   const list=GUIDE_SPECIES.filter(sp=>!q||sp.name.toLowerCase().includes(q)||(sp.latin||'').toLowerCase().includes(q));
@@ -1629,8 +1640,7 @@ function renderSpecies(){
     const marks=SG_MARKERS[sp.name]||[];
     let h='<article class="sg-card'+(open?' open':'')+'">'+
     '<div class="sg-photo-wrap"><button class="sg-photo" onclick="toggleSpeciesGuide(\''+sp.name+'\')" aria-label="Toggle '+sp.name+' guide"><span class="sg-frame"><img src='+SPECIES_IMG[sp.img]+' alt="'+sp.name+' side-on underwater" loading="lazy"></span>'+
-    '<span class="sg-caught"><span class="aaron">Aaron · '+sgCaughtCounts(sp.name).Aaron+'</span><span class="arthur">Arthur · '+sgCaughtCounts(sp.name).Arthur+'</span></span>'+
-    '<span class="sg-overlay"><span class="sg-names"><h3>'+sp.name+'</h3><span class="sg-latin">'+esc(sp.latin)+'</span></span>'+
+    '<span class="sg-overlay"><span class="sg-names"><h3>'+sp.name+'</h3><span class="sg-latin">'+esc(sp.latin)+'</span>'+sgCaughtRow(sp.name)+'</span>'+
     (peak?'<span class="sg-peak">Peak in '+monthName+'</span>':'')+'</span>'+
     '<span class="sg-chev" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></span></button>'+
     (open?marks.map((m,i)=>'<button type="button" class="sg-dot'+(sgMarkerActive===sp.name+'|'+i?' active':'')+'" style="left:'+m[0]+'%;top:'+m[1]+'%" aria-label="ID marker '+(i+1)+': '+esc(m[2])+'" onclick="sgMarkerTap(event,\''+sp.name+'\','+i+')" onmouseenter="sgMarkerHover(\''+sp.name+'\','+i+')" onfocus="sgMarkerHover(\''+sp.name+'\','+i+')">'+(i+1)+'</button>').join(''):'')+
