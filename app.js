@@ -601,13 +601,13 @@ function ticker(v,sp){
   return '<div class="ticker"><div class="track">'+set+set+'</div></div>';
 }
 const FACTOR_LABELS={water:'Water temperature',light:'Light / cloud',wind:'Wind',air:'Air & trend',rain:'Rain',season:'Season',pressure:'Pressure'};
-const FACTOR_COLOURS=['var(--orange)','var(--blue)','var(--neutral)'];
+const FACTOR_COLOURS=['linear-gradient(90deg,#1663b8,#3ea6ff)']; /* Flare A: one blue, no alternation */
 function factorBars(sc,d){
   const notes={water:d.water.toFixed(1)+'°C est',light:Math.round(d.cloudMean)+'% cloud',wind:Math.round(d.windMean)+' mph · gusting '+Math.round(d.gustMax),air:Math.round(d.tempMin)+'° → '+Math.round(d.tempMax)+'°',rain:d.rainMm+' mm · '+d.rainProb+'% chance',season:fmtDate(dayDate(state.dayOffset)).replace(/ \d{4}$/,''),pressure:d.pressure+' hPa'};
   return '<div class="score-bars">'+Object.keys(FACTOR_LABELS).map((k,i)=>{
     const pct=Math.round(sc.subs[k]*100);
     return '<div class="factor"><div class="flabel">'+FACTOR_LABELS[k]+'<small>'+esc(notes[k]||'')+'</small></div>'+
-    '<div class="track"><div class="fill" style="width:'+Math.max(3,pct)+'%;background:'+FACTOR_COLOURS[i%3]+'"></div></div>'+
+    '<div class="track"><div class="fill" style="width:'+Math.max(3,pct)+'%;background:'+FACTOR_COLOURS[0]+'"></div></div>'+
     '<div class="out">'+pct+'%</div></div>';
   }).join('')+'</div>';
 }
@@ -944,24 +944,86 @@ function planHTML(d,adv,sc){
     row+='<div><p class="fact-label">Why it works</p><p class="spot-why">'+esc(it.why)+'</p></div></article>';
     return row;
   }).join('')+'</div>';
-  html+='<button class="action-link" onclick="goSection(\'guide\')">The science behind this — How the score works →</button></div></section>';
+  html+='</div></section>';
   return html;
 }
 
 /* ---------- Today ---------- */
-function hourGraph(d){
-  const hs=d.hours.filter(h=>h.hour>=5&&h.hour<=21);
-  const temps=hs.map(h=>h.temp),tMin=Math.min(...temps),tMax=Math.max(...temps);
-  const bwS=+d.bestWindow.start.slice(0,2),bwE=+d.bestWindow.end.slice(0,2);
-  const lane=(title,fn)=>'<div class="lane"><h4>'+title+'</h4><div class="cols">'+hs.map(h=>{const best=h.hour>=bwS&&h.hour<bwE;return '<div class="col'+(best?' best':'')+'">'+fn(h)+'<div class="hr">'+String(h.hour).padStart(2,'0')+'</div></div>';}).join('')+'</div></div>';
-  const lanes='<div class="hour-lanes">'+
-    lane('Temperature °C',h=>'<div class="val">'+Math.round(h.temp)+'°</div><div class="barv" style="height:'+Math.max(4,(h.temp-tMin)/Math.max(1,tMax-tMin)*44)+'px"></div>')+
-    lane('Rain chance %',h=>'<div class="val">'+(h.prob??0)+'%</div><div class="barv" style="height:'+Math.max(2,(h.prob??0)/100*40)+'px;background:#6fc0ff"></div>')+
-    lane('Wind mph',h=>'<div class="val">'+Math.round(h.wind)+'</div><div class="barv" style="height:'+Math.max(2,h.wind/30*40)+'px;background:var(--dim)"></div>')+
-    lane('Gusts mph',h=>'<div class="val" style="color:var(--orange)">'+Math.round(h.gust)+'</div><div class="barv" style="height:'+Math.max(2,h.gust/50*40)+'px;background:var(--orange)"></div>')+
-    '<p class="hour-legend">Shaded columns = best window '+d.bestWindow.start+'–'+d.bestWindow.end+' · sunrise '+d.sunrise+' · sunset '+d.sunset+'</p></div>';
-  return '<div class="hour-graph"><p class="hour-legend">Temperature line · blue bars = rain chance % · arrows = wind · orange bars = gusts · dashed = sunrise/sunset</p>'+lanes+'</div>';
+/* Day in detail Option A "Full-width refined lanes" + NOW line.
+   Four flat lanes 05:00–21:00, one orange best-window frame over exactly
+   the two best hours, gold dotted sunrise/sunset, white NOW line with the
+   pill at the BOTTOM, today (Europe/London) only, 05:00–21:00 only. */
+function londonNow(){
+  try{
+    const parts={};
+    new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/London',year:'numeric',month:'2-digit',day:'2-digit',
+      hour:'2-digit',minute:'2-digit',hour12:false}).formatToParts(new Date())
+      .forEach(x=>{parts[x.type]=x.value;});
+    let hh=+parts.hour; if(hh===24)hh=0;
+    return{date:parts.year+'-'+parts.month+'-'+parts.day,hour:hh+ (+parts.minute)/60,
+      label:String(hh).padStart(2,'0')+':'+parts.minute};
+  }catch(e){const n=new Date();return{date:isoDay(n),hour:n.getHours()+n.getMinutes()/60,
+    label:String(n.getHours()).padStart(2,'0')+':'+String(n.getMinutes()).padStart(2,'0')};}
 }
+function nowLineState(){
+  const n=londonNow();
+  const show=state.dayOffset===0&&n.date===isoDay(dayDate(0))&&n.hour>=5&&n.hour<=21;
+  return{show,frac:(n.hour-5)/17,label:n.label};
+}
+function dayDetailHTML(d,v){
+  const hs=d.hours.filter(h=>h.hour>=5&&h.hour<=21);
+  const bwS=+d.bestWindow.start.slice(0,2);
+  const fracT=t=>{const a=String(t).split(':');return ((+a[0])+(+a[1]||0)/60-5)/17;};
+  const lanes=[
+    {name:'Temperature',unit:'°C',colour:'#ffc24b',summary:Math.round(d.tempMin)+'° → '+Math.round(d.tempMax)+'° through the day',
+     val:h=>Math.round(h.temp)+'°',frac:h=>clamp((h.temp??0)/14,0,1)},
+    {name:'Rain chance',unit:'%',colour:'#35a7ff',summary:'Peak '+(d.rainProb??0)+'% · '+d.rainMm+' mm in total',
+     val:h=>(h.prob??0)+'%',frac:h=>clamp((h.prob??0)/100,0,1)},
+    {name:'Wind',unit:'mph',colour:'#2dd4a8',summary:'Session average '+Math.round(d.windMean)+' mph from the '+compass(d.dir),
+     val:h=>String(Math.round(h.wind??0)),frac:h=>clamp((h.wind??0)/25,0,1)},
+    {name:'Gusts',unit:'mph',colour:'#b79cff',summary:'Gusting to '+Math.round(d.gustMax)+' mph at worst',
+     val:h=>String(Math.round(h.gust??0)),frac:h=>clamp((h.gust??0)/45,0,1)}];
+  const axis=cls=>'<div class="dd-axis '+cls+'" aria-hidden="true">'+hs.map(h=>
+    '<span class="'+(h.hour>=bwS&&h.hour<bwS+2?'best':'')+'">'+String(h.hour).padStart(2,'0')+'</span>').join('')+'</div>';
+  const now=nowLineState();
+  const chart='<div class="dd-chart">'+axis('top')+
+    '<div class="dd-plot"><div class="dd-overlay">'+
+    '<div class="dd-bestframe" style="left:'+((bwS-5)/17*100)+'%;width:'+(2/17*100)+'%"></div>'+
+    (fracT(d.sunrise)>=0&&fracT(d.sunrise)<=1?'<div class="dd-sun" style="left:'+(fracT(d.sunrise)*100)+'%"></div>':'')+
+    (fracT(d.sunset)>=0&&fracT(d.sunset)<=1?'<div class="dd-sun" style="left:'+(fracT(d.sunset)*100)+'%"></div>':'')+
+    (now.show?'<div class="dd-now" data-nowline style="left:'+(now.frac*100)+'%"><span class="dd-now-pill" data-nowpill>NOW '+now.label+'</span></div>':'')+
+    '</div>'+
+    lanes.map(l=>'<div class="dd-lane"><div class="dd-rail"><b style="color:'+l.colour+'">'+l.name+
+      ' <span>'+l.unit+'</span></b><small>'+esc(l.summary)+'</small></div>'+
+      '<div class="dd-bars">'+hs.map(h=>'<div class="dd-col"><span class="dd-val">'+l.val(h)+'</span>'+
+      '<i style="height:max(2px,'+(l.frac(h)*84)+'%);background:linear-gradient(180deg,'+l.colour+','+l.colour+'B3)"></i></div>').join('')+
+      '</div></div>').join('')+
+    '</div>'+axis('bottom')+'</div>';
+  return '<section class="card dd-a" aria-label="The day in detail">'+
+    '<div class="dd-head"><h3>The day in detail</h3><span class="dd-venue">'+esc(v?v.name:'')+' · '+
+    esc(fmtDate(dayDate(state.dayOffset)).replace(/ \d{4}$/,''))+'</span></div>'+
+    '<div class="dd-pills"><span class="dd-ghost">Temperature · rain · wind</span>'+
+    '<span class="dd-bwpill">Best window '+d.bestWindow.start+'–'+d.bestWindow.end+'</span></div>'+
+    chart+
+    '<p class="dd-foot"><span class="dd-foot-best">Best window '+d.bestWindow.start+'–'+d.bestWindow.end+'</span>'+
+    ' · sunrise '+d.sunrise+' · sunset '+d.sunset+
+    (now.show?' · <span data-nowfoot>white line = now '+now.label+'</span>':'')+'</p></section>';
+}
+/* NOW line refreshes every minute: move it in place; re-render only if it
+   needs to appear/disappear at the 05:00 / 21:00 edges. */
+function tickNowLine(){
+  if(state.section!=='today')return;
+  const el=document.querySelector('[data-nowline]'),now=nowLineState();
+  if(now.show&&el){
+    el.style.left=(now.frac*100)+'%';
+    const pill=el.querySelector('[data-nowpill]'); if(pill)pill.textContent='NOW '+now.label;
+    const foot=document.querySelector('[data-nowfoot]');
+    if(foot)foot.textContent='white line = now '+now.label;
+  }else if(now.show!==!!el&&state.weather&&venue()){
+    render();
+  }
+}
+setInterval(tickNowLine,60000);
 function secHead(title,sub){
   const t=title.replace(/(\S+)$/,'<span class="last">$1</span>');
   return '<div class="sec-head"><h2>'+t+'</h2>'+(sub?'<span class="sec-sub">'+esc(sub)+'</span>':'')+'</div>';
@@ -1173,15 +1235,43 @@ function renderToday(){
   const weekScores=[0,1,2,3,4,5,6].map(o=>{const dd=dayData(o);return dd?scoreDay(dd,state.species,o).score:null;});
   const bestDay=weekScores.indexOf(Math.max(...weekScores.filter(x=>x!=null)));
   let html='';
-  /* 1 hero answer, unboxed */
-  html+='<div class="hero"><div>'+
-    '<div class="eyebrow"><span class="sl">//</span> The answer · '+esc(sp.name)+'</div>'+
+  /* 1 Hero Option B: answer-first left, dial + best-window rail right,
+     Where/Method/Feed cue rows, facts strip, meta row. One consistent
+     verdict everywhere, from the actual score band. */
+  const wg=whereGuide(d,state.species,sc);
+  const verdShort=verd[1].replace(/ —.*/,'').replace(' for a better day','');
+  const answer=verdShort+' for '+sp.name.toLowerCase()+' at '+v.name+' — water est. '+
+    d.water.toFixed(1)+'°C '+trendWord+', best window '+d.bestWindow.start+'–'+d.bestWindow.end+
+    '. A low score means hard going, not impossible.';
+  const cue=(label,text)=>'<div class="cue-row"><span class="cue-label">'+label+'</span><span class="cue-text">'+esc(text)+'</span></div>';
+  const fact=(label,value)=>'<div class="hero-fact"><small>'+label+'</small><b>'+esc(value)+'</b></div>';
+  html+='<section class="card hero-b" aria-label="The answer"><div class="hero-b-grid"><div class="hero-b-main">'+
+    '<div class="eyebrow"><span class="sl">//</span> '+esc(sp.name)+' · '+esc(v.name)+' · '+
+    esc(fmtDate(dayDate(state.dayOffset)).replace(/ \d{4}$/,''))+'</div>'+
     '<h1 class="headline">'+headline+'</h1>'+
-    '<p class="hero-sub">Water est. '+d.water.toFixed(1)+'°C '+trendWord+' · best window '+d.bestWindow.start+' – '+d.bestWindow.end+'</p>'+
-    '<p class="hero-bet">A low score means hard going, not impossible.</p>'+
+    '<p class="hero-answer">'+esc(answer)+'</p>'+
     '<p class="hero-week">Best of the next 7 for '+esc(sp.name)+': '+(bestDay===0?'today':fmtDate(dayDate(bestDay)))+' ('+weekScores[bestDay]+')</p>'+
-    '<div class="hero-pills"><div class="datechip"><span class="dot"></span>'+fmtDate(dayDate(state.dayOffset))+' · '+esc(v.name)+'</div>'+refreshPillHTML()+'</div></div>'+
-    '<div class="dialwrap"><div class="dial">'+dialSVG(sc.score)+'<div class="centre"><div class="score">'+sc.score+'</div><div class="of">Score / 100</div><div class="verd" style="color:'+bandColour(sc.score)+'">'+esc(verd[1].replace(/ —.*/,'').replace(' for a better day',''))+'</div></div></div></div></div>';
+    '<div class="cue-rows">'+
+    cue('Where',wg.headline)+
+    cue('Method',adv.methods[0][0]+' — '+adv.methods[0][1])+
+    cue('Feed',adv.feedAmount+' — '+adv.feed)+
+    '</div>'+
+    '<div class="hero-facts">'+
+    fact('Water',d.water.toFixed(1)+'°C '+trendWord)+
+    fact('Light / cloud',Math.round(d.cloudMean)+'% cloud')+
+    fact('Wind',Math.round(d.windMean)+' mph · gusting '+Math.round(d.gustMax))+
+    fact('Air',Math.round(d.tempMin)+'° → '+Math.round(d.tempMax)+'°')+
+    fact('Rain',d.rainMm+' mm · '+d.rainProb+'%')+
+    '</div>'+
+    '<div class="hero-meta"><div class="datechip">'+fmtDate(dayDate(state.dayOffset))+' · '+esc(v.name)+'</div>'+
+    refreshPillHTML()+'<span class="hero-source">Weather by Open-Meteo — free, no API key</span></div>'+
+    '</div>'+
+    '<div class="hero-rail"><div class="dialwrap"><div class="dial">'+dialSVG(sc.score)+
+    '<div class="centre"><div class="score">'+sc.score+'</div><div class="of">Score / 100</div>'+
+    '<div class="verd" style="color:'+bandColour(sc.score)+'">'+esc(verdShort)+'</div></div></div></div>'+
+    '<div class="hero-best"><small>Best window</small><b>'+d.bestWindow.start+'–'+d.bestWindow.end+'</b>'+
+    '<span>'+esc(d.bestWindowNote)+'</span></div>'+
+    '</div></div></section>';
   /* 2 ticker */
   html+=ticker(v,sp);
   /* 2b day strip + hourly row, between ticker and tiles */
@@ -1239,9 +1329,8 @@ function renderToday(){
   html+=secHead('The detail','What built the score');
   html+='<div class="card">'+factorBars(sc,d)+
     '<p style="margin-top:14px">Gates ×'+sc.gates.toFixed(2)+' — temperature, spawning, oxygen and safety multiply the index, shown separately from the weights above. Each bar is how good that factor is today, not its weight.</p></div>';
-  html+='<div class="card">'+kicker('The day in detail')+
-    '<div class="chips"><span class="chip">Temperature · rain · wind</span><span class="chip on">Best window '+d.bestWindow.start+'–'+d.bestWindow.end+'</span></div>'+
-    hourGraph(d)+'</div>';
+  html+=dayDetailHTML(d,v);
+  html+='<button type="button" class="action-link score-how-btn" onclick="goSection(\'guide\');setGuideTab(\'score\')">How the score works →</button>';
   html+=venueCompareHTML(sp);
   /* 8 checklist, hidden by default like hub */
   html+='<div class="sec-head"><h2>Tackle <span class="last">checklist</span></h2><button class="ghost" onclick="toggleChecklist()">'+(state.showChecklist?'Hide checklist':'Show checklist')+'</button></div>';
@@ -1968,9 +2057,10 @@ function renderGuide(){gdState();const tab=state.guideTab;
   '<div class="gd-tabs" role="group" aria-label="Guide sections">'+tabBtn('methods','Methods &amp; rigs')+
   tabBtn('year','The Fishing Year')+tabBtn('score','How the score works')+'</div>'+body+
   '<div class="gd-twotone" aria-label="Colour scheme: two tone, blue with an orange accent"><div class="gd-twotone-copy">'+
-  '<h3>Two tone — blue + orange</h3><p>Blue does the structure: navigation, scores, charts and links. Orange means “look here” — best window, PBs, the main button and whatever you’ve picked. Everything else stays neutral.</p>'+
-  '<div class="gd-swatches" aria-hidden="true"><span><i style="background:#1b8cff"></i>Bankside blue · structure</span>'+
-  '<span><i style="background:#ff7a1a"></i>Orange · look here</span></div>'+
+  '<h3>Colours that mean something</h3><p>Blue is Aaron, the main structure and whatever you have picked. Orange is Arthur, PBs and the best window — plus the identical glowing brand edge along the top of every card. Score colours appear only on score pills, rings and the dial. Everything else is plain slate facts, the same style everywhere — colours never just alternate.</p>'+
+  '<div class="gd-swatches" aria-hidden="true"><span><i style="background:#2f9bff"></i>Blue · Aaron / main / picked</span>'+
+  '<span><i style="background:#ff8a2a"></i>Orange · Arthur / PB / best window / brand edge</span>'+
+  '<span><i style="background:#5f7e9e"></i>Slate · plain facts</span></div>'+
   '<div class="gd-bandstrip" aria-label="Score bands: under 25 better to wait, 25 to 44 hard going, 45 to 64 fair, 65 to 84 good, 85 to 94 great, 95 plus exceptional">'+
   bands.map(b=>'<span class="gd-bandcell"><span class="gd-bandrange" style="background:'+b[2]+';color:'+b[3]+'">'+b[0]+'</span>'+
   '<span class="gd-bandlabel">'+b[1]+'</span></span>').join('')+'</div></div></div>';
@@ -2238,7 +2328,8 @@ function snapshotFor(dateStr,venueName,species){
   const key=SPECIES[species]?species:'general';
   const d=dayData(off,key); if(!d)return null;
   const sc=scoreDay(d,key,0);
-  return{score:sc.score,water:d.water,trend:d.waterTrend,bestWindow:d.bestWindow.start+' – '+d.bestWindow.end,
+  const generalScore=key==='general'?sc.score:scoreDay(d,'general',0).score;
+  return{score:sc.score,general_score:generalScore,water:d.water,trend:d.waterTrend,bestWindow:d.bestWindow.start+' – '+d.bestWindow.end,
     airPeak:Math.round(d.tempMax),wind:Math.round(d.windMean),gust:Math.round(d.gustMax),dir:compass(d.dir),
     pressure:d.pressure,rainMm:d.rainMm,rainProb:d.rainProb,cloud:Math.round(d.cloudMean),
     sunrise:d.sunrise,sunset:d.sunset,provenance:'Modelled estimate · Open-Meteo'};
@@ -2272,6 +2363,37 @@ window.saveWeightReference=()=>{
    totals, predicted score vs what actually happened, conditions and the
    best photo — all worked out live from that session's catches in this
    browser. Share recap draws the same recap to a PNG image. */
+/* Session general score (Option C pill): real General score per session.
+   New catches capture general_score in their snapshot at log time; older
+   snapshots are backfilled from the known hub values by venue + date, and
+   any other snapshot without one falls back to its saved score. The
+   species score beside it is never touched. */
+const GENERAL_SCORE_BACKFILL={
+  'Stollies|2026-12-26':50,'Stollies|2026-12-24':42,'Primrose|2026-12-22':34,
+  'Primrose|2026-12-21':35,'Primrose|2026-12-19':39,'Stollies|2026-12-13':35,
+  'Primrose|2026-12-12':32,'Primrose|2026-12-05':48,'Primrose|2026-11-07':39,
+  'Stollies|2026-11-06':46,'Stollies|2026-11-01':55,'Primrose|2026-10-31':58};
+function backfillGeneralScores(){
+  let changed=false;
+  (state.catches||[]).forEach(c=>{
+    if(!c.snapshot||c.snapshot.general_score!=null)return;
+    const known=GENERAL_SCORE_BACKFILL[(c.venue||'')+'|'+c.date];
+    if(known!=null){c.snapshot.general_score=known;changed=true;}
+  });
+  if(changed)saveAll();
+}
+function sessionGeneralScore(fish){
+  for(const c of fish){
+    if(c.snapshot&&c.snapshot.general_score!=null)return c.snapshot.general_score;
+  }
+  const first=fish[0];
+  if(first){
+    const known=GENERAL_SCORE_BACKFILL[(first.venue||'')+'|'+first.date];
+    if(known!=null)return known;
+  }
+  const{s}=sessionSnapshot(fish);
+  return s&&s.score!=null?s.score:null;
+}
 function sessionSnapshot(fish){
   // Snapshot from the most-caught species that day (its score labels the
   // Score tile); the other conditions are the same day's either way.
@@ -2407,9 +2529,9 @@ async function drawRecapPNG(sess,d,photoSrc){
   const W=1080,H=1560,cv=document.createElement('canvas');
   cv.width=W;cv.height=H;
   const x=cv.getContext('2d');
-  const BLUE='#3d9bff',ORANGE='#ff8a33',DIM='#9db8d2',WHITE='#ffffff';
+  const BLUE='#3ea6ff',ORANGE='#ff8a2a',DIM='#9db4cf',WHITE='#ffffff';
   const grad=x.createLinearGradient(0,0,0,H);
-  grad.addColorStop(0,'#0b2239');grad.addColorStop(1,'#050f1c');
+  grad.addColorStop(0,'#0a1e3a');grad.addColorStop(1,'#050f1f');
   x.fillStyle=grad;x.fillRect(0,0,W,H);
   const glow=(cx,cy,r,colour)=>{const g=x.createRadialGradient(cx,cy,0,cx,cy,r);
     g.addColorStop(0,colour);g.addColorStop(1,'rgba(0,0,0,0)');x.fillStyle=g;x.fillRect(0,0,W,H);};
@@ -2465,7 +2587,7 @@ async function drawRecapPNG(sess,d,photoSrc){
   [[d.aaron,BLUE,M],[d.arthur,ORANGE,M+colW+24]].forEach(([r,colour,cx])=>{
     rr(cx,y,colW,colH,24);x.fillStyle='rgba(7,26,46,.82)';x.fill();
     x.strokeStyle='rgba(120,180,240,.28)';x.lineWidth=2;x.stroke();
-    x.fillStyle=colour;x.fillRect(cx+24,y,colW-48,8);
+    x.save();rr(cx,y,colW,colH,24);x.clip();const bg=x.createLinearGradient(cx,0,cx+colW,0);bg.addColorStop(0,'#FF6B12');bg.addColorStop(.5,'#FFB25E');bg.addColorStop(1,'#FF6B12');x.fillStyle=bg;x.fillRect(cx,y,colW,8);x.restore();
     let cy=y+72;
     x.font='italic 800 54px "Barlow Condensed", sans-serif';x.fillStyle=colour;
     x.fillText(r.name.toUpperCase(),cx+28,cy);cy+=104;
@@ -2588,44 +2710,82 @@ function renderLog(){
     html+=[...sessions.values()].filter(sess=>filt==='everyone'||sess.fish.some(c=>anglerOf(c)===filt)).map(sess=>{
       const open=state.expandedSession===sess.key;
       const{snapCatch,s}=sessionSnapshot(sess.fish);
-      let card='<div class="card catchcard sessioncard" id="sess-'+sess.key+'" role="button" tabindex="0" aria-expanded="'+open+'" onclick="toggleSession(\''+sess.key+'\')" onkeydown="if(event.key===\'Enter\'||event.key===\' \'){event.preventDefault();toggleSession(\''+sess.key+'\')}"><div class="pad">'+
-      '<div class="session-head"><h3>'+esc(sess.venue)+'</h3><span class="session-date">'+esc(fmtDate(new Date(sess.date+'T12:00:00')).replace(/ \d{4}$/,''))+'</span></div>'+
-      '<p class="sub session-count">'+sess.fish.length+' fish'+(sessionTotalLabel(sess.fish)?' · '+esc(sessionTotalLabel(sess.fish)):'')+'</p>'+
-      '<div class="session-halves">'+['Aaron','Arthur'].map(name=>{
-        const mine=sess.fish.filter(c=>anglerOf(c)===name);
-        const mc=new Map();mine.forEach(c=>mc.set(c.species,(mc.get(c.species)||0)+1));
-        return '<div class="session-half '+name.toLowerCase()+(filt!=='everyone'&&filt!==name?' dim':'')+'"><div class="half-head"><b>'+name+'</b><span>'+mine.length+' fish</span></div>'+
-        (mine.length?'<div class="pills session-pills">'+[...mc.entries()].map(([sp,n],i)=>'<span class="tagpill sp-'+(name==='Aaron'?'blue':'orange')+'">'+n+'× '+esc(sp)+'</span>').join('')+
-        (sessionTotalLabel(mine)?'<span class="tagpill total">'+esc(sessionTotalLabel(mine))+'</span>':'')+'</div>':'<p class="sub">No fish</p>')+'</div>';
-      }).join('')+'</div>'+
-      '<div class="recap-row"><button type="button" class="recap-btn" aria-label="Session recap, Aaron versus Arthur, '+esc(sess.venue)+'" onclick="event.stopPropagation();openRecap(\''+sess.key+'\',this)" onkeydown="event.stopPropagation()">Recap · Aaron vs Arthur</button></div>';
-      if(s){
-        const trend=s.trend<=-0.5?'falling':s.trend>=0.5?'rising':'steady';
-        const tile=(cls,label,value)=>'<div class="condtile '+cls+'"><small>'+label+'</small><div class="condval">'+value+'</div></div>';
-        card+='<div class="cond">Conditions that day</div><div class="condtiles">'+
-        tile('c-orange','Score','<b style="color:'+(s.score!=null?bandColour(s.score):'inherit')+'">'+num(s.score)+'</b> '+esc(scoreLabel(snapCatch.species)))+
-        tile('c-blue','Water temp','<b>'+num(s.water,1)+'°</b> '+trend)+
-        tile('c-neutral','Light / cloud','<b>'+num(s.cloud)+'%</b> cloud')+
-        tile('c-blue','Wind','<b>'+num(s.wind)+' mph</b>'+(s.dir?' '+esc(s.dir):'')+(s.gust!=null?' · gusts '+num(s.gust):''))+
-        tile('c-orange','Air temp','<b>'+num(s.airPeak)+'°</b> peak')+
-        tile('c-neutral','Rain','<b>'+num(s.rainMm,1)+'mm</b>'+(s.rainProb!=null?' · '+num(s.rainProb)+'%':''))+
-        '</div>';
+      const generalScore=sessionGeneralScore(sess.fish);
+      const scorePill=generalScore!=null?
+        '<span class="sess-score"><small>SCORE</small><b style="background:'+bandHex(generalScore)+
+        ';color:'+bandText(generalScore)+'">'+Math.round(generalScore)+'</b></span>':'';
+      const dateLabel=fmtDate(new Date(sess.date+'T12:00:00')).replace(/ \d{4}$/,'');
+      const aaronN=sess.fish.filter(c=>anglerOf(c)==='Aaron').length;
+      const arthurN=sess.fish.filter(c=>anglerOf(c)==='Arthur').length;
+      const totalLabel=sessionTotalLabel(sess.fish);
+      const trend=s?(s.trend<=-0.5?'falling':s.trend>=0.5?'rising':'steady'):'';
+      const fact=(label,value)=>'<div class="sess-fact"><small>'+label+'</small><b>'+value+'</b></div>';
+      const conditions=s?'<div class="sess-conditions">'+
+        fact('Score','<span style="color:'+(s.score!=null?bandColour(s.score):'inherit')+'">'+num(s.score)+'</span> '+esc(scoreLabel(snapCatch.species)))+
+        fact('Water',num(s.water,1)+'° '+trend)+
+        fact('Light / cloud',num(s.cloud)+'% cloud')+
+        fact('Wind',num(s.wind)+' mph'+(s.dir?' '+esc(s.dir):'')+(s.gust!=null?' · gusts '+num(s.gust):''))+
+        fact('Air',num(s.airPeak)+'° peak')+
+        fact('Rain',num(s.rainMm,1)+'mm'+(s.rainProb!=null?' · '+num(s.rainProb)+'%':''))+
+        '</div>':'<p class="sub">No conditions snapshot for this session.</p>';
+      const speciesCounts=new Map();
+      sess.fish.forEach(c=>speciesCounts.set(c.species,(speciesCounts.get(c.species)||0)+1));
+      const speciesPills='<div class="pills session-pills">'+[...speciesCounts.entries()]
+        .sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0]))
+        .map(([sp,n])=>'<span class="tagpill">'+n+'× '+esc(sp)+'</span>').join('')+'</div>';
+      let card='<div class="card catchcard sessioncard'+(open?' open':'')+'" id="sess-'+sess.key+'" role="button" tabindex="0" aria-expanded="'+open+'" onclick="toggleSession(\''+sess.key+'\')" onkeydown="if(event.key===\'Enter\'||event.key===\' \'){event.preventDefault();toggleSession(\''+sess.key+'\')}"><div class="pad">';
+      if(!open){
+        /* Collapsed tile Option C: venue left, SCORE pill top-right opposite,
+           fixed 41px header + fixed 23px date/fish and temp pill rows. */
+        card+='<div class="session-head"><h3>'+esc(sess.venue)+'</h3>'+scorePill+'</div>'+
+        '<div class="sess-row23"><span class="tagpill">'+esc(dateLabel)+'</span>'+
+        '<span class="tagpill">'+sess.fish.length+' fish</span>'+
+        (totalLabel?'<span class="tagpill total">'+esc(totalLabel)+'</span>':'')+'</div>'+
+        '<div class="sess-row23">'+
+        (s?'<span class="tagpill">Water '+num(s.water,1)+'° '+trend+'</span>'+
+           '<span class="tagpill">Air '+num(s.airPeak)+'°</span>':'<span class="tagpill">No conditions saved</span>')+
+        '</div>'+speciesPills+
+        '<div class="session-halves">'+['Aaron','Arthur'].map(name=>{
+          const mine=sess.fish.filter(c=>anglerOf(c)===name);
+          const mc=new Map();mine.forEach(c=>mc.set(c.species,(mc.get(c.species)||0)+1));
+          return '<div class="session-half '+name.toLowerCase()+(filt!=='everyone'&&filt!==name?' dim':'')+'"><div class="half-head"><b>'+name+'</b><span>'+mine.length+' fish</span></div>'+
+          (mine.length?'<div class="pills session-pills">'+[...mc.entries()].map(([sp,n])=>'<span class="tagpill sp-'+(name==='Aaron'?'blue':'orange')+'">'+n+'× '+esc(sp)+'</span>').join('')+
+          (sessionTotalLabel(mine)?'<span class="tagpill total">'+esc(sessionTotalLabel(mine))+'</span>':'')+'</div>':'<p class="sub">No fish</p>')+'</div>';
+        }).join('')+'</div>'+
+        '<div class="recap-row"><button type="button" class="recap-btn" aria-label="Session recap, Aaron versus Arthur, '+esc(sess.venue)+'" onclick="event.stopPropagation();openRecap(\''+sess.key+'\',this)" onkeydown="event.stopPropagation()">Recap · Aaron vs Arthur</button></div>';
       }else{
-        card+='<p class="sub">No conditions snapshot for this session.</p>';
-      }
-      if(open){
-        card+='<div class="session-fish">'+sess.fish.filter(c=>filt==='everyone'||anglerOf(c)===filt).map(c=>
-          '<div class="fishcard">'+fishPhotoHTML(photosOf(c),c.species,
-          (c.weightLb>0?'<span class="weight-pill exact'+(exactPbs[pbKey(c)]&&exactPbs[pbKey(c)].id===c.id?' pb':'')+'">'+esc(lbOz(c.weightLb))+(exactPbs[pbKey(c)]&&exactPbs[pbKey(c)].id===c.id?' · PB':'')+'</span>'
-            :estimateLabel(c)?'<span class="weight-pill estimate">'+esc(estimateLabel(c))+'</span>':''))+
-          '<div class="fishpad"><h4>'+esc(c.species)+' <span class="angler-tag '+anglerOf(c).toLowerCase()+'">'+anglerOf(c)+'</span></h4>'+
-          ((c.method||c.bait)?'<p class="sub">'+[c.method,c.bait].filter(Boolean).map(esc).join(' · ')+'</p>':'')+
-          (c.water?'<p class="sub">'+esc(c.water)+'</p>':'')+
-          (c.notes?'<p class="sub">'+esc(c.notes)+'</p>':'')+
-          (photosOf(c).length?'<button class="act blue" onclick="event.stopPropagation();checkRecapture(\'catch:'+c.id+'\')">Check recapture</button>':'')+
-          '<button class="act blue" onclick="event.stopPropagation();openCatchForm(\''+c.id+'\',this)">Edit</button>'+
-          '<button class="act" onclick="event.stopPropagation();deleteCatch(\''+c.id+'\')">Delete</button>'+
-          '</div></div>').join('')+'</div>';
+        /* Expanded session Option C: conditions first, then the fish table. */
+        card+='<div class="sess-open-head"><div class="sess-open-title"><h3>'+esc(sess.venue)+'</h3>'+
+        '<p class="sub">'+esc(dateLabel)+' · Aaron '+aaronN+' · Arthur '+arthurN+' · '+sess.fish.length+' fish'+
+        (totalLabel?' · '+esc(totalLabel):'')+'</p></div>'+
+        '<div class="sess-open-actions">'+scorePill+
+        '<button type="button" class="recap-btn" aria-label="Session recap, Aaron versus Arthur, '+esc(sess.venue)+'" onclick="event.stopPropagation();openRecap(\''+sess.key+'\',this)" onkeydown="event.stopPropagation()">Recap</button>'+
+        '<span class="sess-chev" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="m6 15 6-6 6 6"/></svg></span>'+
+        '</div></div>'+
+        conditions+speciesPills;
+        card+='<div class="sess-table">'+['Aaron','Arthur'].map(name=>{
+          const mine=sess.fish.filter(c=>anglerOf(c)===name&&(filt==='everyone'||filt===name));
+          if(!mine.length)return '';
+          return '<div class="sess-angler '+name.toLowerCase()+'"><div class="half-head"><b>'+name+'</b><span>'+mine.length+' fish'+
+          (sessionTotalLabel(mine)?' · '+esc(sessionTotalLabel(mine)):'')+'</span></div>'+
+          mine.map(c=>{
+            const isPb=exactPbs[pbKey(c)]&&exactPbs[pbKey(c)].id===c.id;
+            const weight=c.weightLb>0?lbOz(c.weightLb):(estimateLabel(c)||'Not weighed');
+            const thumb=photosOf(c).length?
+              '<span class="sess-thumb" onclick="event.stopPropagation()">'+fishPhotoHTML(photosOf(c),c.species,'')+'</span>':
+              '<span class="sess-thumb sess-thumb-empty"><img src='+SPECIES_IMG[catchImage(c.species)]+' alt=""></span>';
+            return '<div class="sess-fish-row'+(isPb?' pb':'')+'">'+thumb+
+            '<div class="sess-fish-main"><b>'+esc(c.species)+(isPb?' <span class="pb-badge">PB</span>':'')+'</b>'+
+            '<span>'+esc([c.method,c.bait].filter(Boolean).join(' · ')||'—')+'</span>'+
+            (c.notes?'<span class="sess-notes">'+esc(c.notes)+'</span>':'')+'</div>'+
+            '<div class="sess-fish-weight">'+esc(weight)+'</div>'+
+            '<div class="sess-fish-actions">'+
+            (photosOf(c).length?'<button class="ghost-pill" onclick="event.stopPropagation();checkRecapture(\'catch:'+c.id+'\')">Check recapture</button>':'')+
+            '<button class="ghost-pill" onclick="event.stopPropagation();openCatchForm(\''+c.id+'\',this)">Edit</button>'+
+            '<button class="ghost-pill" onclick="event.stopPropagation();deleteCatch(\''+c.id+'\')">Delete</button>'+
+            '</div></div>';
+          }).join('')+'</div>';
+        }).join('')+'</div>';
       }
       return card+'</div></div>';
     }).join('');
@@ -2645,16 +2805,16 @@ function renderLog(){
     const maxM=Math.max(...Object.values(byMonth));
     const bestMonth=Object.entries(byMonth).sort((a,b)=>b[1]-a[1]||b[0].localeCompare(a[0]))[0];
     const monthName=m=>new Date(m+'-15T12:00:00').toLocaleDateString('en-GB',{month:'short',year:'numeric'});
-    const spCols=['blue','orange','neutral'];
+    const spCols=['slate']; /* Flare A: identical slate tiles */
     html+='<div class="card statscard">'+
     '<div class="stats-head"><h3>Your stats &amp; personal bests</h3>'+
     '<button type="button" class="logfish-pill" aria-expanded="false" onclick="openCatchForm(null,this)">+ Log a fish</button></div>'+
-    '<div class="stats-hero"><div><div class="stats-kick orange">Catches logged</div>'+
+    '<div class="stats-hero"><div><div class="stats-kick blue">Catches logged</div>'+
     '<div class="stats-total">'+filtered.length+' <span>catches</span></div></div>'+
     '<div class="stats-best"><div class="stats-kick blue">Best month</div><b>'+esc(monthName(bestMonth[0]))+'</b>'+
     '<span>'+bestMonth[1]+' fish</span></div></div>'+
     '<div class="species-cards">'+Object.entries(bySpecies).sort((a,b)=>b[1]-a[1]).map(([sp,n],i)=>
-      '<div class="species-card sc-'+spCols[i%3]+'"><b>'+esc(sp)+'</b><div class="species-n">'+n+'</div>'+
+      '<div class="species-card sc-'+spCols[0]+'"><b>'+esc(sp)+'</b><div class="species-n">'+n+'</div>'+
       '<small>'+(bestVenue[sp].n<n?'best '+esc(bestVenue[sp].venue)+' · '+bestVenue[sp].n+' of '+n:esc(bestVenue[sp].venue))+(pbs[sp]?' · PB '+lbOz(pbs[sp].weightLb)+(filt==='everyone'?' ('+pbs[sp].angler+')':''):'')+'</small></div>').join('')+'</div>'+
     (Object.keys(pbs).length?'':'<p class="sub stats-note">Personal bests appear once you enter an exact weight or add a PB record — estimates never count.</p>')+
     '<div class="month-bars">'+Object.entries(byMonth).sort().map(([m,n])=>
@@ -2676,7 +2836,7 @@ function renderLog(){
       const dots=sessList.map(sess=>{
         const i=hist.findIndex(x=>isoDay(x.date)===sess.date); if(i<0)return'';
         const latest=sess===sessList[0];
-        return '<circle cx="'+X(i).toFixed(1)+'" cy="'+Y(hist[i].water).toFixed(1)+'" r="5" fill="'+(latest?'#ff8a33':'#3d9bff')+'" stroke="#050f1c" stroke-width="1.5"/>';
+        return '<circle cx="'+X(i).toFixed(1)+'" cy="'+Y(hist[i].water).toFixed(1)+'" r="5" fill="'+(latest?'#3ea6ff':'#5f7e9e')+'" stroke="#050f1c" stroke-width="1.5"/>';
       }).join('');
       chart='<svg class="water-chart" viewBox="0 0 320 84" role="img" aria-label="Water temperature, last 4 weeks">'+
         '<polyline points="'+pts+'" fill="none" stroke="#3d9bff" stroke-width="3" stroke-linejoin="round"/>'+dots+'</svg>'+
@@ -2812,6 +2972,7 @@ window.importData=input=>{
     state.favourites=Array.isArray(j.favourites)?j.favourites:[];
     if(j.clubs)migrateLegacyClubs(j.clubs); // old backups: seeded catalogue dropped, user-added kept as favourites
     state.venueId=state.venues[0]?state.venues[0].id:null;
+    backfillGeneralScores();
     if(!saveAll()){alert('Backup read, but this browser\u2019s storage is full — catch photos may not have saved.');}
     const v=venue();if(v)fetchWeather(v).then(render);render();
   }catch(e){alert('That file is not a Bankside backup.');}});
@@ -3169,7 +3330,7 @@ function renderTop(){
   $('#dayPill').innerHTML=(state.dayOffset===0?'Today '+d.getDate():d.toLocaleDateString('en-GB',{weekday:'short'})+' '+d.getDate())+'<svg class="chev" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>';
   $('#speciesPill').innerHTML=esc(SPECIES[state.species].name)+'<svg class="chev" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>';
   const v=venue();
-  $('#venuePill').innerHTML=(v?'<span class="dot"></span><span>'+esc(v.name)+'</span>':'<span>+ Add venue</span>')+'<svg class="chev" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>';
+  $('#venuePill').innerHTML=(v?'<span class="venue-name">'+esc(v.name)+'</span>':'<span class="venue-name">+ Add venue</span>')+'<svg class="chev" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>';
 }
 function render(){
   renderTop();
@@ -3231,7 +3392,7 @@ window.closeSheets=()=>{$('#sheet').classList.remove('open');sheetKind=null;shee
   $$('.pill,.logfish-pill').forEach(p=>{p.classList.remove('open');p.setAttribute('aria-expanded','false');});vp=null;};
 window.addEventListener('resize',positionSheet);
 window.addEventListener('scroll',()=>{if(sheetKind)positionSheet();},{passive:true,capture:true});
-window.setDrawer=open=>{$('#drawer').classList.toggle('open',open);const b=$('#burger');b.classList.toggle('open',open);b.setAttribute('aria-expanded',open);};
+window.setDrawer=open=>{$('#drawer').classList.toggle('open',open);document.body.classList.toggle('drawer-open',open);const b=$('#burger');b.classList.toggle('open',open);b.setAttribute('aria-expanded',open);};
 window.openSheet=(kind,anchor)=>{
   if(anchor&&sheetKind===kind&&sheetAnchor===anchor&&$('#sheet').classList.contains('open')){closeSheets();return;}
   if(kind==='day'){
@@ -3438,6 +3599,7 @@ document.addEventListener('DOMContentLoaded',async()=>{
       if(!wasOpen){e.currentTarget.classList.add('open');e.currentTarget.setAttribute('aria-expanded','true');}};};
   pillClick('#dayPill','day');pillClick('#speciesPill','species');pillClick('#venuePill','venue');
   $$('.navitem').forEach(n=>n.onclick=()=>goSection(n.dataset.section));
+  backfillGeneralScores();
   render();
   const v=venue(); if(v)await fetchWeather(v);
   render();
