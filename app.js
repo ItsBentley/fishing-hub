@@ -1244,9 +1244,9 @@ function renderToday(){
     d.water.toFixed(1)+'°C '+trendWord+', best window '+d.bestWindow.start+'–'+d.bestWindow.end+
     '. A low score means hard going, not impossible.';
   const cue=(label,text)=>'<div class="cue-row"><span class="cue-label">'+label+'</span><span class="cue-text">'+esc(text)+'</span></div>';
-  const fact=(label,value)=>'<div class="hero-fact"><small>'+label+'</small><b>'+esc(value)+'</b></div>';
+  const fact=(label,value,sub)=>'<div class="hero-fact"><small>'+label+'</small><b>'+esc(value)+'</b><span>'+esc(sub)+'</span></div>';
   html+='<section class="card hero-b" aria-label="The answer"><div class="hero-b-grid"><div class="hero-b-main">'+
-    '<div class="eyebrow"><span class="sl">//</span> '+esc(sp.name)+' · '+esc(v.name)+' · '+
+    '<div class="eyebrow"><span class="sl">//</span> The answer · '+esc(sp.name)+' · '+esc(v.name)+' · '+
     esc(fmtDate(dayDate(state.dayOffset)).replace(/ \d{4}$/,''))+'</div>'+
     '<h1 class="headline">'+headline+'</h1>'+
     '<p class="hero-answer">'+esc(answer)+'</p>'+
@@ -1257,19 +1257,18 @@ function renderToday(){
     cue('Feed',adv.feedAmount+' — '+adv.feed)+
     '</div>'+
     '<div class="hero-facts">'+
-    fact('Water',d.water.toFixed(1)+'°C '+trendWord)+
-    fact('Light / cloud',Math.round(d.cloudMean)+'% cloud')+
-    fact('Wind',Math.round(d.windMean)+' mph · gusting '+Math.round(d.gustMax))+
-    fact('Air',Math.round(d.tempMin)+'° → '+Math.round(d.tempMax)+'°')+
-    fact('Rain',d.rainMm+' mm · '+d.rainProb+'%')+
+    fact('Water temp',d.water.toFixed(1)+'°C','Estimated · '+trendWord)+
+    fact('Light / cloud',Math.round(d.cloudMean)+'%',d.cloudMean<=20?'Bright':d.cloudMean<=50?'Mixed light':d.cloudMean<=75?'Mostly cloudy':'Overcast')+
+    fact('Wind',Math.round(d.windMax||d.windMean)+' mph',compass(d.dir).charAt(0).toUpperCase()+compass(d.dir).slice(1)+' · gusting '+Math.round(d.gustMax))+
+    fact('Air temp',d.tempMax.toFixed(1)+'°C','Peak that day')+
+    fact('Rain',(+d.rainMm).toFixed(1)+'mm',d.rainProb+'% chance')+
     '</div>'+
-    '<div class="hero-meta"><div class="datechip">'+fmtDate(dayDate(state.dayOffset))+' · '+esc(v.name)+'</div>'+
-    refreshPillHTML()+'<span class="hero-source">Weather by Open-Meteo — free, no API key</span></div>'+
+    '<div class="hero-meta">'+refreshPillHTML()+'<span class="hero-source">Weather modelled by Open-Meteo for '+esc(v.name)+'</span></div>'+
     '</div>'+
     '<div class="hero-rail"><div class="dialwrap"><div class="dial">'+dialSVG(sc.score)+
     '<div class="centre"><div class="score">'+sc.score+'</div><div class="of">Score / 100</div>'+
     '<div class="verd" style="color:'+bandColour(sc.score)+'">'+esc(verdShort)+'</div></div></div></div>'+
-    '<div class="hero-best"><small>Best window</small><b>'+d.bestWindow.start+'–'+d.bestWindow.end+'</b>'+
+    '<div class="hero-best"><small><span class="sl">//</span> Best window</small><b>'+d.bestWindow.start+'–'+d.bestWindow.end+'</b>'+
     '<span>'+esc(d.bestWindowNote)+'</span></div>'+
     '</div></div></section>';
   /* 2 ticker */
@@ -1377,40 +1376,56 @@ window.addExample=(name,lat,lon)=>{const v={id:uid(),name,lat,lon};state.venues.
 window.selectVenue=id=>{state.venueId=id;saveAll();const v=venue();if(v)fetchWeather(v).then(render);closeSheets();render();};
 
 /* ---------- Weigh ---------- */
-let weigh={grossLb:'',grossOz:'',slingId:'',slingLb:'',slingOz:''};
+let weigh={grossLb:'',grossOz:'',slingId:'',slingLb:'',slingOz:'',species:'Common carp'};
 function renderWeigh(){
+  /* Hub parity: Fish weight title, 1-2-3 chips, one calculator card
+     (gross + sling select + result + species/Log this fish), then
+     Your slings & nets card. */
   const gross=(parseFloat(weigh.grossLb)||0)+(parseFloat(weigh.grossOz)||0)/16;
   const sling=state.slings.find(s=>s.id===weigh.slingId);
-  const slingW=sling?sling.weightLb:(parseFloat(weigh.slingLb)||0)+(parseFloat(weigh.slingOz)||0)/16;
+  const slingW=weigh.slingId==='none'?0:sling?sling.weightLb:(parseFloat(weigh.slingLb)||0)+(parseFloat(weigh.slingOz)||0)/16;
   const fish=gross-slingW;
-  return kicker('Weigh')+'<h1 class="headline">SLING OFF,<br><span class="last">FISH WEIGHT</span></h1>'+
-  '<div class="card">'+kicker('Gross weight (fish + sling)')+
-  '<div class="grid2"><div><label>lb</label><input inputmode="decimal" id="gLb" value="'+esc(weigh.grossLb)+'" oninput="weigh.grossLb=this.value;renderWeighResult()"></div>'+
-  '<div><label>oz</label><input inputmode="decimal" id="gOz" value="'+esc(weigh.grossOz)+'" oninput="weigh.grossOz=this.value;renderWeighResult()"></div></div>'+
-  '<p class="sub" id="grossKg">'+(gross?'= '+(gross*0.453592).toFixed(2)+' kg':'')+'</p></div>'+
-  '<div class="card">'+kicker('Sling')+
-  (state.slings.length?'<label>Saved sling</label><select onchange="weigh.slingId=this.value;render()"><option value="">Manual sling weight…</option>'+
-    state.slings.map(s=>'<option value="'+s.id+'"'+(s.id===weigh.slingId?' selected':'')+'>'+esc(s.name)+' — '+lbOz(s.weightLb)+'</option>').join('')+'</select>':'<p class="sub">No saved slings yet — add one below, or enter the sling weight manually. Starts empty.</p>')+
-  (sling?'':'<div class="grid2"><div><label>Sling lb</label><input inputmode="decimal" value="'+esc(weigh.slingLb)+'" oninput="weigh.slingLb=this.value;renderWeighResult()"></div>'+
-  '<div><label>Sling oz</label><input inputmode="decimal" value="'+esc(weigh.slingOz)+'" oninput="weigh.slingOz=this.value;renderWeighResult()"></div></div>')+
+  const speciesOpts=['Common carp','Mirror carp','Ghost carp','F1 carp','Bream','Skimmer','Roach','Perch','Pike','Tench','Chub','Barbel','Zander','Other']
+    .map(n=>'<option value="'+n+'"'+(weigh.species===n?' selected':'')+'>'+n+'</option>').join('');
+  return secHead('Fish weight','Sling deducted for you')+
+  '<div class="card weigh-card"><div class="weigh-steps" aria-hidden="true">'+
+  '<span class="tagpill">1 · Weigh</span><span class="weigh-arrow">→</span>'+
+  '<span class="tagpill">2 · Deduct sling</span><span class="weigh-arrow">→</span>'+
+  '<span class="tagpill">3 · Log it</span></div>'+
+  '<p class="lead-copy">Weigh the fish in the sling or net, pick the sling, and the fish\'s own weight is worked out for you — <strong>no mental arithmetic on the bank.</strong></p>'+
+  '<div class="grid2 weigh-grid"><div><label>Fish in sling / net</label><div class="weigh-pair">'+
+  '<input inputmode="decimal" id="gLb" placeholder="lb" value="'+esc(weigh.grossLb)+'" oninput="weigh.grossLb=this.value;renderWeighResult()" aria-label="Gross weight in pounds">'+
+  '<input inputmode="decimal" id="gOz" placeholder="oz" value="'+esc(weigh.grossOz)+'" oninput="weigh.grossOz=this.value;renderWeighResult()" aria-label="Gross weight in ounces"></div></div>'+
+  '<div><label>Sling / net to deduct</label><select onchange="weigh.slingId=this.value;render()">'+
+  '<option value="none"'+(weigh.slingId==='none'?' selected':'')+'>None — fish only</option>'+
+  state.slings.map(s=>'<option value="'+s.id+'"'+(s.id===weigh.slingId?' selected':'')+'>'+esc(s.name)+' — '+lbOz(s.weightLb)+'</option>').join('')+
+  '<option value="manual"'+((!sling&&weigh.slingId!=='none')?' selected':'')+'>Type the net weight…</option></select>'+
+  ((!sling&&weigh.slingId!=='none')?'<div class="weigh-pair" style="margin-top:8px">'+
+    '<input inputmode="decimal" placeholder="lb" value="'+esc(weigh.slingLb)+'" oninput="weigh.slingLb=this.value;renderWeighResult()" aria-label="Net weight in pounds">'+
+    '<input inputmode="decimal" placeholder="oz" value="'+esc(weigh.slingOz)+'" oninput="weigh.slingOz=this.value;renderWeighResult()" aria-label="Net weight in ounces"></div>':'')+
+  '</div></div>'+
+  '<div class="weigh-result" id="weighResult" aria-live="polite">'+weighResultHTML(gross,fish,slingW)+'</div>'+
+  '<div class="weigh-logrow"><div><label>What is it?</label><select onchange="weigh.species=this.value">'+speciesOpts+'</select></div>'+
+  '<button class="act orange" onclick="saveWeighToLog()">Log this fish</button></div></div>'+
+  '<div class="card"><h3 class="kicker">Your slings &amp; nets</h3>'+
+  (state.slings.length?state.slings.map(s=>'<div class="check sling-row"><span class="sling-ic">'+icon('scales',21)+'</span><label><b>'+esc(s.name)+'</b><br><span class="tagpill">'+lbOz(s.weightLb)+' deducted</span></label><button class="rm" onclick="deleteSling(\''+s.id+'\')">Delete</button></div>').join('')
+    :'<p class="sub"><strong>No slings saved yet.</strong> Weigh yours once, save it here, and it\'s deducted automatically every time after.</p>')+
   '<div class="grid2"><div><label>New sling name</label><input id="slingName" placeholder="My sling"></div>'+
   '<div><label>Weight (lb)</label><input id="slingW" inputmode="decimal" placeholder="1.5"></div></div>'+
-  '<button class="act blue" onclick="addSling()">+ Save sling</button>'+
-  state.slings.map(s=>'<div class="check"><span class="sling-ic">'+icon('scales',21)+'</span><label>'+esc(s.name)+' — '+lbOz(s.weightLb)+'</label><button class="rm" onclick="deleteSling(\''+s.id+'\')">Delete</button></div>').join('')+
-  '</div>'+
-  '<div class="card">'+kicker('Fish weight')+'<div class="big orange" id="fishResult">'+lbOz(fish)+'</div>'+
-  '<p class="sub" id="fishWorking">'+(gross?'Gross '+lbOz(gross)+' − sling '+lbOz(slingW)+' = '+lbOz(fish)+' ('+(fish*0.453592).toFixed(2)+' kg).':'Enter the gross weight to see the fish weight.')+' lb AND oz everywhere — entry, sling, result, log.</p></div>'+
-  '<button class="act" onclick="saveWeighToLog()">Save to catch log →</button>';
+  '<button class="act blue" onclick="addSling()">+ Save sling</button></div>';
 }
-window.renderWeighResult=()=>{const el=$('#fishResult');if(!el)return;
+function weighResultHTML(gross,fish,slingW){
+  if(!gross)return '<p class="sub">Enter the weight on the scales and the fish\'s weight appears here.</p>';
+  if(fish<=0)return '<p class="sub">That sling weighs more than the total — check the numbers.</p>';
+  return '<p class="weigh-result-kick">Your fish weighs</p><p class="weigh-result-num" id="fishResult">'+lbOz(fish)+'</p>'+
+  '<p class="sub" id="fishWorking">'+fish.toFixed(2)+' lb · '+(fish*0.453592).toFixed(2)+' kg'+
+  (slingW?' · after deducting '+lbOz(slingW)+' of sling':'')+'</p>';
+}
+window.renderWeighResult=()=>{const el=$('#weighResult');if(!el)return;
   const gross=(parseFloat(weigh.grossLb)||0)+(parseFloat(weigh.grossOz)||0)/16;
   const sling=state.slings.find(s=>s.id===weigh.slingId);
-  const slingW=sling?sling.weightLb:(parseFloat(weigh.slingLb)||0)+(parseFloat(weigh.slingOz)||0)/16;
-  const fish=gross-slingW;
-  el.textContent=lbOz(fish);
-  $('#grossKg').textContent=gross?'= '+(gross*0.453592).toFixed(2)+' kg':'';
-  $('#fishWorking').textContent=(gross?'Gross '+lbOz(gross)+' − sling '+lbOz(slingW)+' = '+lbOz(fish)+' ('+(fish*0.453592).toFixed(2)+' kg).':'Enter the gross weight to see the fish weight.')+' lb AND oz everywhere — entry, sling, result, log.';
-};
+  const slingW=weigh.slingId==='none'?0:sling?sling.weightLb:(parseFloat(weigh.slingLb)||0)+(parseFloat(weigh.slingOz)||0)/16;
+  el.innerHTML=weighResultHTML(gross,gross-slingW,slingW);};
 window.addSling=()=>{const name=$('#slingName').value.trim(),w=parseFloat($('#slingW').value);
   if(!name||isNaN(w))return alert('Give the sling a name and a weight in lb.');
   const s={id:uid(),name,weightLb:w};state.slings.push(s);weigh.slingId=s.id;saveAll();render();};
@@ -1418,11 +1433,13 @@ window.deleteSling=id=>{state.slings=state.slings.filter(s=>s.id!==id);if(weigh.
 window.saveWeighToLog=()=>{
   const gross=(parseFloat(weigh.grossLb)||0)+(parseFloat(weigh.grossOz)||0)/16;
   const sling=state.slings.find(s=>s.id===weigh.slingId);
-  const slingW=sling?sling.weightLb:(parseFloat(weigh.slingLb)||0)+(parseFloat(weigh.slingOz)||0)/16;
+  const slingW=weigh.slingId==='none'?0:sling?sling.weightLb:(parseFloat(weigh.slingLb)||0)+(parseFloat(weigh.slingOz)||0)/16;
   const fish=gross-slingW;
+  if(!(fish>0)){alert('Enter a weight first.');return;}
   state.section='log';render();
-  setTimeout(()=>{openCatchForm(null,$$('button.act').find(b=>b.textContent.includes('Log a catch')));const lb=Math.floor(fish),oz=Math.round((fish-lb)*16);
-    if($('#cLb')){$('#cLb').value=lb;$('#cOz').value=oz;}},50);
+  setTimeout(()=>{openCatchForm(null,document.querySelector('.logfish-pill'));const lb=Math.floor(fish),oz=Math.round((fish-lb)*16);
+    if($('#cLb')){$('#cLb').value=lb;$('#cOz').value=oz;}
+    if($('#cSpecies')&&weigh.species)$('#cSpecies').value=weigh.species;},50);
 };
 
 /* ---------- Species (hub Species Guide parity) ---------- */
@@ -2072,7 +2089,7 @@ function renderGuide(){gdState();const tab=state.guideTab;
    No hard-stored catalogue: the only waters kept are ones starred. */
 function renderClubs(){
   const origin=state.clubOrigin||{label:'Home (Loughton area)',lat:51.645,lon:0.071};
-  let html=secHead('Clubs & waters','Favourites first')+
+  let html=secHead('Clubs & waters','Favourites first · live nearby waters')+
   kicker('Favourites');
   if(state.favourites.length){
     html+=state.favourites.map(f=>{
@@ -2336,17 +2353,23 @@ function snapshotFor(dateStr,venueName,species){
 }
 function weightReferenceCard(){
   const r=cleanWeightReference(state.weightReference);
-  return '<div class="card reference-card">'+kicker('Photo weight reference')+
-  '<p class="sub">Set the size that will appear in your fish photos once. Estimates can then be scaled against it. '+
-  (r.type?'Current reference: <b>'+esc(weightReferenceLabel())+'</b>.':'No reference set — leave estimated weights blank.')+'</p>'+
-  '<div class="grid2"><div><label>Reference</label><select id="refType">'+
-  '<option value=""'+(!r.type?' selected':'')+'>Not set</option>'+
-  '<option value="net"'+(r.type==='net'?' selected':'')+'>Net ring</option>'+
-  '<option value="mat"'+(r.type==='mat'?' selected':'')+'>Unhooking mat</option></select></div>'+
-  '<div><label>Size (inches)</label><input id="refSize" inputmode="decimal" placeholder="22" value="'+(r.sizeIn||'')+'"></div></div>'+
-  '<button type="button" class="act blue" onclick="saveWeightReference()">Save reference</button>'+
-  '<p class="sub" id="refStatus" role="status"></p></div>';
+  const summary=r.type?esc(weightReferenceLabel())+' in your photos':'No reference set \u2014 unweighed fish get no estimate';
+  let html='<div class="weight-ref"><p class="weight-ref-line">'+
+  '<span class="weight-ref-label">Photo weight reference</span><span>'+summary+'</span>'+
+  '<button type="button" class="weight-ref-change" aria-expanded="'+(!!state.weightRefOpen)+'" onclick="toggleWeightRef()">'+(state.weightRefOpen?'Close':'Change')+'</button></p>';
+  if(state.weightRefOpen){
+    html+='<div class="weight-ref-form"><div><label>In the photo</label><select id="refType">'+
+    '<option value="net"'+(r.type==='net'?' selected':'')+'>My net</option>'+
+    '<option value="mat"'+(r.type==='mat'?' selected':'')+'>My mat</option>'+
+    '<option value=""'+(!r.type?' selected':'')+'>No reference</option></select></div>'+
+    '<div><label>Size (inches)</label><input id="refSize" inputmode="decimal" placeholder="22" value="'+(r.sizeIn||'')+'"></div>'+
+    '<button type="button" class="act blue" onclick="saveWeightReference()">Save reference</button>'+
+    '<p class="weight-ref-hint">Estimates for unweighed fish are judged against this. A weighed weight always wins and is the only kind that counts as a PB.</p>'+
+    '<p class="sub" id="refStatus" role="status"></p></div>';
+  }
+  return html+'</div>';
 }
+window.toggleWeightRef=()=>{state.weightRefOpen=!state.weightRefOpen;render();};
 window.saveWeightReference=()=>{
   const type=$('#refType').value,sizeIn=parseFloat($('#refSize').value);
   if(type&&(!isFinite(sizeIn)||sizeIn<=0||sizeIn>200)){
@@ -2678,123 +2701,48 @@ window.shareRecap=async(key,btn)=>{
   }
 };
 function renderLog(){
-  let html=secHead('Catch log','Your catches, your browser');
+  /* Hub parity (2026-12-26): Catch log title, stats card first
+     (Everyone/Aaron/Arthur columns, hero total + best month, By
+     species cards, Catches by month), photo weight reference line,
+     water-temperature card with session tiles, then Session C
+     session cards. Backup stays at the bottom (website-only). */
+  let html=secHead('Catch log');
+  const filt=state.anglerFilter;
+  const sessions=new Map();
+  [...state.catches].sort((a,b)=>b.date.localeCompare(a.date)).forEach(c=>{
+    const venueName=c.venue||'No venue';
+    const key=encodeURIComponent(venueName)+'|'+encodeURIComponent(c.date);
+    if(!sessions.has(key))sessions.set(key,{key,venue:venueName,date:c.date,fish:[]});
+    sessions.get(key).fish.push(c);
+  });
+  const sessList=[...sessions.values()].sort((a,b)=>b.date.localeCompare(a.date)||a.venue.localeCompare(b.venue));
+  const filtered=filt==='everyone'?state.catches:state.catches.filter(c=>anglerOf(c)===filt);
+  const sessOf=list=>{const m=new Set();list.forEach(c=>m.add((c.venue||'No venue')+'|'+c.date));return m.size;};
+  const bestWeighed=list=>list.filter(c=>c.weightLb>0).sort((a,b)=>b.weightLb-a.weightLb)[0]||null;
+  const colBtn=(key,label,list)=>{
+    const pb=bestWeighed(list);const sel=filt===key;
+    return '<button type="button" class="col-stat col-stat--'+key.toLowerCase()+(sel?' col-stat-selected':'')+'" aria-pressed="'+sel+'" onclick="setAnglerFilter(\''+key+'\')">'+
+    '<span class="col-stat-who"><span class="angler-dot" aria-hidden="true"></span>'+label+'</span>'+
+    '<span class="col-stat-big">'+list.length+'</span>'+
+    '<span class="col-stat-sub">fish · '+sessOf(list)+' session'+(sessOf(list)===1?'':'s')+'<br>'+
+    (pb?'PB '+lbOz(pb.weightLb)+' '+esc(pb.species)+(key==='everyone'?' · '+anglerOf(pb):''):'No weighed PB yet')+'</span></button>';
+  };
+  const statsHead='<div class="stats-head"><h3>Your stats &amp; personal bests</h3>'+
+    '<button type="button" class="logfish-pill" aria-expanded="false" onclick="openCatchForm(null,this)">+ Log a fish</button></div>';
+  const stats3='<div class="stats3" role="group" aria-label="Filter by angler">'+
+    colBtn('everyone','Everyone',state.catches)+
+    colBtn('Aaron','Aaron',state.catches.filter(c=>anglerOf(c)==='Aaron'))+
+    colBtn('Arthur','Arthur',state.catches.filter(c=>anglerOf(c)==='Arthur'))+'</div>';
   if(!state.catches.length){
-    html+='<figure><img src='+SPECIES_IMG.general+' alt="Stillwater at dawn" style="height:220px"></figure>'+
-    '<h1 class="headline">NO CATCHES <span class="last">YET</span></h1>'+
-    '<p class="sub">Log starts empty until you log something. No seeded fish.</p>'+
-    '<button type="button" class="logfish-pill" aria-expanded="false" onclick="openCatchForm(null,this)">+ Log a fish</button>'+weightReferenceCard();
+    html+='<div class="card statscard">'+statsHead+stats3+'<p class="lead-copy">Nothing logged yet</p></div>';
+  }else if(!filtered.length){
+    html+='<div class="card statscard">'+statsHead+stats3+
+      '<p class="lead-copy">No fish logged for '+esc(filt)+' yet — tap Everyone to see the pair of you.</p></div>';
   }else{
-    // Session log: one tile per venue + date. Conditions once on the tile
-    // (Score + the five main score factors); tapping the whole tile expands
-    // it to the individual fish, each with its own photo/method/bait.
-    const sessions=new Map();
-    [...state.catches].sort((a,b)=>b.date.localeCompare(a.date)).forEach(c=>{
-      const venueName=c.venue||'No venue';
-      const key=encodeURIComponent(venueName)+'|'+encodeURIComponent(c.date);
-      if(!sessions.has(key))sessions.set(key,{key,venue:venueName,date:c.date,fish:[]});
-      sessions.get(key).fish.push(c);
-    });
-    const exactPbs=pbWeightWinners();
-    const filt=state.anglerFilter;
-    const filtered=filt==='everyone'?state.catches:state.catches.filter(c=>anglerOf(c)===filt);
-    const sessOf=list=>{const m=new Set();list.forEach(c=>m.add((c.venue||'No venue')+'|'+c.date));return m.size;};
-    const colBtn=(key,label,list,cls)=>'<button type="button" class="angler-col '+cls+(filt===key?' on':'')+'" aria-pressed="'+(filt===key)+'" onclick="setAnglerFilter(\''+key+'\')"><small>'+label+'</small><b>'+list.length+'</b><span>'+sessOf(list)+' sessions · '+Object.keys(pbWinnerMap(pbEntries().filter(e=>key==='everyone'||e.angler===key))).length+' PBs</span></button>';
-    html+='<div class="card angler-card">'+kicker('Who caught them')+'<div class="angler-cols">'+
-      colBtn('everyone','Everyone',state.catches,'everyone')+
-      colBtn('Aaron','Aaron',state.catches.filter(c=>anglerOf(c)==='Aaron'),'aaron')+
-      colBtn('Arthur','Arthur',state.catches.filter(c=>anglerOf(c)==='Arthur'),'arthur')+
-      '</div><p class="sub">Tap a column to filter stats and sessions. Tap it again for everyone.</p></div>';
-    const scoreLabel=sp=>/carp/i.test(sp)?'Carp':sp;
-    const num=(v,fix)=>v==null||isNaN(+v)?'—':(+v).toFixed(fix||0);
-    html+=[...sessions.values()].filter(sess=>filt==='everyone'||sess.fish.some(c=>anglerOf(c)===filt)).map(sess=>{
-      const open=state.expandedSession===sess.key;
-      const{snapCatch,s}=sessionSnapshot(sess.fish);
-      const generalScore=sessionGeneralScore(sess.fish);
-      const scorePill=generalScore!=null?
-        '<span class="sess-score"><small>SCORE</small><b style="background:'+bandHex(generalScore)+
-        ';color:'+bandText(generalScore)+'">'+Math.round(generalScore)+'</b></span>':'';
-      const dateLabel=fmtDate(new Date(sess.date+'T12:00:00')).replace(/ \d{4}$/,'');
-      const aaronN=sess.fish.filter(c=>anglerOf(c)==='Aaron').length;
-      const arthurN=sess.fish.filter(c=>anglerOf(c)==='Arthur').length;
-      const totalLabel=sessionTotalLabel(sess.fish);
-      const trend=s?(s.trend<=-0.5?'falling':s.trend>=0.5?'rising':'steady'):'';
-      const fact=(label,value)=>'<div class="sess-fact"><small>'+label+'</small><b>'+value+'</b></div>';
-      const conditions=s?'<div class="sess-conditions">'+
-        fact('Score','<span style="color:'+(s.score!=null?bandColour(s.score):'inherit')+'">'+num(s.score)+'</span> '+esc(scoreLabel(snapCatch.species)))+
-        fact('Water',num(s.water,1)+'° '+trend)+
-        fact('Light / cloud',num(s.cloud)+'% cloud')+
-        fact('Wind',num(s.wind)+' mph'+(s.dir?' '+esc(s.dir):'')+(s.gust!=null?' · gusts '+num(s.gust):''))+
-        fact('Air',num(s.airPeak)+'° peak')+
-        fact('Rain',num(s.rainMm,1)+'mm'+(s.rainProb!=null?' · '+num(s.rainProb)+'%':''))+
-        '</div>':'<p class="sub">No conditions snapshot for this session.</p>';
-      const speciesCounts=new Map();
-      sess.fish.forEach(c=>speciesCounts.set(c.species,(speciesCounts.get(c.species)||0)+1));
-      const speciesPills='<div class="pills session-pills">'+[...speciesCounts.entries()]
-        .sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0]))
-        .map(([sp,n])=>'<span class="tagpill">'+n+'× '+esc(sp)+'</span>').join('')+'</div>';
-      let card='<div class="card catchcard sessioncard'+(open?' open':'')+'" id="sess-'+sess.key+'" role="button" tabindex="0" aria-expanded="'+open+'" onclick="toggleSession(\''+sess.key+'\')" onkeydown="if(event.key===\'Enter\'||event.key===\' \'){event.preventDefault();toggleSession(\''+sess.key+'\')}"><div class="pad">';
-      if(!open){
-        /* Collapsed tile Option C: venue left, SCORE pill top-right opposite,
-           fixed 41px header + fixed 23px date/fish and temp pill rows. */
-        card+='<div class="session-head"><h3>'+esc(sess.venue)+'</h3>'+scorePill+'</div>'+
-        '<div class="sess-row23"><span class="tagpill">'+esc(dateLabel)+'</span>'+
-        '<span class="tagpill">'+sess.fish.length+' fish</span>'+
-        (totalLabel?'<span class="tagpill total">'+esc(totalLabel)+'</span>':'')+'</div>'+
-        '<div class="sess-row23">'+
-        (s?'<span class="tagpill">Water '+num(s.water,1)+'° '+trend+'</span>'+
-           '<span class="tagpill">Air '+num(s.airPeak)+'°</span>':'<span class="tagpill">No conditions saved</span>')+
-        '</div>'+speciesPills+
-        '<div class="session-halves">'+['Aaron','Arthur'].map(name=>{
-          const mine=sess.fish.filter(c=>anglerOf(c)===name);
-          const mc=new Map();mine.forEach(c=>mc.set(c.species,(mc.get(c.species)||0)+1));
-          return '<div class="session-half '+name.toLowerCase()+(filt!=='everyone'&&filt!==name?' dim':'')+'"><div class="half-head"><b>'+name+'</b><span>'+mine.length+' fish</span></div>'+
-          (mine.length?'<div class="pills session-pills">'+[...mc.entries()].map(([sp,n])=>'<span class="tagpill sp-'+(name==='Aaron'?'blue':'orange')+'">'+n+'× '+esc(sp)+'</span>').join('')+
-          (sessionTotalLabel(mine)?'<span class="tagpill total">'+esc(sessionTotalLabel(mine))+'</span>':'')+'</div>':'<p class="sub">No fish</p>')+'</div>';
-        }).join('')+'</div>'+
-        '<div class="recap-row"><button type="button" class="recap-btn" aria-label="Session recap, Aaron versus Arthur, '+esc(sess.venue)+'" onclick="event.stopPropagation();openRecap(\''+sess.key+'\',this)" onkeydown="event.stopPropagation()">Recap · Aaron vs Arthur</button></div>';
-      }else{
-        /* Expanded session Option C: conditions first, then the fish table. */
-        card+='<div class="sess-open-head"><div class="sess-open-title"><h3>'+esc(sess.venue)+'</h3>'+
-        '<p class="sub">'+esc(dateLabel)+' · Aaron '+aaronN+' · Arthur '+arthurN+' · '+sess.fish.length+' fish'+
-        (totalLabel?' · '+esc(totalLabel):'')+'</p></div>'+
-        '<div class="sess-open-actions">'+scorePill+
-        '<button type="button" class="recap-btn" aria-label="Session recap, Aaron versus Arthur, '+esc(sess.venue)+'" onclick="event.stopPropagation();openRecap(\''+sess.key+'\',this)" onkeydown="event.stopPropagation()">Recap</button>'+
-        '<span class="sess-chev" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="m6 15 6-6 6 6"/></svg></span>'+
-        '</div></div>'+
-        conditions+speciesPills;
-        card+='<div class="sess-table">'+['Aaron','Arthur'].map(name=>{
-          const mine=sess.fish.filter(c=>anglerOf(c)===name&&(filt==='everyone'||filt===name));
-          if(!mine.length)return '';
-          return '<div class="sess-angler '+name.toLowerCase()+'"><div class="half-head"><b>'+name+'</b><span>'+mine.length+' fish'+
-          (sessionTotalLabel(mine)?' · '+esc(sessionTotalLabel(mine)):'')+'</span></div>'+
-          mine.map(c=>{
-            const isPb=exactPbs[pbKey(c)]&&exactPbs[pbKey(c)].id===c.id;
-            const weight=c.weightLb>0?lbOz(c.weightLb):(estimateLabel(c)||'Not weighed');
-            const thumb=photosOf(c).length?
-              '<span class="sess-thumb" onclick="event.stopPropagation()">'+fishPhotoHTML(photosOf(c),c.species,'')+'</span>':
-              '<span class="sess-thumb sess-thumb-empty"><img src='+SPECIES_IMG[catchImage(c.species)]+' alt=""></span>';
-            return '<div class="sess-fish-row'+(isPb?' pb':'')+'">'+thumb+
-            '<div class="sess-fish-main"><b>'+esc(c.species)+(isPb?' <span class="pb-badge">PB</span>':'')+'</b>'+
-            '<span>'+esc([c.method,c.bait].filter(Boolean).join(' · ')||'—')+'</span>'+
-            (c.notes?'<span class="sess-notes">'+esc(c.notes)+'</span>':'')+'</div>'+
-            '<div class="sess-fish-weight">'+esc(weight)+'</div>'+
-            '<div class="sess-fish-actions">'+
-            (photosOf(c).length?'<button class="ghost-pill" onclick="event.stopPropagation();checkRecapture(\'catch:'+c.id+'\')">Check recapture</button>':'')+
-            '<button class="ghost-pill" onclick="event.stopPropagation();openCatchForm(\''+c.id+'\',this)">Edit</button>'+
-            '<button class="ghost-pill" onclick="event.stopPropagation();deleteCatch(\''+c.id+'\')">Delete</button>'+
-            '</div></div>';
-          }).join('')+'</div>';
-        }).join('')+'</div>';
-      }
-      return card+'</div></div>';
-    }).join('');
-    // Compact stats (improved mockup): hero total + best month, species
-    // cards (count + best venue, PB when weighed), slim month bars.
     const bySpecies={};filtered.forEach(c=>{bySpecies[c.species]=(bySpecies[c.species]||0)+1;});
-    const pbs={};pbEntries().filter(e=>e.measure==='weight'&&(filt==='everyone'||e.angler===filt))
-      .forEach(e=>{if(!pbs[e.species]||e.weightLb>pbs[e.species].weightLb)pbs[e.species]=e;});
-    const bestVenue={}; // most catches of that species; tie -> biggest fish there
+    const speciesPb={};filtered.filter(c=>c.weightLb>0).forEach(c=>{
+      if(!speciesPb[c.species]||c.weightLb>speciesPb[c.species].weightLb)speciesPb[c.species]=c;});
+    const bestVenue={};
     Object.keys(bySpecies).forEach(sp=>{
       const per={};
       filtered.filter(c=>c.species===sp).forEach(c=>{const vn=c.venue||'No venue';
@@ -2802,59 +2750,191 @@ function renderLog(){
       bestVenue[sp]=Object.values(per).sort((a,b)=>b.n-a.n||b.big-a.big)[0];
     });
     const byMonth={};filtered.forEach(c=>{const m=c.date.slice(0,7);byMonth[m]=(byMonth[m]||0)+1;});
-    const maxM=Math.max(...Object.values(byMonth));
-    const bestMonth=Object.entries(byMonth).sort((a,b)=>b[1]-a[1]||b[0].localeCompare(a[0]))[0];
-    const monthName=m=>new Date(m+'-15T12:00:00').toLocaleDateString('en-GB',{month:'short',year:'numeric'});
-    const spCols=['slate']; /* Flare A: identical slate tiles */
-    html+='<div class="card statscard">'+
-    '<div class="stats-head"><h3>Your stats &amp; personal bests</h3>'+
-    '<button type="button" class="logfish-pill" aria-expanded="false" onclick="openCatchForm(null,this)">+ Log a fish</button></div>'+
-    '<div class="stats-hero"><div><div class="stats-kick blue">Catches logged</div>'+
-    '<div class="stats-total">'+filtered.length+' <span>catches</span></div></div>'+
-    '<div class="stats-best"><div class="stats-kick blue">Best month</div><b>'+esc(monthName(bestMonth[0]))+'</b>'+
-    '<span>'+bestMonth[1]+' fish</span></div></div>'+
-    '<div class="species-cards">'+Object.entries(bySpecies).sort((a,b)=>b[1]-a[1]).map(([sp,n],i)=>
-      '<div class="species-card sc-'+spCols[0]+'"><b>'+esc(sp)+'</b><div class="species-n">'+n+'</div>'+
-      '<small>'+(bestVenue[sp].n<n?'best '+esc(bestVenue[sp].venue)+' · '+bestVenue[sp].n+' of '+n:esc(bestVenue[sp].venue))+(pbs[sp]?' · PB '+lbOz(pbs[sp].weightLb)+(filt==='everyone'?' ('+pbs[sp].angler+')':''):'')+'</small></div>').join('')+'</div>'+
-    (Object.keys(pbs).length?'':'<p class="sub stats-note">Personal bests appear once you enter an exact weight or add a PB record — estimates never count.</p>')+
-    '<div class="month-bars">'+Object.entries(byMonth).sort().map(([m,n])=>
-      '<div class="month-row"><span>'+esc(monthName(m))+'</span>'+
-      '<div class="month-track"><div class="month-fill" style="width:'+Math.max(4,n/maxM*100)+'%"></div></div>'+
-      '<b>'+n+'</b></div>').join('')+'</div></div>';
-    // Compact water card: chart + session tiles (2-col), never a pill per fish.
-    // All sessions, newest first — never filtered by current venue or by
-    // whether the date falls inside the 4-week history window, so the
-    // latest session (e.g. Stollies today) always shows.
-    const sessList=[...sessions.values()].filter(sess=>filt==='everyone'||sess.fish.some(c=>anglerOf(c)===filt)).sort((a,b)=>b.date.localeCompare(a.date)||a.venue.localeCompare(b.venue));
-    const wd=state.weather?dayData(0):null;
-    const hist=wd&&wd.history?wd.history:[];
-    let chart='';
-    if(hist.length>1){
-      const hMin=Math.min(...hist.map(x=>x.water)),hMax=Math.max(...hist.map(x=>x.water));
-      const X=i=>8+i/(hist.length-1)*304, Y=w=>72-((w-hMin)/Math.max(1,hMax-hMin))*56;
-      const pts=hist.map((x,i)=>X(i).toFixed(1)+','+Y(x.water).toFixed(1)).join(' ');
-      const dots=sessList.map(sess=>{
-        const i=hist.findIndex(x=>isoDay(x.date)===sess.date); if(i<0)return'';
-        const latest=sess===sessList[0];
-        return '<circle cx="'+X(i).toFixed(1)+'" cy="'+Y(hist[i].water).toFixed(1)+'" r="5" fill="'+(latest?'#3ea6ff':'#5f7e9e')+'" stroke="#050f1c" stroke-width="1.5"/>';
-      }).join('');
-      chart='<svg class="water-chart" viewBox="0 0 320 84" role="img" aria-label="Water temperature, last 4 weeks">'+
-        '<polyline points="'+pts+'" fill="none" stroke="#3d9bff" stroke-width="3" stroke-linejoin="round"/>'+dots+'</svg>'+
-        '<div class="scale"><span>'+esc(fmtDate(hist[0].date).replace(/ \d{4}$/,''))+'</span>'+
-        '<span>last 4 weeks · '+hMin.toFixed(1)+'–'+hMax.toFixed(1)+'°C</span>'+
-        '<span>'+esc(fmtDate(hist[hist.length-1].date).replace(/ \d{4}$/,''))+'</span></div>';
-    }else{
-      chart='<p class="sub">Water chart loads with the forecast — your sessions are below.</p>';
-    }
-    html+='<div class="card watercard"><div class="water-head"><h3>Water temp</h3>'+
-    (venue()?'<span class="water-pill">'+esc(venue().name)+(wd?' · '+wd.water.toFixed(1)+'°':'')+'</span>':'')+'</div>'+
-    chart+
-    '<div class="session-tiles">'+sessList.map((sess,i)=>
-      '<button type="button" class="session-tile'+(i===0?' latest':'')+'" onclick="openSession(\''+sess.key+'\')">'+
-      '<b>'+esc(fmtDate(new Date(sess.date+'T12:00:00')).replace(/ \d{4}$/,''))+'</b>'+
-      '<span>'+esc(sess.venue)+' · '+(filt==='everyone'?sess.fish.length:sess.fish.filter(c=>anglerOf(c)===filt).length)+' fish</span></button>').join('')+'</div></div>';
+    const monthKeys=Object.keys(byMonth).sort();
+    const months=[];let cur=monthKeys[0];const lastM=monthKeys[monthKeys.length-1];let guard=0;
+    while(cur<=lastM&&guard++<240){months.push({m:cur,n:byMonth[cur]||0});
+      const[y,mo]=cur.split('-').map(Number);
+      cur=mo===12?(y+1)+'-01':y+'-'+String(mo+1).padStart(2,'0');}
+    const maxM=Math.max(1,...months.map(x=>x.n));
+    const bestMonth=months.reduce((a,b)=>b.n>a.n?b:a,months[0]);
+    const monthNameLong=m=>new Date(m+'-15T12:00:00').toLocaleDateString('en-GB',{month:'long',year:'numeric'});
+    const heroLabel=filt==='everyone'?(filtered.length===1?'Catch logged':'Catches logged')
+      :filt+' — '+(filtered.length===1?'catch':'catches')+' logged';
+    const heroColour=filt==='Arthur'?'var(--orange)':filt==='Aaron'?'var(--blue)':'var(--dim)';
+    html+='<div class="card statscard">'+statsHead+stats3+
+    '<div class="stats-hero"><div><p class="stat-label" style="color:'+heroColour+'">'+esc(heroLabel)+'</p>'+
+    '<p class="stats-hero-num">'+filtered.length+'</p></div>'+
+    '<div class="best-month"><p class="stat-label">Best month</p>'+
+    '<p class="best-month-name">'+esc(monthNameLong(bestMonth.m))+'</p>'+
+    '<p class="best-month-count">'+bestMonth.n+' '+(bestMonth.n===1?'catch':'catches')+'</p></div></div>'+
+    '<h4 class="kicker log-kicker">By species</h4><div class="species-grid">'+
+    Object.entries(bySpecies).sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0])).map(([sp,n])=>{
+      const pb=speciesPb[sp];const bv=bestVenue[sp];
+      const pbPhoto=pb?(photosOf(pb)[0]||null):null;
+      return '<article class="species-card"><p class="species-card-name">'+esc(sp)+'</p>'+
+      '<p class="species-card-count"><span class="species-card-num">'+n+'</span>'+
+      '<span class="species-card-count-label">'+(n===1?'catch':'catches')+'</span></p>'+
+      '<p class="species-card-venue">Best venue <strong>'+esc(bv.venue)+'</strong>'+
+      (bv.n<n?' · '+bv.n+' of '+n:'')+'</p>'+
+      (pb?'<div class="species-card-pb"><img src="'+(pbPhoto||(SPECIES_IMG[catchImage(sp)]))+'" alt="">'+
+        '<div class="species-card-pb-main"><p class="species-card-pb-label">PB</p>'+
+        '<p class="species-card-pb-weight">'+lbOz(pb.weightLb)+'</p>'+
+        '<p class="species-card-pb-meta">'+(filt==='everyone'?anglerOf(pb)+' · ':'')+
+        esc(fmtDate(new Date(pb.date+'T12:00:00')).replace(/ \d{4}$/,''))+
+        (pb.venue?' · '+esc(pb.venue):'')+'</p></div></div>':'')+'</article>';
+    }).join('')+'</div>'+
+    (Object.keys(speciesPb).length?'':'<p class="sub stats-note">No weighed fish yet — add a weight and your PBs land on these cards.</p>')+
+    '<h4 class="kicker log-kicker">Catches by month</h4><div class="month-slim">'+
+    months.map((x,i)=>{
+      const d=new Date(x.m+'-15T12:00:00');
+      const label=d.toLocaleDateString('en-GB',{month:'short'})+
+        (x.m.slice(5,7)==='01'||i===0?' '+x.m.slice(2,4):'');
+      return '<div class="month-slim-col" title="'+esc(monthNameLong(x.m))+': '+x.n+'">'+
+      '<span class="month-slim-count">'+(x.n>0?x.n:'')+'</span>'+
+      '<div class="month-slim-bar'+(x.n>0?'':' empty')+'" style="height:'+(x.n>0?Math.max(8,x.n/maxM*36):3)+'px"></div>'+
+      '<span class="month-slim-label">'+esc(label)+'</span></div>';
+    }).join('')+'</div></div>';
   }
-  if(state.catches.length)html+=weightReferenceCard();
+  html+=weightReferenceCard();
+  /* Water temperature — last 4 weeks, session tiles (SCORE pill). */
+  const wd=state.weather?dayData(0):null;
+  const hist=wd&&wd.history?wd.history:[];
+  const tileSessions=sessList.filter(sess=>(filt==='everyone'||sess.fish.some(c=>anglerOf(c)===filt))&&
+    (!hist.length||hist.some(x=>isoDay(x.date)===sess.date)));
+  let chart='';
+  if(hist.length>1){
+    const W=760,H=152,padX=34,top=24,bottom=112;
+    const temps=hist.map(x=>x.water);
+    const lo=Math.min(...temps)-1,hi=Math.max(Math.max(...temps)+1,lo+2);
+    const X=i=>padX+i/(hist.length-1)*(W-padX*2);
+    const Y=w=>top+(hi-w)/(hi-lo)*(bottom-top);
+    const pts=hist.map((x,i)=>X(i).toFixed(1)+','+Y(x.water).toFixed(1)).join(' ');
+    const seen={};
+    const markers=tileSessions.map(sess=>{
+      const i=hist.findIndex(x=>isoDay(x.date)===sess.date);if(i<0)return'';
+      const stack=seen[sess.date]||0;seen[sess.date]=stack+1;
+      const n=filt==='everyone'?sess.fish.length:sess.fish.filter(c=>anglerOf(c)===filt).length;
+      const fill=filt==='Arthur'?'#ff8a33':filt==='Aaron'?'#3d9bff':'#eef5ff';
+      const cy=Y(hist[i].water)-stack*22;
+      return '<g onclick="openSession(\''+sess.key+'\')" style="cursor:pointer" role="button" aria-label="Open the '+esc(sess.venue)+' session">'+
+      '<circle cx="'+X(i).toFixed(1)+'" cy="'+cy.toFixed(1)+'" r="17" fill="transparent"/>'+
+      '<circle cx="'+X(i).toFixed(1)+'" cy="'+cy.toFixed(1)+'" r="10.5" fill="'+fill+'" stroke="#fff" stroke-width="2.5"/>'+
+      '<text x="'+X(i).toFixed(1)+'" y="'+cy.toFixed(1)+'" text-anchor="middle" dominant-baseline="central" font-size="11" font-weight="800" fill="'+(filt==='Aaron'?'#fff':'#241100')+'" style="pointer-events:none">'+n+'</text></g>';
+    }).join('');
+    chart='<svg class="water-chart" viewBox="0 0 '+W+' '+H+'" role="img" aria-label="Water temperature, last 4 weeks">'+
+      '<polygon points="'+padX+','+bottom+' '+pts+' '+(W-padX)+','+bottom+'" fill="rgba(167,191,206,.14)"/>'+
+      '<line x1="'+padX+'" y1="'+bottom+'" x2="'+(W-padX)+'" y2="'+bottom+'" stroke="rgba(120,180,240,.35)"/>'+
+      '<polyline points="'+pts+'" fill="none" stroke="#9db4cf" stroke-width="3" stroke-linejoin="round"/>'+
+      '<text x="'+X(0)+'" y="'+(Y(hist[0].water)-10)+'" text-anchor="middle" font-size="12" font-weight="800" fill="#eef5ff">'+hist[0].water.toFixed(1)+'°</text>'+
+      '<text x="'+X(hist.length-1)+'" y="'+(Y(hist[hist.length-1].water)-10)+'" text-anchor="middle" font-size="12" font-weight="800" fill="#eef5ff">'+hist[hist.length-1].water.toFixed(1)+'°</text>'+
+      markers+
+      '<text x="'+padX+'" y="'+(H-10)+'" font-size="11" font-weight="700" fill="#7e97b5">'+esc(fmtDate(hist[0].date).replace(/ \d{4}$/,''))+'</text>'+
+      '<text x="'+(W-padX)+'" y="'+(H-10)+'" text-anchor="end" font-size="11" font-weight="700" fill="#7e97b5">'+esc(fmtDate(hist[hist.length-1].date).replace(/ \d{4}$/,''))+'</text></svg>';
+  }else{
+    chart='<p class="sub">Water chart loads with the forecast — your sessions are below.</p>';
+  }
+  html+='<div class="card watercard"><h3 class="water-title">Water temperature — last 4 weeks</h3>'+
+    '<p class="water-chips">'+(venue()?'<span class="tagpill">'+esc(venue().name)+'</span>':'')+
+    '<span class="tagpill"><span style="color:'+(filt==='Arthur'?'var(--orange)':filt==='Aaron'?'var(--blue)':'#eef5ff')+'">●</span> '+
+    (filt==='everyone'?'Your sessions':filt+'\'s sessions')+' — tap one</span>'+
+    '<span class="water-note">Estimated, same way as the daily forecast.</span></p>'+chart+
+    (tileSessions.length?'<div class="wt-sessions">'+tileSessions.map(sess=>{
+      const gs=sessionGeneralScore(sess.fish);
+      const n=filt==='everyone'?sess.fish.length:sess.fish.filter(c=>anglerOf(c)===filt).length;
+      const h=hist.find(x=>isoDay(x.date)===sess.date);
+      const counts=new Map();
+      sess.fish.filter(c=>filt==='everyone'||anglerOf(c)===filt)
+        .forEach(c=>counts.set(c.species,(counts.get(c.species)||0)+1));
+      const speciesLine=[...counts.entries()].sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0]))
+        .map(([sp,c])=>sp+' ×'+c).join(' · ');
+      return '<button type="button" class="wt-session" onclick="openSession(\''+sess.key+'\')" aria-label="Open the '+esc(sess.venue)+' session — '+n+' fish">'+
+      '<span class="wt-session-head"><span class="wt-session-venue">'+esc(sess.venue)+'</span>'+
+      (gs!=null?'<span class="sess-score"><small>SCORE</small><b style="background:'+bandHex(gs)+';color:'+bandText(gs)+'">'+Math.round(gs)+'</b></span>':'')+'</span>'+
+      '<span class="wt-session-meta"><span class="wt-session-meta-row">'+
+      '<span class="tagpill wt-pill">'+esc(fmtDate(new Date(sess.date+'T12:00:00')).replace(/ \d{4}$/,''))+'</span>'+
+      '<span class="tagpill wt-pill">'+n+' fish</span></span>'+
+      '<span class="wt-session-meta-row">'+(h?'<span class="tagpill wt-pill">≈ '+h.water.toFixed(1)+'°C</span>':'')+'</span></span>'+
+      '<span class="wt-session-species">'+esc(speciesLine)+'</span></button>';
+    }).join('')+'</div>':'<p class="sub">No sessions in the last 4 weeks</p>')+'</div>';
+  /* Session C cards */
+  const exactPbs=pbWeightWinners();
+  const bandWord=s=>s<25?'Better to wait':s<45?'Hard going':s<65?'Fair':s<85?'Good':s<95?'Great':'Exceptional';
+  const cloudWord=v=>v<=20?'Bright':v<=50?'Mixed light':v<=75?'Mostly cloudy':'Overcast';
+  const num=(v,fix)=>v==null||isNaN(+v)?'—':(+v).toFixed(fix||0);
+  const shownSessions=sessList.filter(sess=>filt==='everyone'||sess.fish.some(c=>anglerOf(c)===filt));
+  if(!shownSessions.length){
+    html+='<div class="card nothing-card"><p>Nothing logged yet</p></div>';
+  }
+  html+=shownSessions.map(sess=>{
+    const open=state.expandedSession===sess.key;
+    const{snapCatch,s}=sessionSnapshot(sess.fish);
+    const gs=sessionGeneralScore(sess.fish);
+    const dateLabel=fmtDate(new Date(sess.date+'T12:00:00')).replace(/ \d{4}$/,'');
+    const totalLabel=sessionTotalLabel(sess.fish);
+    const whoMeta=['Aaron','Arthur'].map(name=>{
+      const n=sess.fish.filter(c=>anglerOf(c)===name).length;
+      const sel=filt===name,dim=filt!=='everyone'&&!sel;
+      return ' · <button type="button" class="sc-meta-who sc-meta-who--'+name.toLowerCase()+(dim?' sc-dim':'')+
+      '" aria-pressed="'+sel+'" onclick="event.stopPropagation();setAnglerFilter(\''+name+'\')">● '+name+' '+n+'</button>';
+    }).join('');
+    const trend=s?(s.trend<=-0.5?'falling':s.trend>=0.5?'rising':'steady'):'';
+    const fact=(label,value,sub)=>'<div class="sc-fact"><p class="sc-lab">'+label+'</p><p class="sc-fact-v">'+value+'</p><p class="sc-fact-s">'+sub+'</p></div>';
+    const conditions=s?'<div class="sc-cond"><p class="sc-lab"><span class="sc-sl">//</span> Conditions that day</p><div class="sc-facts">'+
+      fact('Water temp',num(s.water,1)+'°C','Estimated · '+trend)+
+      fact('Light / cloud',s.cloud!=null?num(s.cloud)+'%':'—',s.cloud!=null?cloudWord(s.cloud):'Not recorded')+
+      fact('Wind',num(s.wind)+' mph',(s.dir?esc(s.dir.charAt(0).toUpperCase()+s.dir.slice(1))+' · ':'')+'gusting '+num(s.gust))+
+      fact('Air temp',num(s.airPeak,1)+'°C','Peak that day')+
+      fact('Rain',num(s.rainMm,1)+'mm',s.rainProb!=null?num(s.rainProb)+'% chance':'That day')+
+      '</div></div>':'';
+    const speciesCounts=new Map();
+    sess.fish.forEach(c=>speciesCounts.set(c.species,(speciesCounts.get(c.species)||0)+1));
+    const speciesPills='<div class="sc-summary">'+[...speciesCounts.entries()]
+      .sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0])).map(([sp,n])=>{
+        const arthurOnly=sess.fish.filter(c=>c.species===sp).every(c=>anglerOf(c)==='Arthur');
+        return '<span class="sc-sp-pill'+(arthurOnly?' sc-sp-pill--arthur-only':'')+'"><b>'+n+'</b>'+esc(sp)+'</span>';
+      }).join('')+'</div>';
+    let card='<article class="card sc-panel sessioncard'+(open?' open':'')+'" id="sess-'+sess.key+'">'+
+      '<div class="sc-head"><div class="sc-title"><h3>'+esc(sess.venue)+'</h3>'+
+      '<p class="sc-meta">'+esc(dateLabel)+whoMeta+' · <strong>'+sess.fish.length+' fish</strong>'+
+      (totalLabel?' · '+esc(totalLabel.replace(/^total /,'').replace(/^est\. total /,'est. ')):'')+'</p></div>'+
+      '<div class="sc-actions">'+
+      (gs!=null?'<span class="sc-score-pill" style="border-color:'+bandHex(gs)+';background:color-mix(in srgb,'+bandHex(gs)+' 14%,transparent)">Score '+Math.round(gs)+' · '+bandWord(gs)+' · General</span>':'')+
+      '<button type="button" class="sc-btn" aria-label="Open session recap for '+esc(sess.venue)+'" onclick="event.stopPropagation();openRecap(\''+sess.key+'\',this)">Recap</button>'+
+      '<button type="button" class="sc-chev" aria-expanded="'+open+'" aria-label="'+(open?'Collapse':'Expand')+' the '+esc(sess.venue)+' session" onclick="toggleSession(\''+sess.key+'\')">'+
+      '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></button>'+
+      '</div></div>'+conditions+speciesPills;
+    if(open){
+      const shownAnglers=['Aaron','Arthur'].filter(name=>filt==='everyone'||filt===name);
+      card+='<div class="sc-anglers'+(shownAnglers.length===1?' sc-anglers--single':'')+'">'+
+      shownAnglers.map(name=>{
+        const mine=sess.fish.filter(c=>anglerOf(c)===name);
+        const tl=sessionTotalLabel(mine);
+        return '<div class="sc-angler"><div class="sc-angler-head"><span class="sc-who sc-who--'+name.toLowerCase()+'">● '+name+'</span>'+
+        '<span class="sc-angler-total">'+mine.length+' fish'+(tl?' · '+esc(tl.replace(/^total /,'').replace(/^est\. total /,'est. ')):'')+'</span></div>'+
+        (mine.length?mine.map(c=>{
+          const isPb=exactPbs[pbKey(c)]&&exactPbs[pbKey(c)].id===c.id;
+          const est=estimateLabel(c);
+          const weight=c.weightLb>0?lbOz(c.weightLb):(est?est.replace(/^est\. /,''):'—');
+          const kind=c.weightLb>0?'weighed':(est?'estimated':'not weighed');
+          const thumb=photosOf(c).length?
+            '<span class="sc-thumb'+(name==='Arthur'?' sc-thumb--arthur':'')+(isPb?' sc-thumb--pb':'')+'" onclick="event.stopPropagation()">'+fishPhotoHTML(photosOf(c),c.species,'')+'</span>':
+            '<span class="sc-thumb'+(name==='Arthur'?' sc-thumb--arthur':'')+(isPb?' sc-thumb--pb':'')+'"><img src='+SPECIES_IMG[catchImage(c.species)]+' alt=""></span>';
+          return '<div class="sc-fish">'+thumb+
+          '<div class="sc-fish-main"><p class="sc-fish-name">'+esc(c.species)+(isPb?'<span class="sc-pb-badge">PB</span>':'')+'</p>'+
+          ([c.method,c.bait].filter(Boolean).length?'<p class="sc-fish-sub">'+esc([c.method,c.bait].filter(Boolean).join(' / '))+'</p>':'')+
+          (c.notes?'<p class="sc-fish-sub">'+esc(c.notes)+'</p>':'')+'</div>'+
+          '<div class="sc-fish-w"><span class="sc-fish-w-v">'+esc(weight)+'</span><p class="sc-fish-w-t'+(kind==='estimated'?' sc-fish-w-t--est':'')+'">'+kind+'</p></div>'+
+            '<div class="sess-fish-actions">'+
+            (photosOf(c).length?'<button class="ghost-pill" onclick="event.stopPropagation();checkRecapture(\'catch:'+c.id+'\')">Check recapture</button>':'')+
+            '<button class="ghost-pill" onclick="event.stopPropagation();openCatchForm(\''+c.id+'\',this)">Edit</button>'+
+            '<button class="ghost-pill" onclick="event.stopPropagation();deleteCatch(\''+c.id+'\')">Delete</button>'+
+            '</div></div>';
+        }).join(''):'<p class="sc-angler-empty">No fish this day</p>')+'</div>';
+      }).join('')+'</div>';
+      if(s&&s.provenance)card+='<p class="sc-provenance">'+esc(s.provenance)+'</p>';
+    }
+    return card+'</article>';
+  }).join('');
   html+='<div class="card">'+kicker('Backup')+'<p class="sub">Your log, PB records and photos live in this browser only. Export a backup file (photos included) to keep it safe or move it to another phone.</p>'+
   '<button class="act blue" onclick="exportData()">Export backup</button>'+
   '<label class="act blue" style="display:inline-block;cursor:pointer">Import backup<input type="file" accept=".json" class="hidden" onchange="importData(this)"></label></div>';
@@ -2988,7 +3068,7 @@ function renderPBs(){
   const winners=Object.values(pbWinnerMap(entries))
     .sort((a,b)=>(a.measure===b.measure?pbValue(b)-pbValue(a):a.measure==='weight'?-1:1));
   const records=state.pbRecords.filter(r=>inScope(r.angler));
-  let html=secHead('Personal bests','Weighed fish & PB records');
+  let html=secHead('Personal bests','Aaron & Arthur · per species');
   html+='<div class="pb-head"><div class="chips pb-filter">'+[['all','All'],['Aaron','Aaron'],['Arthur','Arthur']].map(([k,label])=>
     '<button class="chip'+(filt===k?' orange-on':'')+'" aria-pressed="'+(filt===k)+'" onclick="setPbFilter(\''+k+'\')">'+label+'</button>').join('')+'</div>'+
     '<button type="button" class="logfish-pill" aria-expanded="false" onclick="openPbRecordForm(null,this)">+ Add PB</button></div>';
@@ -3224,7 +3304,7 @@ function compareSideHTML(side,f,photoIdx,flip){
 }
 function renderCompare(){
   const fish=compareFish();
-  let html=secHead('Compare','Same fish again?');
+  let html=secHead('Compare fish','Same fish caught again? You call it');
   html+='<p class="sub">Pick two fish yourself and compare the markings. No automatic suggestions — mirror and ghost markings are strongest; common, F1 and bream are only ever a possible match.</p>';
   const flags=(state.recaptureFlags||[]).filter(fl=>compareByKey(fl.a)&&compareByKey(fl.b));
   if(flags.length){
