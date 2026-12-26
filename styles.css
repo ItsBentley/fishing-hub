@@ -1350,3 +1350,32 @@ button.act.orange{background:linear-gradient(120deg,#3ea6ff,#1663b8);color:#fff;
    scrollHeight vs clientHeight on open/resize and adds .scrollable
    only then (short panels e.g. Weigh sling show no scrollbar). */
 .cdd-panel.scrollable,.sheet .panel.scrollable,#drawer .panel.scrollable{overflow-y:auto}
+
+/* Species Guide Option B (Aaron picked 2026-12-26): full-bleed picture,
+   name/Latin bottom-left + orange peak pill bottom-right on navy fade,
+   3px orange edge under picture, waters/ID/chips below. No markers. */
+.sg-card{padding:0;border-radius:18px;background:linear-gradient(160deg,#143d6b,#0a2038 70%);border:1px solid #26507f;overflow:hidden}
+.sg-photo{position:relative;display:block;width:100%;padding:0;background:none;border:0;cursor:pointer;text-align:left}
+.sg-frame{display:block;border-radius:0;overflow:hidden;box-shadow:none;border-bottom:3px solid #ff6b12;aspect-ratio:16/10}
+.sg-frame img{display:block;width:100%;height:100%;aspect-ratio:auto;object-fit:cover}
+.sg-overlay{position:absolute;left:0;right:0;bottom:3px;display:flex;align-items:flex-end;justify-content:space-between;gap:10px;padding:44px 16px 14px;background:linear-gradient(180deg,transparent,rgba(5,15,29,.88) 62%);pointer-events:none}
+.sg-overlay .sg-names{min-width:0}
+.sg-overlay .sg-names h3{margin:0;font-family:'Barlow Condensed',Barlow,sans-serif;font-size:28px;line-height:1;font-weight:800;font-style:normal;text-transform:uppercase;letter-spacing:.02em;color:#eaf2fb;text-shadow:0 2px 10px rgba(0,0,0,.45)}
+.sg-overlay .sg-latin{display:block;margin:4px 0 0;font-style:italic;font-size:14.5px;color:#dcebf9;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sg-peak{flex:none;margin:0;padding:5px 10px;border-radius:999px;background:#ff6b12;color:#241100;font-size:12.5px;font-weight:700;text-transform:none;letter-spacing:0;box-shadow:none;white-space:nowrap}
+.sg-photo .sg-chev{position:absolute;top:12px;right:12px;width:32px;height:32px;border-radius:50%;background:rgba(5,15,29,.55);color:#dbe7f0;display:grid;place-items:center;transition:transform .3s;backdrop-filter:blur(4px)}
+.sg-card.open .sg-photo .sg-chev{transform:rotate(180deg)}
+.sg-body{padding:14px 16px 16px}
+.sg-waters{margin-top:0}
+
+/* Species Guide Option E markers (opened card; hover desktop, tap phone) */
+.sg-photo-wrap{position:relative}
+.sg-dot{position:absolute;transform:translate(-50%,-50%);width:24px;height:24px;border-radius:50%;background:#2f9bff;color:#fff;font-weight:700;font-size:13px;display:flex;align-items:center;justify-content:center;border:2px solid #fff;box-shadow:0 2px 8px rgba(0,0,0,.5);cursor:pointer;padding:0;z-index:3;opacity:0;transition:opacity .25s,transform .25s}
+.sg-card.open .sg-photo-wrap:hover .sg-dot,.sg-card.open .sg-dot:focus-visible,.sg-card.open .sg-dot.active{opacity:1}
+@media(hover:none){.sg-card.open .sg-dot{opacity:1}}
+.sg-dot.active{background:#ff6b12;transform:translate(-50%,-50%) scale(1.18)}
+.sg-legend{list-style:none;margin:14px 0 0;padding:0;display:flex;flex-direction:column;gap:7px}
+.sg-legend li{display:flex;gap:10px;align-items:flex-start;color:#c2d6ea;font-size:14.5px;line-height:1.4;border-radius:10px;padding:2px 6px;margin:0 -6px}
+.sg-legend li.active{background:rgba(47,155,255,.16);color:#fff}
+.sg-legend li span{flex:none;width:22px;height:22px;border-radius:50%;background:#2f9bff;color:#fff;font-weight:700;font-size:12.5px;display:flex;align-items:center;justify-content:center;margin-top:1px}
+.sg-legend li.active span{background:#ff6b12}
