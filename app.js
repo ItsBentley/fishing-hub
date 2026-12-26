@@ -24,6 +24,101 @@ const icon=(name,size,sw)=>'<svg width="'+size+'" height="'+size+'" viewBox="0 0
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+/* Custom dropdown matching day/species/venue pills; hidden input carries the value for form reads. */
+let cddSeq=0;
+const cddChev='<svg class="chev" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>';
+const cddTick='<svg class="cdd-tick" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m4 12.5 5 5L20 6.5"/></svg>';
+function cddHTML(opts){
+  const id=opts.id||('cdd'+(++cddSeq));
+  const options=opts.options||[];
+  const sel=options.find(o=>String(o.value)===String(opts.value))||options[0]||{value:'',label:''};
+  const who=(v,l)=>v==='Aaron'||/^Aaron\b/.test(l||'')?' cdd-aaron':v==='Arthur'||/^Arthur\b/.test(l||'')?' cdd-arthur':'';
+  return '<span class="cdd'+(opts.cls?' '+opts.cls:'')+'" data-cdd>'+
+    '<input type="hidden" id="'+esc(id)+'" value="'+esc(sel.value)+'">'+
+    '<button type="button" class="cdd-btn'+who(sel.value,sel.label)+'" aria-haspopup="listbox" aria-expanded="false"'+
+      (opts.label?' aria-label="'+esc(opts.label)+'"':'')+
+      ' onclick="cddToggle(this)" onkeydown="cddBtnKey(event,this)">'+
+      '<span class="cdd-val">'+esc(sel.label)+'</span>'+cddChev+'</button>'+
+    '<span class="cdd-panel" role="listbox"'+(opts.label?' aria-label="'+esc(opts.label)+'"':'')+' hidden>'+
+    options.map(o=>'<button type="button" role="option" aria-selected="'+(String(o.value)===String(sel.value))+'"'+
+      ' class="cdd-opt'+who(o.value,o.label)+(String(o.value)===String(sel.value)?' on':'')+'" data-value="'+esc(o.value)+'"'+
+      ' onclick="cddPick(this)" onkeydown="cddOptKey(event,this)">'+
+      '<span class="cdd-opt-label">'+esc(o.label)+'</span>'+(String(o.value)===String(sel.value)?cddTick:'')+'</button>').join('')+
+    '</span>'+
+    (opts.onchange?'<span class="cdd-onchange" hidden data-code="'+esc(opts.onchange)+'"></span>':'')+
+    '</span>';
+}
+function cddCloseAll(except){
+  document.querySelectorAll('[data-cdd].open').forEach(w=>{
+    if(w===except)return;
+    w.classList.remove('open');
+    const b=w.querySelector('.cdd-btn'),p=w.querySelector('.cdd-panel');
+    if(b)b.setAttribute('aria-expanded','false');
+    if(p){p.hidden=true;p.classList.remove('up');}
+  });
+}
+window.cddToggle=btn=>{
+  const wrap=btn.closest('[data-cdd]'),panel=wrap.querySelector('.cdd-panel');
+  const willOpen=!wrap.classList.contains('open');
+  cddCloseAll(wrap);
+  if(!willOpen){cddCloseAll();return;}
+  wrap.classList.add('open');btn.setAttribute('aria-expanded','true');panel.hidden=false;
+  const r=btn.getBoundingClientRect(),ph=Math.min(panel.scrollHeight,340);
+  panel.classList.toggle('up',r.bottom+ph+12>window.innerHeight&&r.top>ph+12);
+  panel.classList.toggle('align-right',r.left+r.width/2>window.innerWidth/2);
+  panel.style.left='';
+  const pr=panel.getBoundingClientRect();
+  if(pr.right>window.innerWidth-8)panel.style.left=Math.max(0,window.innerWidth-16-pr.width-r.left)+'px';
+  if(pr.left<8)panel.style.left=(8-r.left)+'px';
+  const on=panel.querySelector('.cdd-opt.on'); if(on)on.scrollIntoView({block:'nearest'});
+};
+window.cddPick=opt=>{
+  const wrap=opt.closest('[data-cdd]'),btn=wrap.querySelector('.cdd-btn'),
+        input=wrap.querySelector('input[type="hidden"]'),panel=wrap.querySelector('.cdd-panel');
+  const value=opt.dataset.value;
+  if(input)input.value=value;
+  btn.querySelector('.cdd-val').textContent=opt.querySelector('.cdd-opt-label').textContent;
+  btn.classList.toggle('cdd-aaron',value==='Aaron');
+  btn.classList.toggle('cdd-arthur',value==='Arthur');
+  panel.querySelectorAll('.cdd-opt').forEach(o=>{
+    const on=o===opt;o.classList.toggle('on',on);o.setAttribute('aria-selected',String(on));
+    const t=o.querySelector('.cdd-tick'); if(t&&!on)t.remove();
+    if(on&&!t)o.insertAdjacentHTML('beforeend',cddTick);
+  });
+  cddCloseAll();btn.focus();
+  const oc=wrap.querySelector('.cdd-onchange');
+  if(oc&&oc.dataset.code){
+    new Function('value',oc.dataset.code.replace(/__V__/g,JSON.stringify(value)))(value);
+  }
+};
+window.cddBtnKey=(e,btn)=>{
+  if(['ArrowDown','ArrowUp','Enter',' '].includes(e.key)){
+    e.preventDefault();
+    const wrap=btn.closest('[data-cdd]');
+    if(!wrap.classList.contains('open'))cddToggle(btn);
+    const opts=[...wrap.querySelectorAll('.cdd-opt')];
+    const on=wrap.querySelector('.cdd-opt.on')||opts[0];
+    const i=opts.indexOf(on);
+    const t=e.key==='ArrowUp'?opts[Math.max(0,i-1)]:e.key==='ArrowDown'?opts[Math.min(opts.length-1,i+1)]:on;
+    if(t)t.focus();
+  }else if(e.key==='Escape'){cddCloseAll();}
+};
+window.cddOptKey=(e,opt)=>{
+  const wrap=opt.closest('[data-cdd]'),opts=[...wrap.querySelectorAll('.cdd-opt')],i=opts.indexOf(opt);
+  if(e.key==='ArrowDown'){e.preventDefault();(opts[i+1]||opts[0]).focus();}
+  else if(e.key==='ArrowUp'){e.preventDefault();(opts[i-1]||opts[opts.length-1]).focus();}
+  else if(e.key==='Home'){e.preventDefault();opts[0].focus();}
+  else if(e.key==='End'){e.preventDefault();opts[opts.length-1].focus();}
+  else if(e.key==='Escape'){e.preventDefault();cddCloseAll();wrap.querySelector('.cdd-btn').focus();}
+  else if(e.key==='Tab'){cddCloseAll();}
+  else if(e.key.length===1&&!e.metaKey&&!e.ctrlKey&&!e.altKey){
+    const hit=opts.find(o=>o.textContent.trim().toLowerCase().startsWith(e.key.toLowerCase()));
+    if(hit)hit.focus();
+  }
+};
+document.addEventListener('click',e=>{if(!e.target.closest('[data-cdd]'))cddCloseAll();});
+document.addEventListener('keydown',e=>{if(e.key==='Escape')cddCloseAll();});
+
 const logistic=x=>1/(1+Math.exp(-x));
 const lerp=(a,b,t)=>a+(b-a)*t;
 function anchor(x,pts){ // smooth piecewise-linear through [x,y] anchors
@@ -607,7 +702,7 @@ function factorBars(sc,d){
   return '<div class="score-bars">'+Object.keys(FACTOR_LABELS).map((k,i)=>{
     const pct=Math.round(sc.subs[k]*100);
     return '<div class="factor"><div class="flabel">'+FACTOR_LABELS[k]+'<small>'+esc(notes[k]||'')+'</small></div>'+
-    '<div class="track"><div class="fill" style="width:'+Math.max(3,pct)+'%;background:'+FACTOR_COLOURS[0]+'"></div></div>'+
+    '<div class="track"><div class="fill" style="width:'+Math.max(3,pct)+'%;background:'+(pct<45?'linear-gradient(90deg,#5f7e9e,#9db4cf)':FACTOR_COLOURS[0])+'"></div></div>'+
     '<div class="out">'+pct+'%</div></div>';
   }).join('')+'</div>';
 }
@@ -1290,31 +1385,31 @@ function renderToday(){
   html+='<div class="card"><div class="card-head">'+kicker('Water temperature · last 4 weeks')+'</div>'+'<div class="big">'+d.water.toFixed(1)+'<span class="unit"> °C est</span></div>'+
     '<p>'+(trendWord[0].toUpperCase()+trendWord.slice(1))+' · '+(d.waterTrend>0?'+':'')+d.waterTrend.toFixed(1)+'°C vs 3 days ago'+(d.waterTrend<=-0.5?' — cooling water slows the fish down':'')+'</p>'+
     '<p>'+(below>0?below.toFixed(1)+'°C below the '+sp.name.toLowerCase()+' plateau ('+plo+'–'+phi+'°C) — expect slower feeding.':d.water>phi?'Above the '+sp.name.toLowerCase()+' plateau ('+plo+'–'+phi+'°C) — fish early and late.':'Inside the '+sp.name.toLowerCase()+' plateau ('+plo+'–'+phi+'°C) — feeding water.')+'</p>'+
-    '<div class="gauge"><div class="bar"><div class="fill" style="left:'+(plo/30*100)+'%;width:'+((phi-plo)/30*100)+'%;background:var(--orange)"></div><div class="mark" style="left:'+(d.water/30*100)+'%"></div></div>'+
+    '<div class="gauge"><div class="bar"><div class="fill" style="left:'+(plo/30*100)+'%;width:'+((phi-plo)/30*100)+'%;background:#3ea6ff"></div><div class="mark" style="left:'+(d.water/30*100)+'%"></div></div>'+
     '<div class="scale"><span>0°C</span><span class="mid">'+plo+'–'+phi+'°C plateau</span><span>30°C</span></div>'+
-    '<svg viewBox="0 0 300 76" style="width:100%;height:96px;display:block;margin-top:10px"><polyline points="'+pts+'" fill="none" stroke="#3d9bff" stroke-width="2.5" stroke-linejoin="round"/></svg>'+
+    '<svg viewBox="0 0 300 76" style="width:100%;height:96px;display:block;margin-top:10px"><polyline points="'+pts+'" fill="none" stroke="#3ea6ff" stroke-width="2.5" stroke-linejoin="round"/></svg>'+
     '<div class="scale"><span>'+fmtDate(hist[0].date).replace(/ \d{4}$/,'')+'</span><span>last 28 days · ranged '+hMin.toFixed(1)+'–'+hMax.toFixed(1)+'°C</span><span>'+fmtDate(hist[hist.length-1].date).replace(/ \d{4}$/,'')+'</span></div></div></div>';
-  html+='<div class="card"><div class="card-head">'+kicker('Sunrise · Sunset')+'</div>'+'<div class="big">'+d.sunrise+' <span class="unit">→</span> <span style="color:var(--orange)">'+d.sunset+'</span></div>'+
-    '<p>Dawn and dusk are prime times. Moon: '+m.name+', '+m.illum+'% lit.</p><div class="gauge"><div class="bar"><div class="fill" style="left:'+((+d.sunrise.slice(0,2)+ +d.sunrise.slice(3)/60)/24*100)+'%;width:'+(((+d.sunset.slice(0,2)+ +d.sunset.slice(3)/60)-(+d.sunrise.slice(0,2)+ +d.sunrise.slice(3)/60))/24*100)+'%;background:linear-gradient(90deg,var(--blue),var(--orange))"></div></div><div class="scale"><span>Sunrise '+d.sunrise+'</span><span>Daylight</span><span>Sunset '+d.sunset+'</span></div></div></div>';
-  html+='<div class="card"><div class="card-head">'+kicker('Air temperature')+'</div>'+'<div class="big">'+Math.round(d.tempMin)+'° <span class="unit">→</span> <span style="color:var(--orange)">'+Math.round(d.tempMax)+'°</span></div>'+
+  html+='<div class="card"><div class="card-head">'+kicker('Sunrise · Sunset')+'</div>'+'<div class="big">'+d.sunrise+' <span class="unit">→</span> <span class="blue">'+d.sunset+'</span></div>'+
+    '<p>Dawn and dusk are prime times. Moon: '+m.name+', '+m.illum+'% lit.</p><div class="gauge"><div class="bar"><div class="fill" style="left:'+((+d.sunrise.slice(0,2)+ +d.sunrise.slice(3)/60)/24*100)+'%;width:'+(((+d.sunset.slice(0,2)+ +d.sunset.slice(3)/60)-(+d.sunrise.slice(0,2)+ +d.sunrise.slice(3)/60))/24*100)+'%;background:linear-gradient(90deg,#1663b8,#3ea6ff)"></div></div><div class="scale"><span>Sunrise '+d.sunrise+'</span><span>Daylight</span><span>Sunset '+d.sunset+'</span></div></div></div>';
+  html+='<div class="card"><div class="card-head">'+kicker('Air temperature')+'</div>'+'<div class="big">'+Math.round(d.tempMin)+'° <span class="unit">→</span> <span class="blue">'+Math.round(d.tempMax)+'°</span></div>'+
     '<p>'+esc(CODE_WORDS[d.code]||'—')+(d.feels!=null?' · feels like '+Math.round(d.feels)+'° now':'')+' · about '+Math.round(d.cloudMean)+'% cloud</p>'+
-    '<div class="gauge"><div class="bar"><div class="fill" style="width:100%;background:linear-gradient(90deg,var(--blue),var(--orange))"></div><div class="mark" style="left:'+peakPct+'%"></div></div>'+
+    '<div class="gauge"><div class="bar"><div class="fill" style="width:100%;background:linear-gradient(90deg,#1663b8,#3ea6ff)"></div><div class="mark" style="left:'+peakPct+'%"></div></div>'+
     '<div class="scale"><span>-5°</span><span>'+Math.round(d.tempMax)+'° peak</span><span>30°</span></div></div></div>';
   html+='</div><div class="equal-cards">';
   html+='<div class="card"><div class="card-head">'+kicker('Wind · '+compass(d.dir))+helpPill(sc.subs.wind)+'</div>'+
     '<div class="big"><span class="blue">'+Math.round(d.windMean)+'</span><span class="unit"> mph → </span>gusting '+Math.round(d.gustMax)+'</div>'+
     '<p>Session average (07:00–18:00) from the '+compass(d.dir)+(d.current?'; right now '+Math.round(d.current.wind)+' mph, gusting '+Math.round(d.current.gust)+' mph':'')+'. Fish the downwind bank — the '+opposite(d.dir)+' shore, where the wind pushes the food.</p>'+
-    '<div class="gauge"><div class="bar"><div class="fill" style="width:'+clamp(d.windMean/40*100,0,100)+'%;background:linear-gradient(90deg,var(--blue),var(--orange))"></div><div class="mark" style="left:'+clamp(d.gustMax/40*100,0,100)+'%"></div></div>'+
+    '<div class="gauge"><div class="bar"><div class="fill" style="width:'+clamp(d.windMean/40*100,0,100)+'%;background:linear-gradient(90deg,#1663b8,#3ea6ff)"></div><div class="mark" style="left:'+clamp(d.gustMax/40*100,0,100)+'%"></div></div>'+
     '<div class="scale"><span>0 mph</span><span>gusting '+Math.round(d.gustMax)+' mph</span><span>40 mph</span></div></div></div>';
   html+='<div class="card"><div class="card-head">'+kicker('Rain')+helpPill(sc.subs.rain)+'</div>'+
-    '<div class="big"><span style="color:var(--orange)">'+d.rainMm+'</span><span class="unit"> mm → </span>'+d.rainProb+'%<span class="unit"> chance</span></div>'+
+    '<div class="big"><span class="blue">'+d.rainMm+'</span><span class="unit"> mm → </span>'+d.rainProb+'%<span class="unit"> chance</span></div>'+
     '<p>'+(d.rainMm<0.5?'Dry all day — no rain to speak of. No colour going in, so keep loose feed minimal.':d.rainMm<4?'Light rain — a bit of colour and ripple can help; feed little and often.':'Proper rain — coloured water can switch fish on, but mind the banks and gusts.')+'</p>'+
-    '<div class="gauge"><div class="bar"><div class="fill" style="width:'+d.rainProb+'%;background:linear-gradient(90deg,var(--blue),var(--orange))"></div></div>'+
+    '<div class="gauge"><div class="bar"><div class="fill" style="width:'+d.rainProb+'%;background:linear-gradient(90deg,#1663b8,#3ea6ff)"></div></div>'+
     '<div class="scale"><span>Dry</span><span>'+d.rainProb+'% chance</span><span>Certain</span></div></div></div>';
   html+='<div class="card"><div class="card-head">'+kicker('Pressure')+helpPill(sc.subs.pressure)+'</div>'+
     '<div class="big blue">'+d.pressure+'<span class="unit"> hPa</span></div>'+
     '<p>'+(pTrend[0].toUpperCase()+pTrend.slice(1))+' ('+(d.pressureDelta>0?'+':'')+d.pressureDelta+' hPa through the day). '+(pTrend==='falling'?'Falling pressure often gets fish moving before a front.':pTrend==='rising'?'Rising pressure can make fish cautious — fish fine.':'Steady and settled.')+'</p>'+
-    '<div class="gauge"><div class="bar"><div class="fill" style="width:'+clamp((d.pressure-960)/80*100,0,100)+'%;background:linear-gradient(90deg,var(--lake-deep),var(--neutral))"></div><div class="mark" style="left:'+((1013-960)/80*100)+'%;background:#fff"></div></div>'+
+    '<div class="gauge"><div class="bar"><div class="fill" style="width:'+clamp((d.pressure-960)/80*100,0,100)+'%;background:linear-gradient(90deg,#1663b8,#3ea6ff)"></div><div class="mark" style="left:'+((1013-960)/80*100)+'%;background:#fff"></div></div>'+
     '<div class="scale"><span>960 hPa</span><span>1013</span><span>1040 hPa</span></div></div></div>';
   html+='<div class="card"><div class="card-head">'+kicker('Forecast')+'</div>'+
     (d.current?'<div class="big blue">'+Math.round(d.current.temp)+'°C<span class="unit"> now</span></div><p>Right now, modelled for the water and labelled as such. Wind now '+Math.round(d.current.wind)+' mph, gusting '+Math.round(d.current.gust)+' mph · pressure '+Math.round(d.current.pressure)+' hPa.</p>':'')+
@@ -1386,7 +1481,11 @@ function renderWeigh(){
   const slingW=weigh.slingId==='none'?0:sling?sling.weightLb:(parseFloat(weigh.slingLb)||0)+(parseFloat(weigh.slingOz)||0)/16;
   const fish=gross-slingW;
   const speciesOpts=['Common carp','Mirror carp','Ghost carp','F1 carp','Bream','Skimmer','Roach','Perch','Pike','Tench','Chub','Barbel','Zander','Other']
-    .map(n=>'<option value="'+n+'"'+(weigh.species===n?' selected':'')+'>'+n+'</option>').join('');
+    .map(n=>({value:n,label:n}));
+  const slingValue=weigh.slingId==='none'?'none':sling?sling.id:'manual';
+  const slingOpts=[{value:'none',label:'None — fish only'}]
+    .concat(state.slings.map(s=>({value:s.id,label:s.name+' — '+lbOz(s.weightLb)})))
+    .concat([{value:'manual',label:'Type the net weight…'}]);
   return secHead('Fish weight','Sling deducted for you')+
   '<div class="card weigh-card"><div class="weigh-steps" aria-hidden="true">'+
   '<span class="tagpill">1 · Weigh</span><span class="weigh-arrow">→</span>'+
@@ -1396,16 +1495,15 @@ function renderWeigh(){
   '<div class="grid2 weigh-grid"><div><label>Fish in sling / net</label><div class="weigh-pair">'+
   '<input inputmode="decimal" id="gLb" placeholder="lb" value="'+esc(weigh.grossLb)+'" oninput="weigh.grossLb=this.value;renderWeighResult()" aria-label="Gross weight in pounds">'+
   '<input inputmode="decimal" id="gOz" placeholder="oz" value="'+esc(weigh.grossOz)+'" oninput="weigh.grossOz=this.value;renderWeighResult()" aria-label="Gross weight in ounces"></div></div>'+
-  '<div><label>Sling / net to deduct</label><select onchange="weigh.slingId=this.value;render()">'+
-  '<option value="none"'+(weigh.slingId==='none'?' selected':'')+'>None — fish only</option>'+
-  state.slings.map(s=>'<option value="'+s.id+'"'+(s.id===weigh.slingId?' selected':'')+'>'+esc(s.name)+' — '+lbOz(s.weightLb)+'</option>').join('')+
-  '<option value="manual"'+((!sling&&weigh.slingId!=='none')?' selected':'')+'>Type the net weight…</option></select>'+
+  '<div><label>Sling / net to deduct</label>'+
+  cddHTML({label:'Sling / net to deduct',value:slingValue,options:slingOpts,onchange:'weigh.slingId=__V__;render()'})+
   ((!sling&&weigh.slingId!=='none')?'<div class="weigh-pair" style="margin-top:8px">'+
     '<input inputmode="decimal" placeholder="lb" value="'+esc(weigh.slingLb)+'" oninput="weigh.slingLb=this.value;renderWeighResult()" aria-label="Net weight in pounds">'+
     '<input inputmode="decimal" placeholder="oz" value="'+esc(weigh.slingOz)+'" oninput="weigh.slingOz=this.value;renderWeighResult()" aria-label="Net weight in ounces"></div>':'')+
   '</div></div>'+
   '<div class="weigh-result" id="weighResult" aria-live="polite">'+weighResultHTML(gross,fish,slingW)+'</div>'+
-  '<div class="weigh-logrow"><div><label>What is it?</label><select onchange="weigh.species=this.value">'+speciesOpts+'</select></div>'+
+  '<div class="weigh-logrow"><div><label>What is it?</label>'+
+  cddHTML({label:'What is it?',value:weigh.species,options:speciesOpts,onchange:'weigh.species=__V__'})+'</div>'+
   '<button class="act orange" onclick="saveWeighToLog()">Log this fish</button></div></div>'+
   '<div class="card"><h3 class="kicker">Your slings &amp; nets</h3>'+
   (state.slings.length?state.slings.map(s=>'<div class="check sling-row"><span class="sling-ic">'+icon('scales',21)+'</span><label><b>'+esc(s.name)+'</b><br><span class="tagpill">'+lbOz(s.weightLb)+' deducted</span></label><button class="rm" onclick="deleteSling(\''+s.id+'\')">Delete</button></div>').join('')
@@ -2358,10 +2456,8 @@ function weightReferenceCard(){
   '<span class="weight-ref-label">Photo weight reference</span><span>'+summary+'</span>'+
   '<button type="button" class="weight-ref-change" aria-expanded="'+(!!state.weightRefOpen)+'" onclick="toggleWeightRef()">'+(state.weightRefOpen?'Close':'Change')+'</button></p>';
   if(state.weightRefOpen){
-    html+='<div class="weight-ref-form"><div><label>In the photo</label><select id="refType">'+
-    '<option value="net"'+(r.type==='net'?' selected':'')+'>My net</option>'+
-    '<option value="mat"'+(r.type==='mat'?' selected':'')+'>My mat</option>'+
-    '<option value=""'+(!r.type?' selected':'')+'>No reference</option></select></div>'+
+    html+='<div class="weight-ref-form"><div><label>In the photo</label>'+
+    cddHTML({id:'refType',label:'In the photo',value:r.type||'',options:[{value:'net',label:'My net'},{value:'mat',label:'My mat'},{value:'',label:'No reference'}]})+'</div>'+
     '<div><label>Size (inches)</label><input id="refSize" inputmode="decimal" placeholder="22" value="'+(r.sizeIn||'')+'"></div>'+
     '<button type="button" class="act blue" onclick="saveWeightReference()">Save reference</button>'+
     '<p class="weight-ref-hint">Estimates for unweighed fish are judged against this. A weighed weight always wins and is the only kind that counts as a PB.</p>'+
@@ -2959,7 +3055,7 @@ window.openCatchForm=(id,anchor)=>{
   openSheetHTML(kicker(c?'Edit catch':'Log a fish')+
   '<label>Species</label><input id="cSpecies" list="dl-species" value="'+esc(c?c.species:'')+'" placeholder="Common carp"><datalist id="dl-species">'+
     ['Common carp','Mirror carp','Ghost carp','F1 carp','Roach','Bream','Skimmer','Perch','Pike','Tench','Chub','Barbel','Zander'].map(s=>'<option value="'+s+'">').join('')+'</datalist>'+
-  '<label>Angler</label><select id="cAngler">'+['Aaron','Arthur'].map(a=>'<option'+((c?anglerOf(c):(state.anglerFilter==='Arthur'?'Arthur':'Aaron'))===a?' selected':'')+'>'+a+'</option>').join('')+'</select>'+
+  '<label>Angler</label>'+cddHTML({id:'cAngler',label:'Angler',value:(c?anglerOf(c):(state.anglerFilter==='Arthur'?'Arthur':'Aaron')),options:['Aaron','Arthur'].map(a=>({value:a,label:a}))})+
   '<label>Date</label><input id="cDate" type="date" value="'+(c?c.date:isoDay(new Date()))+'">'+
   '<div class="grid2"><div><label>Exact weight lb (optional)</label><input id="cLb" inputmode="decimal" value="'+lb+'"></div>'+
   '<div><label>Exact weight oz</label><input id="cOz" inputmode="decimal" value="'+oz+'"></div></div>'+
@@ -2968,7 +3064,7 @@ window.openCatchForm=(id,anchor)=>{
   '<div><label>Estimated to (lb)</label><input id="cEstHigh" inputmode="decimal" placeholder="4" value="'+(est?est.highLb:'')+'"></div></div>'+
   '<p class="sub">'+(weightReferenceLabel()?'Photo reference: <b>'+esc(weightReferenceLabel())+'</b>. ':'No photo reference set in Log yet. ')+'Estimates show on the fish photo and never count as a PB.</p>'+
   '<label>Venue</label><input id="cVenue" list="dl-venue" value="'+esc(c?c.venue:(venue()?venue().name:''))+'">'+dl('venue')+
-  '<label>Water type</label><select id="cWater">'+['Lake','Pond','River','Canal','Reservoir'].map(w=>'<option'+(c&&c.water===w?' selected':'')+'>'+w+'</option>').join('')+'</select>'+
+  '<label>Water type</label>'+cddHTML({id:'cWater',label:'Water type',value:(c&&c.water?c.water:'Lake'),options:['Lake','Pond','River','Canal','Reservoir'].map(w=>({value:w,label:w}))})+
   '<label>Method</label><input id="cMethod" list="dl-method" value="'+esc(c?c.method:'')+'" placeholder="Bomb">'+dl('method')+
   '<label>Bait</label><input id="cBait" list="dl-bait" value="'+esc(c?c.bait:'')+'" placeholder="6mm Cell Pellet">'+dl('bait')+
   '<label>Notes</label><textarea id="cNotes" rows="2">'+esc(c?c.notes:'')+'</textarea>'+
@@ -3153,7 +3249,7 @@ window.openPbRecordForm=(id,anchor)=>{
   '<p class="sub">For a personal best kept outside the catch log. It merges with weighed fish on this page — biggest per person per species wins.</p>'+
   '<label>Species</label><input id="pbSpecies" list="dl-pb-species" value="'+esc(r?r.species:'')+'" placeholder="Common carp"><datalist id="dl-pb-species">'+
     ['Common carp','Mirror carp','Ghost carp','F1 carp','Roach','Bream','Skimmer','Perch','Pike','Tench','Chub','Barbel','Zander'].map(s=>'<option value="'+s+'">').join('')+'</datalist>'+
-  '<label>Angler</label><select id="pbAngler">'+['Aaron','Arthur'].map(a=>'<option'+((r?r.angler:(state.pbFilter==='Arthur'?'Arthur':'Aaron'))===a?' selected':'')+'>'+a+'</option>').join('')+'</select>'+
+  '<label>Angler</label>'+cddHTML({id:'pbAngler',label:'Angler',value:(r?r.angler:(state.pbFilter==='Arthur'?'Arthur':'Aaron')),options:['Aaron','Arthur'].map(a=>({value:a,label:a}))})+
   '<div class="grid2"><div><label>Exact weight lb</label><input id="pbLb" inputmode="decimal" value="'+lb+'"></div>'+
   '<div><label>Exact weight oz</label><input id="pbOz" inputmode="decimal" value="'+oz+'"></div></div>'+
   '<label>…or length (cm)</label><input id="pbLength" inputmode="decimal" placeholder="50" value="'+(r&&r.lengthCm?r.lengthCm:'')+'">'+
@@ -3281,10 +3377,9 @@ window.clearCompareVerdict=(a,b)=>{
 function compareLabel(f){return f.species+' · '+f.angler+(f.date?' · '+fmtDate(new Date(f.date+'T12:00:00')):'')+' · '+f.venue+' · '+f.weight;}
 function compareSideHTML(side,f,photoIdx,flip){
   const fish=compareFish();
-  const opts='<option value="">Pick a fish…</option>'+fish.map(x=>
-    '<option value="'+esc(x.key)+'"'+(f&&x.key===f.key?' selected':'')+'>'+esc(compareLabel(x))+'</option>').join('');
+  const opts=[{value:'',label:'Pick a fish…'}].concat(fish.map(x=>({value:x.key,label:compareLabel(x)})));
   let html='<div class="compare-side"><label>'+(side==='a'?'First fish':'Second fish')+'</label>'+
-    '<select onchange="pickCompare(\''+side+'\',this.value)">'+opts+'</select>';
+    cddHTML({label:(side==='a'?'First fish':'Second fish'),value:(f?f.key:''),options:opts,onchange:"pickCompare('"+side+"',__V__)"});
   if(!f){html+='<div class="compare-empty">Pick a photographed fish</div></div>';return html;}
   const idx=Math.min(photoIdx,f.photos.length-1);
   const markers=state.compareMarkers.map((m,i)=>{
