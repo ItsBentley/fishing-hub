@@ -54,8 +54,36 @@ function cddCloseAll(except){
     w.classList.remove('open');
     const b=w.querySelector('.cdd-btn'),p=w.querySelector('.cdd-panel');
     if(b)b.setAttribute('aria-expanded','false');
-    if(p){p.hidden=true;p.classList.remove('up');}
+    if(p){p.hidden=true;p.classList.remove('up','scrollable');p.style.maxHeight='';}
   });
+}
+/* Scrollbar only on real overflow: panels default overflow-y:hidden in
+   CSS; JS adds .scrollable (overflow-y:auto) only when the measured
+   content is taller than the panel box. */
+function fitScrollable(panel){
+  if(!panel)return;
+  const need=panel.scrollHeight>panel.clientHeight+1;
+  if(panel.classList.contains('scrollable')!==need){
+    const st=panel.scrollTop;panel.classList.toggle('scrollable',need);panel.scrollTop=st;
+  }
+}
+function cddPlace(wrap){
+  const btn=wrap.querySelector('.cdd-btn'),panel=wrap.querySelector('.cdd-panel');
+  if(!btn||!panel||panel.hidden)return;
+  panel.classList.remove('scrollable');panel.style.maxHeight='';panel.style.left='';
+  const r=btn.getBoundingClientRect(),gap=8,margin=8;
+  /* Cap at min(340px, space actually available) so a short panel is
+     never shrunk below its natural height when the viewport allows. */
+  const want=Math.min(340,panel.scrollHeight);
+  const below=window.innerHeight-r.bottom-gap-margin,above=r.top-gap-margin;
+  const up=below<want&&above>below;
+  panel.classList.toggle('up',up);
+  panel.style.maxHeight=Math.max(96,Math.min(340,up?above:below))+'px';
+  panel.classList.toggle('align-right',r.left+r.width/2>window.innerWidth/2);
+  const pr=panel.getBoundingClientRect();
+  if(pr.right>window.innerWidth-8)panel.style.left=Math.max(0,window.innerWidth-16-pr.width-r.left)+'px';
+  if(pr.left<8)panel.style.left=(8-r.left)+'px';
+  fitScrollable(panel);
 }
 window.cddToggle=btn=>{
   const wrap=btn.closest('[data-cdd]'),panel=wrap.querySelector('.cdd-panel');
@@ -63,15 +91,14 @@ window.cddToggle=btn=>{
   cddCloseAll(wrap);
   if(!willOpen){cddCloseAll();return;}
   wrap.classList.add('open');btn.setAttribute('aria-expanded','true');panel.hidden=false;
-  const r=btn.getBoundingClientRect(),ph=Math.min(panel.scrollHeight,340);
-  panel.classList.toggle('up',r.bottom+ph+12>window.innerHeight&&r.top>ph+12);
-  panel.classList.toggle('align-right',r.left+r.width/2>window.innerWidth/2);
-  panel.style.left='';
-  const pr=panel.getBoundingClientRect();
-  if(pr.right>window.innerWidth-8)panel.style.left=Math.max(0,window.innerWidth-16-pr.width-r.left)+'px';
-  if(pr.left<8)panel.style.left=(8-r.left)+'px';
-  const on=panel.querySelector('.cdd-opt.on'); if(on)on.scrollIntoView({block:'nearest'});
+  cddPlace(wrap);
+  const on=panel.querySelector('.cdd-opt.on');
+  if(on&&panel.classList.contains('scrollable'))on.scrollIntoView({block:'nearest'});
 };
+window.addEventListener('resize',()=>{
+  document.querySelectorAll('[data-cdd].open').forEach(cddPlace);
+  const dp=document.querySelector('#drawer.open .panel');if(dp)fitScrollable(dp);
+});
 window.cddPick=opt=>{
   const wrap=opt.closest('[data-cdd]'),btn=wrap.querySelector('.cdd-btn'),
         input=wrap.querySelector('input[type="hidden"]'),panel=wrap.querySelector('.cdd-panel');
@@ -3549,6 +3576,7 @@ function positionSheet(){
     panel.style.top=Math.round(Math.max(margin,r.top-gap-panel.offsetHeight))+'px';
     panel.style.transformOrigin=(alignRight?'bottom right':'bottom left');
   }
+  fitScrollable(panel);
 }
 window.openSheetHTML=(html,anchor,kind)=>{
   const panel=$('#sheetPanel'),sheet=$('#sheet');
@@ -3567,7 +3595,7 @@ window.closeSheets=()=>{$('#sheet').classList.remove('open');sheetKind=null;shee
   $$('.pill,.logfish-pill').forEach(p=>{p.classList.remove('open');p.setAttribute('aria-expanded','false');});vp=null;};
 window.addEventListener('resize',positionSheet);
 window.addEventListener('scroll',()=>{if(sheetKind)positionSheet();},{passive:true,capture:true});
-window.setDrawer=open=>{$('#drawer').classList.toggle('open',open);document.body.classList.toggle('drawer-open',open);const b=$('#burger');b.classList.toggle('open',open);b.setAttribute('aria-expanded',open);};
+window.setDrawer=open=>{$('#drawer').classList.toggle('open',open);document.body.classList.toggle('drawer-open',open);const b=$('#burger');b.classList.toggle('open',open);b.setAttribute('aria-expanded',open);const dp=$('#drawer .panel');if(dp){dp.classList.remove('scrollable');if(open)fitScrollable(dp);}};
 window.openSheet=(kind,anchor)=>{
   if(anchor&&sheetKind===kind&&sheetAnchor===anchor&&$('#sheet').classList.contains('open')){closeSheets();return;}
   if(kind==='day'){
