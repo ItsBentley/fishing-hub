@@ -1392,3 +1392,60 @@ button.act.orange{background:linear-gradient(120deg,#3ea6ff,#1663b8);color:#fff;
 .sg-caught-dot.none{background:#7e93ab}
 .sg-caught-sep{color:#7e93ab}
 .sg-caught-star{color:#ffb25e}
+
+/* =====================================================================
+   2026-12-27 (Aaron screenshot): brand-bar corner overhang + phone hero.
+   A 3px-tall pseudo with border-top-radius:inherit has its radius scaled
+   down to the 3px height, so straight bar ends stuck out past the card
+   curve. Fix: pseudo is as tall as the card's inner corner radius with
+   the orange painted only in the top 3px (background-size), so the bar
+   follows the exact card curve edge-to-edge with no overhang and no
+   inset gap. No overflow:hidden added to .card/.strip-card, so custom
+   dropdown panels inside cards still open unclipped. Glow follows the
+   bar's alpha via drop-shadow instead of the old box-shadow.
+   ===================================================================== */
+.card::before,.strip-card::before,.sg-card::before,.species-card::before,.pb-card::before{
+  height:17px;background:var(--brand) top/100% 3px no-repeat;
+  border-top-left-radius:17px;border-top-right-radius:17px;box-shadow:none;
+  filter:drop-shadow(0 0 6px rgba(255,107,18,.55))}
+.pb-card::before,.species-card::before{height:15px;border-top-left-radius:15px;border-top-right-radius:15px}
+.species-grid .species-card::before,.wt-session::before{
+  height:17px;background:linear-gradient(90deg,#ff8a2a,#ffb35c 55%,#ff8a2a) top/100% 3px no-repeat;
+  border-top-left-radius:17px;border-top-right-radius:17px;
+  filter:drop-shadow(0 0 6px rgba(255,107,18,.55))}
+.cdd-panel:before{height:19px;background:var(--brand) top/100% 3px no-repeat;
+  border-top-left-radius:19px;border-top-right-radius:19px;box-shadow:none;
+  filter:drop-shadow(0 0 6px rgba(255,107,18,.55))}
+.sheet .panel:before{height:23px;margin:-18px -20px -6px;background:var(--brand) top/100% 3px no-repeat;
+  border-radius:23px 23px 0 0;box-shadow:none;filter:drop-shadow(0 0 6px rgba(255,107,18,.55))}
+/* .gd-card brand strip is a background layer already clipped by the
+   card's border-radius + overflow:hidden — no change needed. */
+
+/* Phone hero parity (hub Hero B): answer first, then dial + best-window
+   row, then Where/Method/Feed cues, then the five-fact strip. Previously
+   the rail stacked after cues+facts, putting the dial ~1000px down the
+   1306px hero so it read as missing on a phone. Desktop unchanged. */
+@media(max-width:900px){
+  .hero-b::before{height:15px;border-top-left-radius:15px;border-top-right-radius:15px}
+  .hero-b-grid{display:flex;flex-direction:column;gap:0}
+  .hero-b-main{display:contents}
+  .hero-b .eyebrow{order:1}
+  .hero-b h1.headline{order:2}
+  .hero-answer{order:3}
+  .hero-week{order:4}
+  .hero-rail{order:5;flex-direction:row;align-items:center;gap:14px;width:100%;margin-top:18px}
+  .cue-rows{order:6}
+  .hero-facts{order:7;grid-template-columns:repeat(3,minmax(0,1fr))}
+  .hero-meta{order:8}
+  .hero-b .dial{width:clamp(112px,34vw,140px)}
+  .hero-b .dial .verd{padding:0 18px}
+  .hero-best{flex:1;min-width:0;border-top:0;border-left:1px solid var(--hair);
+    padding:2px 0 2px 14px;text-align:left}
+  .hero-best b{font-size:clamp(22px,7.4vw,34px);white-space:nowrap}
+}
+@media(max-width:360px){
+  .hero-facts{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .hero-b .dial .score{font-size:46px}
+  .hero-b .dial .of{font-size:11px}
+  .hero-b .dial .verd{font-size:13px;padding:0 12px}
+}
