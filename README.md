@@ -19,7 +19,7 @@ estimated range can be shown as a pill on the fish photo instead; estimates
 never count as PBs. Set your net-ring or mat size once in Log as the photo
 reference.
 
-Sections: Today · Weigh (lb + oz) · Species · Guide · Clubs & waters · Log · PBs · Compare.
+Sections: Today · Weigh (lb + oz) · Species · Guide · Log · PBs · Compare.
 
 Log fish for Aaron (blue) or Arthur (orange) — the site is two-tone blue and
 orange with neutrals only. Score bands run grey (under 25), washed
@@ -38,9 +38,6 @@ carried in the export/import backup). Catches and PB records can hold several ph
 weight and length separately; estimates never count. All of it comes from
 your own browser; nothing is seeded or shared.
 
-Clubs & waters is a live nearby-waters search (OpenStreetMap, unverified)
-plus your own Favourites — star a water or a saved venue to keep it there.
-Nothing is hard-stored.
 
 Compare puts two photographed fish side by side: pick both yourself, drop
 matching numbered markers on the same mark, then call it Yes, Not sure or

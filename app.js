@@ -288,10 +288,8 @@ let state={
   checklist:store.get('checklist',{}),
   weightReference:store.get('weightReference',{type:'',sizeIn:null}),
   weather:null, weatherAt:null, weatherErr:null, weatherRefreshing:false, weatherRefreshErr:null, compareRows:null, compareKey:null, compareLoading:false,
-  clubOrigin:null, clubRadius:store.get('clubRadius',25),
   speciesDetail:null, speciesSearch:'', expandedSession:null, anglerFilter:'everyone', pbFilter:'all',
   compareA:null, compareB:null, comparePhotoA:0, comparePhotoB:0, compareMarkers:[], compareNote:'', compareFlipA:false, compareFlipB:false,
-  foundNearby:null, foundStatus:'idle', foundError:null, foundFor:null, foundAttempt:1
 };
 if(!SPECIES[state.species])state.species='general';
 const venue=()=>state.venues.find(v=>v.id===state.venueId)||
@@ -300,7 +298,8 @@ function saveAll(){store.set('species',state.species);store.set('venues',state.v
   const catchesSaved=store.set('catches',state.catches)&&store.set('pbRecords',state.pbRecords)&&store.set('recaptureChecks',state.recaptureChecks)&&store.set('recaptureFlags',state.recaptureFlags);store.set('slings',state.slings);store.set('remembered',state.remembered);
   store.set('checklist',state.checklist);store.set('favourites',state.favourites);store.set('weightReference',state.weightReference);
   try{localStorage.removeItem('bankside.clubs');}catch(e){}
-  try{localStorage.removeItem('bankside.clubOrigin');}catch(e){}store.set('clubRadius',state.clubRadius);return catchesSaved;}
+  try{localStorage.removeItem('bankside.clubOrigin');}catch(e){}
+  try{localStorage.removeItem('bankside.clubRadius');}catch(e){}return catchesSaved;}
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 const fmtDate=d=>d.toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short',year:'numeric'}).replace(',','');
 const isoDay=d=>{const p=n=>String(n).padStart(2,'0');return d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate());};
@@ -459,8 +458,6 @@ const favChip=(on,onclick,name)=>'<button class="chip fav-chip'+(on?' on':'')+'"
 const favStarBtn=(on,onclick,name)=>'<button class="fav-star'+(on?' on':'')+'" aria-pressed="'+on+'" aria-label="'+(on?'Remove ':'Favourite ')+esc(name)+(on?' from favourites':'')+'" title="'+(on?'Favourited':'Favourite')+'" onclick="'+onclick+'">'+starSvg(on,19)+'</button>';
 window.toggleFavouriteById=id=>{const f=state.favourites.find(x=>x.id===id);if(!f)return;
   toggleFavouriteData(f);render();};
-window.toggleFoundFavourite=i=>{const w=state.foundNearby&&state.foundNearby[i];if(!w)return;
-  toggleFavouriteData({name:w.name,lat:w.lat,lon:w.lon,label:w.label||''});render();};
 window.toggleVenueFavourite=(id,where)=>{const v=state.venues.find(x=>x.id===id);if(!v)return;
   toggleFavouriteData({name:v.name,lat:v.lat,lon:v.lon,label:'Saved venue',venueId:v.id});
   if(where==='sheet')openSheet('venue');render();};
@@ -1442,6 +1439,8 @@ function renderToday(){
     (d.current?'<div class="big blue">'+Math.round(d.current.temp)+'°C<span class="unit"> now</span></div><p>Right now, modelled for the water and labelled as such. Wind now '+Math.round(d.current.wind)+' mph, gusting '+Math.round(d.current.gust)+' mph · pressure '+Math.round(d.current.pressure)+' hPa.</p>':'')+
     '<p>Day as a whole: air '+Math.round(d.tempMin)+'° → '+Math.round(d.tempMax)+'°, session wind average '+Math.round(d.windMean)+' mph, gusting to '+Math.round(d.gustMax)+' mph.</p><p>'+(state.dayOffset<=2?'Confident':'Fairly confident')+' — Open-Meteo model data for '+esc(v.name)+'. Honest uncertainty — never fake precision. Only 7 days are scored; beyond that the forecast is too uncertain to put a number on.</p></div>';
   html+='</div>';
+  /* Day in detail: directly under Pressure/Forecast tiles, above The plan (hub) */
+  html+=dayDetailHTML(d,v);
   /* 4 The plan: timeline + Where to fish (hub) */
   html+=planHTML(d,adv,sc);
   /* 6 advisor */
@@ -1450,7 +1449,6 @@ function renderToday(){
   html+=secHead('The detail','What built the score');
   html+='<div class="card">'+factorBars(sc,d)+
     '<p style="margin-top:14px">Gates ×'+sc.gates.toFixed(2)+' — temperature, spawning, oxygen and safety multiply the index, shown separately from the weights above. Each bar is how good that factor is today, not its weight.</p></div>';
-  html+=dayDetailHTML(d,v);
   html+='<button type="button" class="action-link score-how-btn" onclick="goSection(\'guide\');setGuideTab(\'score\')">How the score works →</button>';
   html+=venueCompareHTML(sp);
   /* 8 checklist, hidden by default like hub */
@@ -2267,231 +2265,6 @@ function renderGuide(){gdState();const tab=state.guideTab;
   '<span class="gd-bandlabel">'+b[1]+'</span></span>').join('')+'</div></div></div>';
 }
 
-
-/* ---------- Clubs & waters ----------
-   Live nearby waters search plus the user's own Favourites.
-   No hard-stored catalogue: the only waters kept are ones starred. */
-function renderClubs(){
-  const origin=state.clubOrigin||{label:'Home (Loughton area)',lat:51.645,lon:0.071};
-  let html=secHead('Clubs & waters','Favourites first · live nearby waters')+
-  kicker('Favourites');
-  if(state.favourites.length){
-    html+=state.favourites.map(f=>{
-      const dist=(f.lat!=null&&f.lon!=null)?haversine(origin.lat,origin.lon,f.lat,f.lon):null;
-      const asVenue=state.venues.some(x=>f.venueId===x.id||favKey(x.name,x.lat,x.lon)===favKey(f.name,f.lat,f.lon));
-      return '<div class="clubrow"><span><b>'+esc(f.name)+'</b><br><span class="sub">'+esc(f.label||(asVenue?'Saved venue':''))+'</span><br><span class="found-actions">'+
-        favChip(true,"toggleFavouriteById('"+f.id+"')",f.name)+
-        (f.lat!=null?'<button class="chip" onclick="addFavouriteVenue(\''+f.id+'\')">'+(asVenue?'Use as venue':'+ Add as venue')+'</button>':'')+
-        '</span></span>'+(dist!=null?'<span class="mi">'+dist.toFixed(1)+' mi</span>':'')+'</div>';
-    }).join('');
-  }else{
-    html+='<div class="card"><p>No favourites yet — star a water below, or a saved venue in the venue picker, and it will stay here.</p></div>';
-  }
-  html+='<div id="foundWaters">'+kicker('Nearby waters — unverified')+'</div>'+
-  '<div class="searchrow"><input id="clubSearch" placeholder="Search postcode or town…" onkeydown="if(event.key===\'Enter\')searchClubs()"><button class="act blue" onclick="searchClubs()">Search</button></div>'+
-  '<div class="chips">'+[5,10,15,25,40].map(r=>'<button class="chip'+(state.clubRadius===r?' orange-on':'')+'" onclick="setClubRadius('+r+')">'+r+' mi'+(state.clubRadius===r?'<span class="tick"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m4 12.5 5 5L20 6.5"/></svg></span>':'')+'</button>').join('')+'</div>'+
-  '<p class="sub">From: '+esc(origin.label)+' — search box starts empty. Live from OpenStreetMap ('+state.clubRadius+' miles): waters, not checked clubs — no membership, price or rules info. Check access and permission before going. © OpenStreetMap contributors (ODbL).</p>';
-  if(state.foundStatus==='loading'){
-    html+='<div class="card"><p>Searching OpenStreetMap waters near '+esc(origin.label)+'… usually a few seconds.'+(state.foundAttempt>1?' The map service was busy, retrying…':'')+'</p></div>';
-  }else if(state.foundStatus==='error'){
-    html+='<div class="card err"><p>Could not load nearby waters — '+esc(state.foundError||'the map service did not answer')+'. Your favourites above are unaffected.</p><button class="act blue" onclick="runNearbyWaters()">Retry nearby waters</button></div>';
-  }else if(state.foundStatus==='done'){
-    if(state.foundNearby&&state.foundNearby.length){
-      html+=state.foundNearby.map((w,i)=>'<div class="clubrow"><span><b>'+esc(w.name)+'</b><br><span class="sub">'+esc(w.label||'')+'</span><br><span class="found-actions"><button class="chip" onclick="addFoundVenue('+i+')">+ Add as venue</button> '+favChip(isFavourite(w.name,w.lat,w.lon,null),'toggleFoundFavourite('+i+')',w.name)+'</span></span><span class="mi">'+w.dist.toFixed(1)+' mi</span></div>').join('');
-      if(state.foundTruncated)html+='<p class="sub">Showing the nearest '+state.foundNearby.length+' waters — narrow the radius for a shorter list.</p>';
-    }else{
-      html+='<div class="card"><p>No OpenStreetMap waters found within '+state.clubRadius+' miles of '+esc(origin.label)+'. Map tagging is patchy, so waters can exist without showing here.</p></div>';
-    }
-  }else{
-    html+='<div class="card"><p>Search a postcode or town above and live waters near there will load here.</p><button class="act blue" onclick="runNearbyWaters()">Search waters near '+esc(origin.label)+'</button></div>';
-  }
-  return html;
-}
-async function geocode(q){
-  q=q.trim(); if(!q)return null;
-  if(/^[A-Za-z]{1,2}\d[A-Za-z\d]?\s*\d[A-Za-z]{2}$/.test(q)){
-    const r=await fetch('https://api.postcodes.io/postcodes/'+encodeURIComponent(q.replace(/\s+/g,'')));
-    if(r.ok){const j=await r.json();if(j.result)return{label:q.toUpperCase(),lat:j.result.latitude,lon:j.result.longitude};}
-  }
-  if(/^[A-Za-z]{1,2}\d[A-Za-z\d]?$/.test(q)){ // partial postcode / outcode, e.g. AB10
-    const r=await fetch('https://api.postcodes.io/outcodes/'+encodeURIComponent(q.toUpperCase()));
-    if(r.ok){const j=await r.json();if(j.result)return{label:q.toUpperCase(),lat:j.result.latitude,lon:j.result.longitude};}
-  }
-  const parts=q.split(',').map(x=>x.trim()).filter(Boolean);
-  const r=await fetch('https://geocoding-api.open-meteo.com/v1/search?name='+encodeURIComponent(parts[0])+'&count=20&language=en&format=json');
-  if(r.ok){const j=await r.json();let res=(j.results||[]).filter(x=>x.country_code==='GB');
-    if(parts[1]){const qual=parts.slice(1).join(' ').toLowerCase();
-      const m=res.filter(x=>[x.admin1,x.admin2,x.admin3].some(a=>a&&a.toLowerCase().includes(qual)));
-      if(m.length)res=m;}
-    if(res.length){ // ambiguous names (e.g. Loughton Essex vs Milton Keynes): nearest to home wins
-      res.sort((a,b)=>haversine(51.645,0.071,a.latitude,a.longitude)-haversine(51.645,0.071,b.latitude,b.longitude));
-      const x=res[0];return{label:x.name+(x.admin2?', '+x.admin2:''),lat:x.latitude,lon:x.longitude,all:res};}}
-  return null;
-}
-window.setClubRadius=r=>{state.clubRadius=r;saveAll();render();
-  if(state.foundStatus==='done'||state.foundStatus==='error')runNearbyWaters();};
-/* Overpass mirrors that actually answer: main + lz4, raced in parallel.
-   (kumi.systems / private.coffee return XML runtime errors and mail.ru 504s,
-   so they are deliberately not used — sequential fallback through them was
-   why this search appeared to hang/fail.) */
-const OVERPASS_ENDPOINTS=['https://overpass-api.de/api/interpreter','https://overpass.kumi.systems/api/interpreter','https://lz4.overpass-api.de/api/interpreter','https://overpass.private.coffee/api/interpreter'];
-const normName=n=>String(n||'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
-async function overpassOne(ep,query,outer){
-  const ctrl=new AbortController();const timer=setTimeout(()=>ctrl.abort(),12000);
-  if(outer)outer.addEventListener('abort',()=>ctrl.abort(),{once:true});
-  try{
-    const r=await fetch(ep,{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:'data='+encodeURIComponent(query),signal:ctrl.signal});
-    if(r.status===429)throw new Error('map service is rate-limiting searches');
-    if(!r.ok)throw new Error('map service is busy (HTTP '+r.status+')');
-    const text=await r.text();
-    let j;try{j=JSON.parse(text);}catch(e){throw new Error('map service sent an unreadable reply');}
-    if(!j||!Array.isArray(j.elements))throw new Error('map service sent an unreadable reply');
-    if(j.remark&&/runtime error|timed out/i.test(j.remark)&&!j.elements.length)throw new Error('map service timed out');
-    return j.elements;
-  }catch(e){
-    if(e&&e.name==='AbortError')throw new Error('map service timed out');
-    throw e;
-  }finally{clearTimeout(timer);}
-}
-async function overpassFetch(query,onRetry){
-  // Sequential, never raced: racing mirrors doubles load and trips rate
-  // limits on shared/VPN IPs, which is what made this fail in Chrome.
-  let lastErr=null;
-  for(let i=0;i<OVERPASS_ENDPOINTS.length;i++){
-    if(i>0&&onRetry)onRetry();
-    try{return await overpassOne(OVERPASS_ENDPOINTS[i],query,null);}
-    catch(e){lastErr=e;}
-  }
-  throw lastErr||new Error('map service did not answer');
-}
-/* Junk filter: a name containing "fish" is not a fishery. Fish-and-chip
-   shops, pubs, cafés, Fish Street and the like must never be labelled a
-   fishing water, whatever the search matched. */
-function isJunkWaterName(name){
-  const n=' '+String(name||'').toLowerCase().replace(/[^a-z0-9& ]+/g,' ')+' ';
-  if(/\b(fish bar|fish & chips|fish and chips|chippy|chip shop|tackle|bait shop|angling centre|angling direct|community centre|community center|village hall|memorial|rubbish|waste disposal|bus stop|station house|fishing station|fishing hut|fishing lodge|office|museum|theatre|theater|school|church|hotel|restaurant|takeaway|cafe|café|coffee|bakery|butcher|supermarket|garage|car park|playground)\b/.test(n))return true;
-  if(/\b(inn|pub|arms|tavern|bar|grill|kitchen|diner)\s*$/.test(n.trim()))return true;
-  if(/^\s*(fish|fishery|fishing)\s+(street|road|lane|passage|avenue|close|drive|walk|row|place|hill)\b/.test(n))return true;
-  if(/\b(street|road|lane|passage|avenue|close|drive|row)\s*$/.test(n.trim()))return true; // "Pea Lane Fishery" ends in Fishery, not Lane
-  if(/\b(fishing net|fish net|fish market|fishmonger)\b/.test(n))return true;
-  if(/\b(lock|wharf|moorings?|marina office)\b/.test(n)&&!/\b(fishery|fishing|angling|lake|pond)\b/.test(n))return true;
-  return false;
-}
-function genuineWaterType(category,type,name){
-  // Allowlist only: genuine fishing/water features, nothing else.
-  if(category==='leisure'&&type==='fishing')return'Fishing water';
-  if(category==='natural'&&type==='water')return'Lake / pond';
-  if(category==='water'&&['lake','pond','reservoir'].includes(type))return type.charAt(0).toUpperCase()+type.slice(1);
-  if(category==='waterway'&&['river','stream','canal'].includes(type))return type.charAt(0).toUpperCase()+type.slice(1);
-  if(category==='landuse'&&type==='aquaculture')return'Fishery';
-  if(category==='club'&&/\b(fishery|fishing|angling)\b/i.test(name||''))return'Fishing club water';
-  return null;
-}
-async function nominatimWaters(origin,radius){
-  // Fast name search that answers even when Overpass is busy/blocked.
-  // Every hit is type-checked against the allowlist above: amenity
-  // (restaurant/fast_food/cafe/pub/bar/community centre), highway,
-  // building, shop, office, tourism etc. are dropped, however fishy
-  // the name sounds.
-  const dLat=radius/69,dLon=radius/(69*Math.max(0.2,Math.cos(origin.lat*Math.PI/180)));
-  const box=[origin.lon-dLon,origin.lat+dLat,origin.lon+dLon,origin.lat-dLat].join(',');
-  const out=[];
-  for(const q of ['fishery','fishing lake','fishing','angling']){
-    try{
-      const r=await fetch('https://nominatim.openstreetmap.org/search?'+new URLSearchParams({q,format:'jsonv2',limit:'40',viewbox:box,bounded:'1',countrycodes:'gb'}));
-      if(!r.ok)continue;
-      for(const x of await r.json()){
-        const name=(x.name||(x.display_name||'').split(',')[0]||'').trim();
-        const kind=genuineWaterType(x.category,x.type,name);
-        if(!name||!kind||isJunkWaterName(name))continue;
-        out.push({name,lat:+x.lat,lon:+x.lon,label:kind+' · Access unknown — check before going',private:false});
-      }
-    }catch(e){}
-  }
-  return out;
-}
-window.runNearbyWaters=async()=>{
-  const origin=state.clubOrigin||{label:'Home (Loughton area)',lat:51.645,lon:0.071};
-  const radius=state.clubRadius, metres=Math.round(radius*1609.34);
-  state.foundStatus='loading';state.foundError=null;state.foundFor=origin.label+'|'+radius;render();
-  const cacheKey='waters.v3.'+origin.lat.toFixed(3)+','+origin.lon.toFixed(3)+','+radius; // v3: junk-filtered, no catalogue filter
-  const cached=store.get(cacheKey,null);
-  if(cached&&Date.now()-cached.at<7*24*3600e3){
-    state.foundNearby=cached.rows;state.foundTruncated=cached.truncated;state.foundStatus='done';render();return;
-  }
-  state.foundAttempt=1;
-  const q='[out:json][timeout:10];('+
-    'node["leisure"="fishing"](around:'+metres+','+origin.lat+','+origin.lon+');'+
-    'node["fishing"~"^(yes|private|permissive)$"](around:'+metres+','+origin.lat+','+origin.lon+');'+
-    'node["sport"="fishing"](around:'+metres+','+origin.lat+','+origin.lon+');'+
-    ');out tags 250;';
-  try{
-    const [ov,named]=await Promise.all([
-      overpassFetch(q,()=>{state.foundAttempt=2;if(state.section==='clubs')render();}).then(els=>({els})).catch(e=>({err:e})),
-      nominatimWaters(origin,radius)]);
-    const els=ov.els||[],overpassErr=ov.err||null;
-    if(overpassErr&&!named.length)throw overpassErr;
-    if(state.foundFor!==origin.label+'|'+radius)return; // superseded by a newer search
-    const byName=new Map();
-    for(const e of els){
-      const t=e.tags||{};
-      if(t.fishing==='no'||t.access==='no'||t.water==='wastewater'||t.water==='sewage')continue;
-      // Junk tags win over a fishing-sounding name: eateries, pubs, roads,
-      // buildings, shops and the like are not waters.
-      if(t.amenity||t.shop||t.highway||t.building||t.office||t.tourism||t.railway||t.public_transport||t.man_made||t.craft||t.healthcare)continue;
-      if(t.leisure&&t.leisure!=='fishing')continue;
-      if(t.landuse&&t.landuse!=='aquaculture')continue;
-      const genuine=t.leisure==='fishing'||t.sport==='fishing'||['yes','private','permissive'].includes(t.fishing)||t.natural==='water'||['river','stream','canal'].includes(t.waterway);
-      if(!genuine)continue;
-      const lat=e.lat??(e.center&&e.center.lat), lon=e.lon??(e.center&&e.center.lon);
-      if(lat==null||lon==null)continue;
-      const name=t.name||t.operator||((t.leisure==='fishing'||t.sport==='fishing'||t.fishing)?'Unnamed fishing water':null);
-      if(!name||isJunkWaterName(name))continue;
-      const dist=haversine(origin.lat,origin.lon,lat,lon);
-      if(dist>radius)continue;
-      const nn=normName(name);
-      let type='Water';
-      if(t.leisure==='fishing'||t.sport==='fishing')type='Fishing water';
-      else if(t.natural==='water')type=t.water?('Water · '+t.water):'Lake / pond';
-      else if(t.waterway)type=t.waterway.charAt(0).toUpperCase()+t.waterway.slice(1);
-      let access='';
-      if(t.fishing==='private'||t.access==='private')access=' · Private — check permission';
-      else if(t.fishing==='permissive')access=' · Fishing permissive';
-      else if(t.fishing==='yes')access=' · Fishing tagged yes';
-      else access=' · Access unknown — check before going';
-      const row={name,label:type+access+(t.operator&&t.operator!==name?' · '+t.operator:''),lat,lon,dist,private:(t.fishing==='private'||t.access==='private')};
-      const prev=byName.get(nn);
-      if(!prev||dist<prev.dist)byName.set(nn,row);
-    }
-    for(const n of named){
-      const dist=haversine(origin.lat,origin.lon,n.lat,n.lon);
-      if(dist>radius)continue;
-      const nn=normName(n.name);
-      if(!byName.has(nn))byName.set(nn,{...n,dist});
-    }
-    const rows=[...byName.values()].sort((a,b)=>a.dist-b.dist);
-    state.foundTruncated=rows.length>40;
-    state.foundNearby=rows.slice(0,40);
-    state.foundStatus='done';
-    store.set(cacheKey,{at:Date.now(),rows:state.foundNearby,truncated:state.foundTruncated});
-  }catch(e){
-    if(state.foundFor!==origin.label+'|'+radius)return;
-    state.foundNearby=null;state.foundStatus='error';
-    state.foundError=(e&&e.message)?e.message:'the map service did not answer';
-  }
-  render();
-};
-window.searchClubs=async()=>{
-  const q=$('#clubSearch').value.trim(); if(!q)return;
-  let g=null; try{g=await geocode(q);}catch(e){}
-  if(!g){alert('Could not find "'+q+'" — try a town name or full postcode.');return;}
-  state.clubOrigin=g;saveAll();
-  await runNearbyWaters();
-  const el=document.getElementById('foundWaters');if(el)el.scrollIntoView({behavior:'smooth',block:'start'});
-};
-window.addFoundVenue=i=>{const p=state.foundNearby[i];if(!p)return;
-  const v=addVenueDedupe(p.name,p.lat,p.lon);
-  state.section='today';saveAll();fetchWeather(v).then(render);render();};
 
 /* ---------- Log ---------- */
 function catchImage(species){
@@ -3565,7 +3338,7 @@ function renderCompare(){
 }
 
 /* ---------- shell: drawer, sheets, top bar ---------- */
-const SECTIONS=[['today','Today'],['weigh','Weigh'],['species','Species'],['guide','Guide'],['clubs','Clubs'],['log','Log'],['pbs','PBs'],['compare','Compare']];
+const SECTIONS=[['today','Today'],['weigh','Weigh'],['species','Species'],['guide','Guide'],['log','Log'],['pbs','PBs'],['compare','Compare']];
 const refreshIcon='<svg class="refresh-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>';
 /* Hub position: in the hero, next to the date/venue pill — not the top bar. */
 function refreshPillHTML(){return '<button class="pill refresh-pill" id="refreshPill" type="button" onclick="refreshWeather()" aria-label="Refresh weather" title="Refresh weather"></button>';}
@@ -3602,13 +3375,12 @@ function renderTop(){
 function render(){
   renderTop();
   const main=$('#main');
-  main.innerHTML=({today:renderToday,weigh:renderWeigh,species:renderSpecies,guide:renderGuide,clubs:renderClubs,log:renderLog,pbs:renderPBs,compare:renderCompare}[state.section]||renderToday)();
+  main.innerHTML=({today:renderToday,weigh:renderWeigh,species:renderSpecies,guide:renderGuide,log:renderLog,pbs:renderPBs,compare:renderCompare}[state.section]||renderToday)();
   renderRefreshPill(); /* pill lives in the hero now, so fill it after main renders */
   $$('.navitem').forEach(n=>{const on=n.dataset.section===state.section;n.classList.toggle('on',on);const h=n.querySelector('.here');if(on&&!h)n.insertAdjacentHTML('beforeend','<span class="here">You are here</span>');if(!on&&h)h.remove();});
 }
 window.goSection=s=>{state.section=s;if(s!=='species')state.speciesDetail=null;
-  setDrawer(false);render();window.scrollTo(0,0);
-  if(s==='clubs'&&state.foundStatus!=='loading'&&state.foundStatus!=='done')runNearbyWaters();};
+  setDrawer(false);render();window.scrollTo(0,0);};
 /* Anchored dropdowns/pickers (hub behaviour): the panel opens directly
    under its button — right-aligned for the venue pill, left-aligned for
    day/species — clamped to the viewport, flipping above the button when

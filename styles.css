@@ -304,7 +304,7 @@ figcaption{color:var(--dim);margin-top:7px;font-size:14px}
 .vp-map-zoom button{width:40px;height:40px;border-radius:12px;border:1px solid var(--line);background:rgba(5,15,28,.88);color:#fff;font-size:22px;font-weight:800;line-height:1}
 .vp-map-attr{position:absolute;left:8px;bottom:6px;z-index:2;font-size:10.5px;font-weight:600;color:#d9e9f7;background:rgba(5,15,28,.72);padding:2px 7px;border-radius:99px}
 @media(max-width:640px){.vp-venue{flex-wrap:wrap}.vp-venue-main{flex-basis:calc(100% - 52px)}.vp-map{height:260px}.vp-search .vp-use{padding-inline:16px}}
-/* species / clubs / log */
+/* species / log */
 .speciesgrid{display:grid;grid-template-columns:1fr;gap:20px}
 @media(min-width:640px){.speciesgrid{grid-template-columns:1fr 1fr}}
 @media(min-width:1024px){.speciesgrid{grid-template-columns:repeat(3,1fr)}}
@@ -312,9 +312,6 @@ figcaption{color:var(--dim);margin-top:7px;font-size:14px}
 .spcard .row{display:flex;justify-content:space-between;align-items:baseline;margin-top:8px}
 .spcard b{font-family:'Barlow Condensed';font-style:italic;font-weight:800;font-size:27px;text-transform:uppercase}
 .spcard .sc{color:var(--dim);font-family:'Barlow Condensed';font-weight:800;font-size:25px}
-.clubrow{display:block;width:100%;text-align:left;background:linear-gradient(155deg,rgba(14,42,71,.72),rgba(11,34,57,.66));border:1px solid rgba(120,180,240,.26);color:var(--text);border-radius:20px;padding:15px 18px;margin:8px 0;font:inherit;min-height:54px}
-.clubrow b{font-family:'Barlow Condensed';font-style:italic;font-weight:800;font-size:22px}
-.clubrow .mi{color:var(--orange);float:right;font-family:'Barlow Condensed';font-weight:800}
 .pills{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
 .tagpill{border:1px solid rgba(120,180,240,.34);background:rgba(255,255,255,.06);color:#d9e9f7;border-radius:999px;padding:5px 12px;font-size:12.5px;font-weight:800}
 .catchcard{cursor:pointer;padding:0;overflow:hidden}
@@ -365,8 +362,6 @@ label.act{display:inline-flex;align-items:center;min-height:44px;padding:8px 16p
 a.act{display:inline-flex;align-items:center;min-height:44px;font-family:'Barlow Condensed';font-weight:800;font-size:19px;letter-spacing:.06em;text-transform:uppercase;color:var(--orange-dark);background:linear-gradient(120deg,#ffa05c,var(--orange) 55%,var(--orange-deep));border-radius:999px;padding:12px 24px;text-decoration:none;margin:6px 6px 6px 0}
 a.act.blue{color:#fff;background:linear-gradient(120deg,var(--blue),var(--lake-deep))}
 .kicker{margin:26px 0 10px}.card>.kicker:first-child,main>.kicker:first-child,.check-head .kicker{margin-top:0}
-.clubrow{display:flex;justify-content:space-between;gap:12px;align-items:flex-start}
-.clubrow .mi{float:none;flex:none}
 .searchrow{display:flex;gap:10px;align-items:flex-start}.searchrow input{flex:1}
 /* 2026-12-23 fault fixes vs hub */
 #topbar{background:rgba(5,15,28,.90);backdrop-filter:blur(16px) saturate(1.35);-webkit-backdrop-filter:blur(16px) saturate(1.35);border-bottom:1px solid rgba(120,180,240,.22)}
@@ -936,8 +931,6 @@ box-shadow:0 0 14px rgba(62,166,255,.45)}
 .session-tile{background:var(--card-bg);border:1px solid #26507f;position:relative}
 .session-tile.latest{border-color:#2f9bff;box-shadow:0 0 14px rgba(47,155,255,.4)}
 .water-pill{background:linear-gradient(180deg,#1b6fd6,#12559f);color:#fff}
-.clubrow{background:transparent;border:0;border-bottom:1px solid var(--hair);border-radius:0}
-.clubrow .mi{color:#dcebf9}
 /* drawer fixed to viewport over dimmed backdrop, scroll-locked */
 #drawer{z-index:90}
 #drawer .scrim{background:rgba(3,9,18,.68)}
@@ -1341,8 +1334,7 @@ button.act.orange{background:linear-gradient(120deg,#3ea6ff,#1663b8);color:#fff;
 /* drawer: selected blue, avatar blue */
 .navitem .here{color:#8fd0ff}
 .avatar{background:linear-gradient(135deg,#3ea6ff,#1663b8)}
-/* clubs distance + session date pill: plain facts slate/blue */
-.clubrow .mi{color:#8fd0ff}
+/* session date pill: plain facts slate/blue */
 .session-date{background:linear-gradient(180deg,#2a4562,#16283f);color:#dcebf9;border:1px solid #3d648f}
 
 #burger{background:linear-gradient(92deg,#0e3a68,#123f6e 55%,#5a3410 130%);border:1px solid #b06a28;box-shadow:0 0 14px rgba(255,138,42,.28)}
